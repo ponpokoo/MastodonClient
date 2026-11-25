@@ -9,6 +9,7 @@ import io.github.ponpokoo.mastodonclient.domain.model.MastodonList
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
+import io.github.ponpokoo.mastodonclient.domain.session.StatusActionField
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -58,7 +59,7 @@ class StatusActionsViewModel(
     fun toggleReblog(status: TimelineStatus) =
         runOptimisticAction(status, statusActionManager::beginReblog)
 
-    fun toggleBookmark(status: TimelineStatus) = mutateStatus {
+    fun toggleBookmark(status: TimelineStatus) = mutateStatus(StatusActionField.Bookmark) {
         timelineRepository.setBookmarked(it, status.statusId, !status.bookmarked)
     }
 
@@ -76,7 +77,7 @@ class StatusActionsViewModel(
                 timelineRepository.votePoll(snapshot.account!!, status.statusId, poll.id, choices)
                     .forSession(snapshot).fold(
                         onSuccess = { updated ->
-                            browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(updated))
+                            browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(updated, StatusActionField.Poll))
                             _uiState.update { it.copy(actionMessage = "投票しました") }
                         },
                         onFailure = { error ->
@@ -92,6 +93,7 @@ class StatusActionsViewModel(
     }
 
     fun setPinned(status: TimelineStatus) = mutateStatus(
+        field = StatusActionField.Pin,
         successMessage = if (status.pinned) "プロフィールの固定を解除しました" else "プロフィールに固定しました",
     ) { timelineRepository.setPinned(it, status.statusId, !status.pinned) }
 
@@ -170,6 +172,7 @@ class StatusActionsViewModel(
     }
 
     private fun mutateStatus(
+        field: StatusActionField,
         successMessage: String? = null,
         request: suspend (AccountSession) -> Result<TimelineStatus>,
     ) {
@@ -178,7 +181,7 @@ class StatusActionsViewModel(
         requestScope.launch {
             request(session)
                 .forSession(snapshot).onSuccess { updated ->
-                    browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(updated))
+                    browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(updated, field))
                     _uiState.update { it.copy(actionMessage = successMessage) }
                 }
                 .onFailure { error ->

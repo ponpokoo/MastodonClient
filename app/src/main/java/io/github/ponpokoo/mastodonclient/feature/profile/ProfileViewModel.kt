@@ -15,7 +15,6 @@ import io.github.ponpokoo.mastodonclient.domain.repository.AccountAvatarReposito
 import io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.domain.session.StatusActionField
-import io.github.ponpokoo.mastodonclient.domain.session.StatusUpdateKind
 import io.github.ponpokoo.mastodonclient.feature.common.SessionScopedViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -449,28 +448,28 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
             is BrowsingSession.Change.Stream -> (change.event as? TimelineStreamEvent.StatusDeleted)?.statusId
             else -> null
         }
+        val pin = (change as? BrowsingSession.Change.StatusUpdated)
+            ?.takeIf { it.field == StatusActionField.Pin }?.status
+        fun updateStatus(status: TimelineStatus): TimelineStatus? {
+            if (status.statusId == deleted) return null
+            val updated = change.applyStatusUpdateTo(status)
+            // General status responses may omit pinned, including for another account's pinned posts.
+            return if (pin == null && updated.pinned != status.pinned) updated.copy(pinned = status.pinned) else updated
+        }
+
         _uiState.update { state -> state.copy(profile = state.profile?.let { profile ->
-            val updated = change as? BrowsingSession.Change.StatusUpdated
-            val pin = updated?.takeIf {
-                it.field == StatusActionField.Pin || (it.field == null && it.kind == StatusUpdateKind.Confirmed)
-            }?.status
+            val pinnedStatuses = profile.pinnedStatuses.mapNotNull { status ->
+                if (pin?.pinned == false && status.statusId == pin.statusId) null else updateStatus(status)
+            }
             profile.copy(
-                statuses = profile.statuses.mapNotNull { status ->
-                    if (status.statusId == deleted) null else change.applyStatusUpdateTo(status)
-                },
-                pinnedStatuses = when {
-                    pin != null && pin.author.id == profile.author.id && pin.pinned ->
-                        (listOf(pin) + profile.pinnedStatuses.filterNot { it.statusId == pin.statusId })
-                    else -> profile.pinnedStatuses.mapNotNull { status ->
-                        if (status.statusId == deleted || (pin != null && status.statusId == pin.statusId && !pin.pinned)) null
-                        else change.applyStatusUpdateTo(status)
-                    }
-                },
+                statuses = profile.statuses.mapNotNull(::updateStatus),
+                pinnedStatuses = if (pin?.pinned == true && pin.author.id == profile.author.id &&
+                    pinnedStatuses.none { it.statusId == pin.statusId }
+                ) listOf(pin) + pinnedStatuses else pinnedStatuses,
             )
-        }).withTabs(state.profileTabs.mapValues { (_, tab) -> tab.copy(statuses = tab.statuses
-            .mapNotNull { status ->
-                if (status.statusId == deleted) null else change.applyStatusUpdateTo(status)
-            }) }) }
+        }).withTabs(state.profileTabs.mapValues { (_, tab) ->
+            tab.copy(statuses = tab.statuses.mapNotNull(::updateStatus))
+        }) }
     }
 
     private fun postsHidden(session: AccountSession): Boolean {
@@ -535,8 +534,12 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
 
     fun toggleFavourite(status: TimelineStatus) = optimisticAction(status, statusActionManager::beginFavourite)
     fun toggleReblog(status: TimelineStatus) = optimisticAction(status, statusActionManager::beginReblog)
-    fun toggleBookmark(status: TimelineStatus) = mutateStatus { timelineRepository.setBookmarked(it, status.statusId, !status.bookmarked) }
-    fun setReaction(status: TimelineStatus, emoji: String?) = mutateStatus { timelineRepository.setFedibirdReaction(it, status.statusId, emoji) }
+    fun toggleBookmark(status: TimelineStatus) = mutateStatus(StatusActionField.Bookmark) {
+        timelineRepository.setBookmarked(it, status.statusId, !status.bookmarked)
+    }
+    fun setReaction(status: TimelineStatus, emoji: String?) = mutateStatus(StatusActionField.Reaction) {
+        timelineRepository.setFedibirdReaction(it, status.statusId, emoji)
+    }
     fun votePoll(status: TimelineStatus, choices: Set<Int>) {
         val poll = status.poll ?: return
         val snapshot = currentSnapshot() ?: return
@@ -546,7 +549,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
             try {
                 timelineRepository.votePoll(snapshot.account!!, status.statusId, poll.id, choices).forSession(snapshot).fold(
                     { updated ->
-                        browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(updated))
+                        browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(updated, StatusActionField.Poll))
                         _uiState.update { it.copy(message = "投票しました") }
                     }, ::showActionError,
                 )
@@ -556,7 +559,8 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
         }
     }
     fun setPinned(status: TimelineStatus) = mutateStatus(
-        if (status.pinned) "プロフィールの固定を解除しました" else "プロフィールに固定しました",
+        field = StatusActionField.Pin,
+        successMessage = if (status.pinned) "プロフィールの固定を解除しました" else "プロフィールに固定しました",
     ) { timelineRepository.setPinned(it, status.statusId, !status.pinned) }
 
     fun deleteStatus(status: TimelineStatus) {
@@ -607,10 +611,14 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
         requestScope.launch { request(snapshot.account!!).forSession(snapshot).fold(
             { _uiState.update { it.copy(message = message) } }, ::showActionError) }
     }
-    private fun mutateStatus(successMessage: String? = null, request: suspend (AccountSession) -> Result<TimelineStatus>) {
+    private fun mutateStatus(
+        field: StatusActionField,
+        successMessage: String? = null,
+        request: suspend (AccountSession) -> Result<TimelineStatus>,
+    ) {
         val snapshot = currentSnapshot() ?: return
         requestScope.launch { request(snapshot.account!!).forSession(snapshot).fold(
-            { browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(it))
+            { browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(it, field))
                 _uiState.update { state -> state.copy(message = successMessage) } }, ::showActionError) }
     }
     private fun optimisticAction(status: TimelineStatus, begin: (AccountSession, TimelineStatus) -> PendingStatusAction?) {
