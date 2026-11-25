@@ -59,6 +59,8 @@ import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsUiState
 import io.github.ponpokoo.mastodonclient.feature.common.StatusActionsViewModel
 import io.github.ponpokoo.mastodonclient.feature.search.SearchViewModel
 import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsViewModel
+import io.github.ponpokoo.mastodonclient.feature.notifications.FollowRequestsScreen
+import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
 import io.github.ponpokoo.mastodonclient.feature.profile.ProfileViewModel
 import io.github.ponpokoo.mastodonclient.feature.timeline.TimelineViewModel
@@ -234,6 +236,15 @@ fun AppNavigation(
                 }).also { it.setForeground(appLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) }
         }
     }
+    fun notificationsFactory(browsing: BrowsingSession) = ScreenViewModelFactory {
+        NotificationsViewModel(
+            timelineRepository, browsing,
+            io.github.ponpokoo.mastodonclient.data.repository.DefaultSystemNotificationRepository(
+                io.github.ponpokoo.mastodonclient.notification.SystemNotificationDataSource(context),
+            ),
+            pushSync = pushRuntime.sync,
+        )
+    }
     val timelineEntry = remember(currentBackStackEntry) {
         currentBackStackEntry?.let { runCatching { navController.getBackStackEntry<Route.Timeline>() }.getOrNull() }
     }
@@ -401,14 +412,9 @@ fun AppNavigation(
             val searchViewModel: SearchViewModel = viewModel(factory = ScreenViewModelFactory {
                 SearchViewModel(timelineRepository, browsing)
             })
-            val notificationsViewModel: NotificationsViewModel = viewModel(factory = ScreenViewModelFactory {
-                NotificationsViewModel(timelineRepository, browsing,
-                    io.github.ponpokoo.mastodonclient.data.repository.DefaultSystemNotificationRepository(
-                        io.github.ponpokoo.mastodonclient.notification.SystemNotificationDataSource(context),
-                    ),
-                    pushSync = pushRuntime.sync,
-                )
-            })
+            val notificationsViewModel: NotificationsViewModel = viewModel(
+                viewModelStoreOwner = backStackEntry, factory = notificationsFactory(browsing),
+            )
             val profileViewModel: ProfileViewModel = viewModel(factory = ScreenViewModelFactory {
                 ProfileViewModel(timelineRepository, browsing, authRepository, profileImages,
                     statusActionManager = mainViewModel.statusActionManager, avatarRepository = accountAvatars)
@@ -462,6 +468,7 @@ fun AppNavigation(
                 },
                 onMediaClick = openMedia,
                 onSettings = { navController.navigate(Route.Settings()) },
+                onOpenFollowRequests = { navController.navigate(Route.FollowRequests) { launchSingleTop = true } },
                 onFollowers = { accountId -> navController.navigate(Route.AccountList(accountId, followers = true)) },
                 onFollowing = { accountId -> navController.navigate(Route.AccountList(accountId, followers = false)) },
                 onEditStatus = { statusId -> navController.navigate(Route.ComposePost(editStatusId = statusId)) },
@@ -681,6 +688,19 @@ fun AppNavigation(
                 onOpenFavourites = { navController.navigate(Route.SavedTimeline("favourites", title = "お気に入り")) },
                 onOpenReactions = { navController.navigate(Route.SavedTimeline("reactions", title = "リアクションした投稿")) },
                 onEditStatus = { navController.navigate(Route.ComposePost(editStatusId = it)) },
+            )
+        }
+        animatedScreen<Route.FollowRequests> { backStackEntry ->
+            val mainEntry = remember(backStackEntry) { navController.getBackStackEntry<Route.Timeline>() }
+            val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
+            val notificationsViewModel: NotificationsViewModel = viewModel(
+                viewModelStoreOwner = mainEntry,
+                factory = notificationsFactory(mainModel.browsing),
+            )
+            FollowRequestsScreen(
+                viewModel = notificationsViewModel,
+                onBack = { navController.popBackStack() },
+                onAccountClick = { navController.navigate(Route.AccountProfile(it)) { launchSingleTop = true } },
             )
         }
         animatedScreen<Route.AccountList> { backStackEntry ->

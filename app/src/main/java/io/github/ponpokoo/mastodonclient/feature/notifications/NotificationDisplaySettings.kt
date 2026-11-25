@@ -9,6 +9,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,14 +30,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun NotificationDisplaySettings(grouped: Boolean, onMenuVisibilityChanged: (Boolean) -> Unit = {},
-    onGroupedChange: (Boolean) -> Unit) {
+internal fun NotificationDisplaySettings(
+    grouped: Boolean,
+    onMenuVisibilityChanged: (Boolean) -> Unit = {},
+    onOpenFollowRequests: (() -> Unit)? = null,
+    onGroupedChange: (Boolean) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(expanded) { onMenuVisibilityChanged(expanded) }
     DisposableEffect(Unit) { onDispose { onMenuVisibilityChanged(false) } }
     Box {
         IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("notification_display_settings")) {
-            Icon(Icons.Outlined.Tune, contentDescription = "通知の表示設定")
+            Icon(Icons.Outlined.Tune, contentDescription = "通知メニュー")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Row(
@@ -54,6 +60,14 @@ internal fun NotificationDisplaySettings(grouped: Boolean, onMenuVisibilityChang
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (onOpenFollowRequests != null) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("フォローリクエスト") },
+                    onClick = { expanded = false; onOpenFollowRequests() },
+                    modifier = Modifier.testTag("notification_follow_requests_menu"),
+                )
+            }
         }
     }
 }

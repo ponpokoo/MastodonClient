@@ -46,7 +46,7 @@ import io.github.ponpokoo.mastodonclient.feature.status.StatusReportDialog
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.feature.timeline.animateToTimelineTop
 
-private enum class ProfileAccountAction { Unfollow, Mute, Unmute, Block, Unblock }
+private enum class ProfileAccountAction { Unfollow, CancelFollowRequest, Mute, Unmute, Block, Unblock }
 
 @Composable
 internal fun ProfileScreen(
@@ -156,9 +156,13 @@ internal fun ProfileScreen(
                 onHeaderClick = { profile?.headerUrl?.takeIf(String::isNotBlank)?.let { onMediaClick(listOf(MediaAttachment("profile-header", "image", it, it, "ヘッダー画像", cacheRevision = state.headerRefreshRevision)), 0) } },
                 onAvatarClick = { profile?.author?.avatarUrl?.takeIf(String::isNotBlank)?.let { onMediaClick(listOf(MediaAttachment("profile-avatar", "image", it, it, "プロフィール画像", isAccountAvatar = true)), 0) } },
                 onEditProfile = { viewModel.beginProfileEdit() }, onToggleFollow = {
-                    if (state.relationship?.following == true) confirmAction = ProfileAccountAction.Unfollow
-                    else viewModel.toggleFollow()
+                    when {
+                        state.relationship?.following == true -> confirmAction = ProfileAccountAction.Unfollow
+                        state.relationship?.requested == true -> confirmAction = ProfileAccountAction.CancelFollowRequest
+                        else -> viewModel.toggleFollow()
+                    }
                 },
+                followActionInProgress = state.isMutating,
                 onOpenLists = onOpenLists,
                 onOpenBookmarks = onOpenBookmarks,
                 onOpenFavourites = onOpenFavourites,
@@ -250,10 +254,12 @@ internal fun ProfileScreen(
                 ProfileAccountAction.Unmute -> "ミュート解除"
                 ProfileAccountAction.Unblock -> "ブロック解除"
                 ProfileAccountAction.Unfollow -> "フォローを解除しますか？"
+                ProfileAccountAction.CancelFollowRequest -> "フォローリクエストを取り消しますか？"
                 ProfileAccountAction.Block -> "ブロック"
             }) },
             text = { Text("${profile?.author?.displayName.orEmpty()}さん" + when (action) {
                 ProfileAccountAction.Unfollow -> "のフォローを解除しますか？"
+                ProfileAccountAction.CancelFollowRequest -> "に送ったフォローリクエストを取り消します。"
                 ProfileAccountAction.Mute -> "をミュートしますか？"
                 ProfileAccountAction.Unmute -> "のミュートを解除しますか？"
                 ProfileAccountAction.Unblock -> "のブロックを解除しますか？"
@@ -265,12 +271,16 @@ internal fun ProfileScreen(
                     ProfileAccountAction.Unmute -> viewModel.setProfileMuted(false)
                     ProfileAccountAction.Unblock -> viewModel.setProfileBlocked(false)
                     ProfileAccountAction.Unfollow -> viewModel.toggleFollow()
+                    ProfileAccountAction.CancelFollowRequest -> profile?.author?.id?.let {
+                        viewModel.cancelFollowRequest(state.imageSessionKey, it)
+                    }
                     ProfileAccountAction.Block -> viewModel.setProfileBlocked(true)
                 }
                 confirmAction = null
             }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) { Text(when (action) {
                 ProfileAccountAction.Unfollow -> "フォロー解除"
+                ProfileAccountAction.CancelFollowRequest -> "取り消す"
                 ProfileAccountAction.Mute -> "ミュートする"
                 ProfileAccountAction.Unmute -> "ミュートを解除"
                 ProfileAccountAction.Block -> "ブロックする"

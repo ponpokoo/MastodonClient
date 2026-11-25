@@ -484,15 +484,46 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
         val profile = _uiState.value.profile ?: return
         if (profile.isOwnProfile || _uiState.value.isMutating) return
         val relation = _uiState.value.relationship ?: return
+        if (relation.requested && !relation.following) return
+        mutateFollow(snapshot, profile.author.id) { session ->
+            timelineRepository.setFollowing(session, profile.author.id, !relation.following)
+        }
+    }
+
+    fun cancelFollowRequest(sessionKey: String?, accountId: String) {
+        val snapshot = currentSnapshot() ?: return
+        val state = _uiState.value
+        val profile = state.profile ?: return
+        if (state.imageSessionKey != sessionKey || profile.author.id != accountId || profile.isOwnProfile || state.isMutating) return
+        mutateFollow(snapshot, accountId) { session ->
+            timelineRepository.getRelationship(session, accountId).forSession(snapshot).fold(
+                onSuccess = { latest ->
+                    if (latest.requested && !latest.following) timelineRepository.setFollowing(session, accountId, false)
+                    else Result.success(latest)
+                },
+                onFailure = { Result.failure(it) },
+            )
+        }
+    }
+
+    private fun mutateFollow(
+        snapshot: BrowsingSession.Snapshot,
+        accountId: String,
+        operation: suspend (AccountSession) -> Result<AccountRelationship>,
+    ) {
         _uiState.update { it.copy(isMutating = true) }
         requestScope.launch {
-            timelineRepository.setFollowing(snapshot.account!!, profile.author.id, !(relation.following || relation.requested))
-                .forSession(snapshot).fold(
-                    { updated ->
-                        moderationMenu.remember(profile.author.id, updated)
-                        _uiState.update { it.copy(relationship = updated, isMutating = false) }
-                    }, { showActionError(it); _uiState.update { state -> state.copy(isMutating = false) } },
+            try {
+                operation(snapshot.account!!).forSession(snapshot).fold(
+                    onSuccess = { updated ->
+                        moderationMenu.remember(accountId, updated)
+                        _uiState.update { it.copy(relationship = updated) }
+                    },
+                    onFailure = ::showActionError,
                 )
+            } finally {
+                if (snapshot == currentSnapshot()) _uiState.update { it.copy(isMutating = false) }
+            }
         }
     }
 

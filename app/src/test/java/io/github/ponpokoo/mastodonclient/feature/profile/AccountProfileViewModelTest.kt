@@ -15,6 +15,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.ScreenViewModelTestBase
 import io.github.ponpokoo.mastodonclient.feature.common.testAccount
 import io.github.ponpokoo.mastodonclient.feature.common.testStatus
 import io.github.ponpokoo.mastodonclient.feature.common.testProfile
+import io.github.ponpokoo.mastodonclient.feature.common.secondAccount
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -95,6 +96,81 @@ class AccountProfileViewModelTest : ScreenViewModelTestBase() {
         assertNull(model.uiState.value.profileError)
         assertEquals("リストに追加しました", model.uiState.value.message)
         assertEquals(listOf("friends" to "author", "friends" to "author", "work" to "author"), calls)
+    }
+
+    @Test fun outgoingRequestCancellationRechecksTheRelationshipAndOnlyUnfollowsIfStillPending() = runTest(dispatcher) {
+        val pending = AccountRelationship(requested = true)
+        val following = AccountRelationship(following = true)
+        val neither = AccountRelationship()
+        val checks = listOf(Result.success(pending), Result.success(following), Result.success(neither),
+            Result.failure(IllegalStateException("関係を取得できませんでした")))
+        for (latest in checks) {
+            var lookups = 0
+            val calls = mutableListOf<Triple<AccountSession, String, Boolean>>()
+            val repository = object : ScreenRepositoryFake() {
+                override suspend fun getProfileHeader(session: AccountSession, accountId: String) =
+                    Result.success(testProfile().copy(author = testStatus().author.copy(id = accountId), isOwnProfile = false))
+                override suspend fun getRelationship(session: AccountSession, accountId: String) =
+                    if (++lookups == 1) Result.success(pending) else latest
+                override suspend fun setFollowing(session: AccountSession, accountId: String, following: Boolean): Result<AccountRelationship> {
+                    calls += Triple(session, accountId, following)
+                    return Result.success(neither)
+                }
+            }
+            val browsing = BrowsingSession().apply { activate(testAccount) }
+            val model = own(ProfileViewModel(repository, browsing, auth, accountId = "author"))
+            advanceUntilIdle()
+            val key = requireNotNull(model.uiState.value.imageSessionKey)
+            model.cancelFollowRequest(key, "author")
+            model.cancelFollowRequest(key, "author")
+            advanceUntilIdle()
+
+            assertEquals(2, lookups)
+            assertEquals(if (latest.getOrNull() == pending) listOf(Triple(testAccount, "author", false)) else emptyList(), calls)
+            assertEquals(when (latest.getOrNull()) {
+                pending -> neither
+                null -> pending
+                else -> latest.getOrNull()
+            }, model.uiState.value.relationship)
+            assertEquals(latest.exceptionOrNull()?.message, model.uiState.value.message)
+            assertFalse(model.uiState.value.isMutating)
+        }
+    }
+
+    @Test fun outgoingRequestCancellationDoesNotUnfollowAfterAnAccountSwitch() = runTest(dispatcher) {
+        val relationshipCheck = CompletableDeferred<AccountRelationship>()
+        val calls = mutableListOf<AccountSession>()
+        var readsForFirstAccount = 0
+        val pending = AccountRelationship(requested = true)
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getProfileHeader(session: AccountSession, accountId: String) =
+                Result.success(testProfile().copy(author = testStatus().author.copy(id = accountId), isOwnProfile = false))
+            override suspend fun getRelationship(session: AccountSession, accountId: String) =
+                Result.success(if (session == testAccount && ++readsForFirstAccount == 2) {
+                    withContext(NonCancellable) { relationshipCheck.await() }
+                } else pending)
+            override suspend fun setFollowing(session: AccountSession, accountId: String, following: Boolean): Result<AccountRelationship> {
+                calls += session
+                return Result.success(AccountRelationship())
+            }
+        }
+        val browsing = BrowsingSession().apply { activate(testAccount) }
+        val model = own(ProfileViewModel(repository, browsing, auth, accountId = "author"))
+        advanceUntilIdle()
+        val key = requireNotNull(model.uiState.value.imageSessionKey)
+        model.cancelFollowRequest(key, "author")
+        runCurrent()
+        try {
+            browsing.activate(secondAccount.copy(instanceUrl = testAccount.instanceUrl))
+            runCurrent()
+            model.cancelFollowRequest(key, "author")
+        } finally {
+            relationshipCheck.complete(pending)
+        }
+        advanceUntilIdle()
+        assertTrue(calls.isEmpty())
+        assertEquals(pending, model.uiState.value.relationship)
+        assertFalse(model.uiState.value.isMutating)
     }
 
     @Test fun filterRefreshStaysQuietAndManualRefreshIndicatorStopsOnFailure() = runTest(dispatcher) {

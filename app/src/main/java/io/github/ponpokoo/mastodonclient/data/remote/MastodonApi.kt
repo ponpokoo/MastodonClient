@@ -157,6 +157,15 @@ interface MastodonApi {
     @GET("api/v1/accounts/relationships")
     suspend fun getRelationships(@Query("id[]") ids: List<String>): List<RelationshipDto>
 
+    @GET("api/v1/follow_requests")
+    suspend fun getFollowRequests(@Query("max_id") maxId: String?, @Query("limit") limit: Int): retrofit2.Response<List<AccountDto>>
+
+    @POST("api/v1/follow_requests/{id}/authorize")
+    suspend fun authorizeFollowRequest(@Path("id") id: String): retrofit2.Response<Unit>
+
+    @POST("api/v1/follow_requests/{id}/reject")
+    suspend fun rejectFollowRequest(@Path("id") id: String): retrofit2.Response<Unit>
+
     @POST("api/v1/accounts/{id}/follow") suspend fun follow(@Path("id") id: String): RelationshipDto
     @POST("api/v1/accounts/{id}/unfollow") suspend fun unfollow(@Path("id") id: String): RelationshipDto
     @GET("api/v1/mutes") suspend fun getMutes(@Query("max_id") maxId: String? = null, @Query("limit") limit: Int = 40): retrofit2.Response<List<AccountDto>>

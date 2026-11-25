@@ -88,6 +88,24 @@ class NotificationCacheDeviceTest {
         } finally { database.close() }
     }
 
+    @Test fun removingAResolvedFollowRequestPreservesTheMarkerOtherTypesAndOtherSessions() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(context, BrowsingDatabase::class.java).build()
+        val second = account.copy(sessionId = "two")
+        val source = RoomNotificationLocalDataSource(database) { true }
+        val requested = notification("request").copy(type = "follow_request", status = null)
+        val other = requested.copy(id = "another-request", account = author.copy(id = "another"))
+        val follow = requested.copy(id = "follow", type = "follow")
+        try {
+            source.write(account, listOf(requested, other, follow))
+            source.write(second, listOf(requested))
+            source.writeMarker(account, requested.id)
+            assertEquals(setOf(requested.id), source.deleteFollowRequestNotifications(account, author.id))
+            assertEquals(listOf(other, follow), source.read(account).notifications)
+            assertEquals(requested.id, source.read(account).lastReadId)
+            assertEquals(listOf(requested), source.read(second).notifications)
+        } finally { database.close() }
+    }
+
     @Test fun cancelledReplacementPreservesCommittedSnapshotAndCorruptRowsAreSkipped() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(context, BrowsingDatabase::class.java).build()
         var pause = false

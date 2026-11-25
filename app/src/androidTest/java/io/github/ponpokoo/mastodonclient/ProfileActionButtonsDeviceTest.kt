@@ -107,7 +107,7 @@ class ProfileActionButtonsDeviceTest {
                         useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                     assertFalse("Action overlaps menu: $mode/$fontScale/$label", bounds.overlaps(menu))
                     when (index) {
-                        2, 4 -> button.assertIsNotEnabled()
+                        4 -> button.assertIsNotEnabled()
                         5 -> {
                             val before = editClicks
                             button.performClick()

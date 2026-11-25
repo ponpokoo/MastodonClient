@@ -13,6 +13,9 @@ sealed interface Route {
     data object Timeline : Route
 
     @Serializable
+    data object FollowRequests : Route
+
+    @Serializable
     data class StatusDetail(val statusId: String, val conversationSourceId: String? = null) : Route
 
     @Serializable

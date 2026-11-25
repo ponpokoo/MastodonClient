@@ -147,6 +147,7 @@ internal fun ProfileContent(
     onOpenFavourites: () -> Unit = {},
     onOpenReactions: () -> Unit = {},
     onToggleFollow: () -> Unit = {},
+    followActionInProgress: Boolean = false,
     onShareProfile: (() -> Unit)? = null,
     instanceUrl: String? = null,
     onAddProfileToList: (() -> Unit)? = null,
@@ -346,7 +347,8 @@ internal fun ProfileContent(
                                 FollowActionButton(relationship, profile.locked, onToggleFollow,
                                     modifier = Modifier.weight(1f, fill = false)
                                         .width(followButtonWidth)
-                                        .minimumInteractiveComponentSize().height(actionButtonHeight))
+                                        .minimumInteractiveComponentSize().height(actionButtonHeight),
+                                    enabled = !followActionInProgress, allowCancelRequest = true)
                             }
                             Spacer(Modifier.width(8.dp))
                             Box {

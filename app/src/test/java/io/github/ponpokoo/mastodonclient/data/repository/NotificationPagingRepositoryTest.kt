@@ -5,6 +5,9 @@ import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCapabilities
 import io.github.ponpokoo.mastodonclient.domain.model.EmojiReactionApi
+import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
+import io.github.ponpokoo.mastodonclient.domain.model.RequestFailure
+import io.github.ponpokoo.mastodonclient.domain.model.requestFailure
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.core.preferences.ThemeMode
 import io.github.ponpokoo.mastodonclient.core.security.MemoryAuthPreferences
@@ -26,6 +29,40 @@ import org.junit.Test
 class NotificationPagingRepositoryTest {
     private fun session(server: MockWebServer) = AccountSession("one", server.url("/").toString(), "me", "me", "Me", "", "unused")
     private fun notification(id: String, type: String) = """{"id":"$id","type":"$type","created_at":"2026-10-06T00:00:00Z","account":{"id":"a","username":"alice","acct":"alice"}}"""
+
+    @Test fun followRequestPagesUseTheLinkCursorAndDecisionsUseTheApplicantAccountId() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""[{"id":"alice-id","username":"alice","acct":"alice"}]""")
+                .setHeader("Link", "<https://external.example/api/v1/follow_requests?since_id=wrong>; rel=\"prev\", " +
+                    "<https://external.example/api/v1/follow_requests?max_id=request%3Acursor>; rel=\"next\""))
+            server.enqueue(MockResponse().setBody("""[{"id":"bob-id","username":"bob","acct":"bob"}]"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody(""))
+            server.enqueue(MockResponse().setResponseCode(204))
+            server.enqueue(MockResponse().setResponseCode(404))
+            val repository = DefaultTimelineRepository(ApiClientFactory())
+            val account = session(server)
+
+            val first = repository.getFollowRequests(account).getOrThrow()
+            assertEquals(listOf("alice-id"), first.accounts.map { it.id })
+            assertEquals("request:cursor", first.nextMaxId)
+            val second = repository.getFollowRequests(account, first.nextMaxId).getOrThrow()
+            assertEquals(listOf("bob-id"), second.accounts.map { it.id })
+            assertTrue(second.endReached)
+            repository.resolveFollowRequest(account, "alice-id", FollowRequestDecision.Approve).getOrThrow()
+            repository.resolveFollowRequest(account, "bob-id", FollowRequestDecision.Reject).getOrThrow()
+            assertEquals(RequestFailure.NotFound,
+                repository.resolveFollowRequest(account, "gone-id", FollowRequestDecision.Reject).exceptionOrNull()?.requestFailure)
+
+            val requests = List(5) { requireNotNull(server.takeRequest(1, TimeUnit.SECONDS)) }
+            assertEquals(listOf("GET", "GET", "POST", "POST", "POST"), requests.map { it.method })
+            assertEquals("/api/v1/follow_requests", requests[0].requestUrl?.encodedPath)
+            assertNull(requests[0].requestUrl?.queryParameter("max_id"))
+            assertEquals("request:cursor", requests[1].requestUrl?.queryParameter("max_id"))
+            assertEquals(listOf("/api/v1/follow_requests/alice-id/authorize", "/api/v1/follow_requests/bob-id/reject",
+                "/api/v1/follow_requests/gone-id/reject"), requests.drop(2).map { it.path })
+            assertTrue(requests.all { it.getHeader("Authorization") == "Bearer unused" })
+        }
+    }
 
     @Test fun confirmedCapabilitiesSurviveRestartAndRemainSeparatePerInstance() = runTest {
         val data = MemoryAuthPreferences()

@@ -84,8 +84,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
+import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
+import io.github.ponpokoo.mastodonclient.domain.model.isFollowRequest
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
 import io.github.ponpokoo.mastodonclient.feature.common.ContentWarning
 import io.github.ponpokoo.mastodonclient.feature.common.FilterWarning
@@ -139,6 +141,8 @@ internal fun NotificationsContent(
     drawBehindBottomBar: Boolean = false,
     topContentPadding: Dp = 0.dp,
     headerCollapseOffset: () -> Int = { 0 },
+    onOpenFollowRequests: (() -> Unit)? = null,
+    onFollowRequestDecision: ((Long, String, FollowRequestDecision, String) -> Unit)? = null,
 ) {
     val headerDensity = LocalDensity.current
     var filterRowHeightPx by remember { mutableIntStateOf(0) }
@@ -293,6 +297,19 @@ internal fun NotificationsContent(
                         } else {
                             if (row.grouped) GroupedNotificationHeader(row, onAccountClick, preferences.timelineDisplay.avatarIconShape)
                             else NotificationHeader(notification, onAccountClick, preferences.timelineDisplay.avatarIconShape)
+                            if (notification.isFollowRequest && onFollowRequestDecision != null) {
+                                FollowRequestActions(
+                                    account = notification.account,
+                                    sessionGeneration = state.sessionGeneration,
+                                    processing = notification.account.id in state.followRequests.processingAccountIds,
+                                    error = state.followRequests.actionErrors[notification.account.id],
+                                    onDecision = { decision ->
+                                        onFollowRequestDecision(state.sessionGeneration, notification.account.id, decision, notification.id)
+                                    },
+                                    onOpenList = onOpenFollowRequests,
+                                    modifier = Modifier.padding(start = 58.dp, end = 16.dp, bottom = 4.dp),
+                                )
+                            }
                             notification.status?.let {
                                 NotificationStatusQuote(
                                     status = it,

@@ -17,6 +17,7 @@ import io.github.ponpokoo.mastodonclient.domain.model.CachedNotifications
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCapabilities
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationReadState
+import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineFeed
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -120,6 +121,10 @@ interface TimelineRepository : ServerAccountSettingsRepository {
         getAccountList(session, accountId, followers, maxId).map { accounts ->
             AccountListPage(accounts, accounts.lastOrNull()?.id, accounts.isEmpty())
         }
+    suspend fun getFollowRequests(session: AccountSession, maxId: String? = null): Result<AccountListPage> =
+        Result.failure(UnsupportedOperationException("フォローリクエスト一覧は未対応です"))
+    suspend fun resolveFollowRequest(session: AccountSession, accountId: String, decision: FollowRequestDecision): Result<Unit> =
+        Result.failure(UnsupportedOperationException("フォローリクエスト操作は未対応です"))
     suspend fun getRelationship(session: AccountSession, accountId: String): Result<AccountRelationship> =
         Result.failure(UnsupportedOperationException("フォロー関係は未対応です"))
     suspend fun getRelationships(session: AccountSession, accountIds: List<String>): Result<Map<String, AccountRelationship>> =
@@ -165,6 +170,9 @@ interface TimelineRepository : ServerAccountSettingsRepository {
 
     suspend fun cacheNotificationCategory(session: AccountSession, category: NotificationCategory, notifications: List<TimelineNotification>): Result<Unit> =
         if (category == NotificationCategory.All) cacheNotifications(session, notifications) else Result.success(Unit)
+
+    suspend fun deleteCachedFollowRequestNotifications(session: AccountSession, accountId: String): Result<Set<String>> =
+        Result.success(emptySet())
 
     suspend fun saveNotificationReadState(session: AccountSession, state: NotificationReadState): Result<Unit> = Result.success(Unit)
 

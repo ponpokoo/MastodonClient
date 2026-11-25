@@ -2,6 +2,14 @@ package io.github.ponpokoo.mastodonclient.domain.model
 
 import kotlinx.serialization.Serializable
 
+enum class FollowRequestDecision { Approve, Reject }
+
+internal val TimelineNotification.isFollowRequest: Boolean
+    get() = type == "follow_request"
+
+internal fun TimelineNotification.isFollowRequestFrom(accountId: String): Boolean =
+    isFollowRequest && account.id == accountId
+
 enum class NotificationCategory(val label: String) {
     All("すべて"), Mentions("メンション"), Reactions("リアクション");
 

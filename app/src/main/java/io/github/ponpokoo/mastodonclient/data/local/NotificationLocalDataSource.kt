@@ -6,6 +6,7 @@ import io.github.ponpokoo.mastodonclient.domain.model.CachedNotifications
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationReadState
+import io.github.ponpokoo.mastodonclient.domain.model.isFollowRequestFrom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,6 +26,7 @@ interface NotificationLocalDataSource {
         if (category == NotificationCategory.All) write(session, notifications)
     }
     suspend fun writeReadState(session: AccountSession, state: NotificationReadState) = Unit
+    suspend fun deleteFollowRequestNotifications(session: AccountSession, accountId: String): Set<String> = emptySet()
 }
 
 class RoomNotificationLocalDataSource(
@@ -96,6 +98,22 @@ class RoomNotificationLocalDataSource(
             dao.writeMarker(NotificationMarkerEntity(session.sessionId, session.instanceUrl.trimEnd('/'), lastReadId))
         }
     }
+
+    override suspend fun deleteFollowRequestNotifications(session: AccountSession, accountId: String): Set<String> =
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                if (!isAccountPresent(session)) return@withTransaction emptySet()
+                currentCoroutineContext().ensureActive()
+                val instance = session.instanceUrl.trimEnd('/')
+                val ids = dao.read(session.sessionId, instance).mapNotNull { row ->
+                    val notification = try { json.decodeFromString<TimelineNotification>(row.payload) }
+                    catch (_: SerializationException) { return@mapNotNull null }
+                    row.id.takeIf { notification.isFollowRequestFrom(accountId) }
+                }
+                if (ids.isNotEmpty()) dao.deleteRows(session.sessionId, instance, ids)
+                ids.toSet()
+            }
+        }
 
     override suspend fun readCategory(session: AccountSession, category: NotificationCategory): CachedNotifications {
         if (category == NotificationCategory.All) return read(session)

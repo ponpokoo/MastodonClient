@@ -36,6 +36,7 @@ import io.github.ponpokoo.mastodonclient.domain.model.UserProfile
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationPage
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationReadState
+import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineFeed
 import io.github.ponpokoo.mastodonclient.domain.model.ComposerConfiguration
 import io.github.ponpokoo.mastodonclient.domain.model.CustomEmoji
@@ -502,6 +503,24 @@ class DefaultTimelineRepository(
         TimelinePage(statuses, nextMaxId, endReached)
     }
 
+    override suspend fun getFollowRequests(session: AccountSession, maxId: String?): Result<AccountListPage> = requestResult {
+        val response = apiClientFactory.create(session.instanceUrl, session.accessToken).getFollowRequests(maxId, limit = 40)
+        if (!response.isSuccessful) throw HttpException(response)
+        val accounts = response.body().orEmpty().map(AccountDto::toDomain)
+        val next = nextAccountListCursor(response.headers()["Link"])
+        AccountListPage(accounts, next, endReached = next == null)
+    }
+
+    override suspend fun resolveFollowRequest(session: AccountSession, accountId: String, decision: FollowRequestDecision): Result<Unit> =
+        requestResult {
+            val api = apiClientFactory.create(session.instanceUrl, session.accessToken)
+            val response = when (decision) {
+                FollowRequestDecision.Approve -> api.authorizeFollowRequest(accountId)
+                FollowRequestDecision.Reject -> api.rejectFollowRequest(accountId)
+            }
+            if (!response.isSuccessful) throw HttpException(response)
+        }
+
     override suspend fun getRelationship(session: AccountSession, accountId: String) = runCatching {
         moderationMutex.withLock {
             apiClientFactory.create(session.instanceUrl, session.accessToken).getRelationships(listOf(accountId)).first().toDomain().also {
@@ -693,6 +712,9 @@ class DefaultTimelineRepository(
         notificationLocalDataSource?.writeCategory(session, category, notifications)
         Unit
     }
+
+    override suspend fun deleteCachedFollowRequestNotifications(session: AccountSession, accountId: String): Result<Set<String>> =
+        requestResult { notificationLocalDataSource?.deleteFollowRequestNotifications(session, accountId).orEmpty() }
 
     override suspend fun saveNotificationReadState(session: AccountSession, state: NotificationReadState) = runCatching {
         notificationLocalDataSource?.writeReadState(session, state)

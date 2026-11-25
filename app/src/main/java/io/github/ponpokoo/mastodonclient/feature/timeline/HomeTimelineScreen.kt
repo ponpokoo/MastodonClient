@@ -187,6 +187,7 @@ fun HomeTimelineScreen(
     onOpenReactions: () -> Unit = {},
     tabBackEnabled: Boolean = true,
     onTimelineStatusClick: ((TimelineStatus) -> Unit)? = null,
+    onOpenFollowRequests: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val mainState by mainViewModel.uiState.collectAsStateWithLifecycle()
@@ -564,6 +565,7 @@ fun HomeTimelineScreen(
                             grouped = mainState.preferences.groupNotifications,
                             onGroupedChange = { enabled -> scope.launch { preferencesStore.setGroupNotifications(enabled) } },
                             onMenuVisibilityChanged = { topMenus[MainDestination.Notifications] = it },
+                            onOpenFollowRequests = onOpenFollowRequests,
                         )
                     },
                     windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
@@ -722,6 +724,8 @@ fun HomeTimelineScreen(
                     onRefresh = notificationsViewModel::refreshNotifications,
                     onLoadMore = notificationsViewModel::loadNextNotifications,
                     onAutoLoadMore = notificationsViewModel::loadNextNotificationsAutomatically,
+                    onOpenFollowRequests = onOpenFollowRequests,
+                    onFollowRequestDecision = notificationsViewModel::resolveFollowRequest,
                     onStatusClick = onStatusClick,
                     onOpenLink = onOpenLink,
                     onReply = { onCompose(it.statusId) },

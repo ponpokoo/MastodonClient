@@ -26,8 +26,8 @@ import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
 
 internal fun followActionLabel(relationship: AccountRelationship?, locked: Boolean): String = when {
     relationship == null -> "確認中"
-    relationship.requested -> "リクエスト中"
     relationship.following -> "フォロー中"
+    relationship.requested -> "リクエスト中"
     locked -> "リクエスト"
     else -> "フォロー"
 }
@@ -46,14 +46,15 @@ internal fun FollowActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    allowCancelRequest: Boolean = false,
 ) {
     val label = followActionLabel(relationship, locked)
     val icon = when {
+        relationship?.following == true -> Icons.Outlined.HowToReg
         relationship == null || relationship.requested -> Icons.Outlined.Schedule
-        relationship.following -> Icons.Outlined.HowToReg
         else -> Icons.Outlined.PersonAdd
     }
-    val canClick = enabled && relationship != null && !relationship.requested
+    val canClick = enabled && relationship != null && (!relationship.requested || relationship.following || allowCancelRequest)
     val buttonModifier = modifier.testTag("follow_action")
     if (relationship?.following == true || relationship?.requested == true) {
         OutlinedButton(onClick, buttonModifier, enabled = canClick,

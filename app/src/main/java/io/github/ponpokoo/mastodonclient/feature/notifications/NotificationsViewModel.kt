@@ -16,6 +16,8 @@ import java.time.format.DateTimeParseException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class NotificationListState(
     val notifications: List<TimelineNotification> = emptyList(),
@@ -55,6 +57,8 @@ data class NotificationsUiState(
     val isReadStateReady: Boolean = false,
     val isResolvingReadState: Boolean = false,
     val allEmptyAutoPages: Int = 0,
+    val sessionGeneration: Long = 0,
+    val followRequests: FollowRequestsUiState = FollowRequestsUiState(),
 ) {
     val unreadNotifications: Int get() = if (isResolvingReadState) 0 else pendingNewNotificationIds.size
     val canShowNewNotice: Boolean get() = !isResolvingReadState
@@ -89,6 +93,19 @@ data class NotificationsUiState(
 
 data class NotificationsRefreshResult(val id: Long, val hasNewNotifications: Boolean)
 
+data class FollowRequestsUiState(
+    val accounts: List<StatusAuthor> = emptyList(),
+    val nextMaxId: String? = null,
+    val isLoaded: Boolean = false,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val error: String? = null,
+    val errorIsPagination: Boolean = false,
+    val processingAccountIds: Set<String> = emptySet(),
+    val actionErrors: Map<String, String> = emptyMap(),
+)
+
 class NotificationsViewModel(
     private val timelineRepository: TimelineRepository,
     browsing: BrowsingSession,
@@ -105,6 +122,13 @@ class NotificationsViewModel(
     private data class PendingRefresh(val pull: Boolean, val keepHighlights: Boolean)
     private val pendingRefreshes = mutableMapOf<NotificationCategory, PendingRefresh>()
     private val cacheJobs = mutableMapOf<NotificationCategory, Job>()
+    private val allNotificationCacheMutex = Mutex()
+    private var followRequestsPageJob: Job? = null
+    private val completedFollowRequestCursors = mutableSetOf<String>()
+    private var followRequestRevision = 0L
+    private val resolvedFollowRequests = mutableMapOf<String, Long>()
+    private val removedFollowRequestNotificationIds = mutableSetOf<String>()
+    private val pendingFollowRequestCacheRemovals = mutableMapOf<String, Long>()
     private val restoredCategories = mutableSetOf<NotificationCategory>()
     private val requestedCategories = mutableSetOf<NotificationCategory>()
     private var cacheReady = CompletableDeferred<Unit>()
@@ -129,8 +153,14 @@ class NotificationsViewModel(
 
     override fun onSessionChanged(snapshot: BrowsingSession.Snapshot) {
         val selected = _uiState.value.selectedCategory
-        _uiState.value = NotificationsUiState(selectedCategory = selected)
+        _uiState.value = NotificationsUiState(selectedCategory = selected, sessionGeneration = snapshot.generation)
         pageJobs.clear(); pendingRefreshes.clear(); cacheJobs.clear(); restoredCategories.clear()
+        followRequestsPageJob = null
+        completedFollowRequestCursors.clear()
+        followRequestRevision = 0
+        resolvedFollowRequests.clear()
+        removedFollowRequestNotificationIds.clear()
+        pendingFollowRequestCacheRemovals.clear()
         cacheReady = CompletableDeferred()
         readJob = null; capabilityJob = null; readWriteJob = null; markerWriteJob = null
         capabilityCheckRequested = false
@@ -176,6 +206,126 @@ class NotificationsViewModel(
     fun loadNotifications(force: Boolean = false, showPullRefreshIndicator: Boolean = false) =
         loadCategory(_uiState.value.selectedCategory, force, showPullRefreshIndicator)
 
+    fun loadFollowRequests(generation: Long, refreshing: Boolean = false) {
+        val snapshot = currentSnapshot()?.takeIf { it.generation == generation } ?: return
+        requestFollowRequestsPage(snapshot, cursor = null, refreshing = refreshing)
+    }
+
+    fun loadNextFollowRequests(generation: Long) {
+        val snapshot = currentSnapshot()?.takeIf { it.generation == generation } ?: return
+        val state = _uiState.value.followRequests
+        val cursor = state.nextMaxId ?: return
+        if (!state.isLoading && !state.isLoadingMore) requestFollowRequestsPage(snapshot, cursor, refreshing = false)
+    }
+
+    private fun updateFollowRequests(transform: (FollowRequestsUiState) -> FollowRequestsUiState) {
+        _uiState.update { it.copy(followRequests = transform(it.followRequests)) }
+    }
+
+    private fun requestFollowRequestsPage(snapshot: BrowsingSession.Snapshot, cursor: String?, refreshing: Boolean) {
+        followRequestsPageJob?.cancel()
+        updateFollowRequests {
+            it.copy(isLoading = cursor == null, isRefreshing = refreshing, isLoadingMore = cursor != null,
+                error = null, errorIsPagination = false)
+        }
+        val revision = followRequestRevision
+        followRequestsPageJob = requestScope.launch {
+            timelineRepository.getFollowRequests(snapshot.account!!, cursor).forSession(snapshot).fold(
+                onSuccess = { page ->
+                    if (cursor == null) completedFollowRequestCursors.clear() else completedFollowRequestCursors += cursor
+                    val accounts = page.accounts.filterNot { (resolvedFollowRequests[it.id] ?: 0) > revision }
+                    val next = page.nextMaxId?.takeUnless { page.endReached || it in completedFollowRequestCursors }
+                    updateFollowRequests {
+                        val previous = if (cursor == null) emptyList() else it.accounts
+                        it.copy(accounts = (previous + accounts).distinctBy(StatusAuthor::id), nextMaxId = next,
+                            isLoaded = true, isLoading = false, isRefreshing = false, isLoadingMore = false)
+                    }
+                },
+                onFailure = { error ->
+                    val message = if (error.requiresAuthentication) "もう一度ログインして、必要な権限を許可してください。"
+                    else "フォローリクエストを取得できませんでした"
+                    updateFollowRequests {
+                        it.copy(isLoading = false, isRefreshing = false, isLoadingMore = false,
+                            error = message, errorIsPagination = cursor != null)
+                    }
+                },
+            )
+        }
+    }
+
+    fun resolveFollowRequest(generation: Long, accountId: String, decision: FollowRequestDecision, notificationId: String? = null) {
+        val snapshot = currentSnapshot()?.takeIf { it.generation == generation } ?: return
+        val state = _uiState.value
+        if (accountId in state.followRequests.processingAccountIds) return
+        val hasRequest = if (notificationId == null) state.followRequests.accounts.any { it.id == accountId }
+        else state.notifications.any { it.id == notificationId && it.isFollowRequestFrom(accountId) }
+        if (!hasRequest) return
+        updateFollowRequests {
+            it.copy(processingAccountIds = it.processingAccountIds + accountId, actionErrors = it.actionErrors - accountId)
+        }
+        requestScope.launch {
+            try {
+                val result = timelineRepository.resolveFollowRequest(snapshot.account!!, accountId, decision).forSession(snapshot)
+                val error = result.exceptionOrNull()
+                when {
+                    error == null -> {
+                        removeFollowRequest(snapshot, accountId)
+                        if (decision == FollowRequestDecision.Approve) loadCategory(NotificationCategory.All, force = true, keepHighlights = true)
+                    }
+                    error.requestFailure == RequestFailure.NotFound -> {
+                        removeFollowRequest(snapshot, accountId)
+                        requestFollowRequestsPage(snapshot, cursor = null, refreshing = false)
+                    }
+                    else -> {
+                        val message = when {
+                            error.requiresAuthentication -> "もう一度ログインして、必要な権限を許可してください。"
+                            decision == FollowRequestDecision.Approve -> "承認できませんでした。もう一度お試しください。"
+                            else -> "拒否できませんでした。もう一度お試しください。"
+                        }
+                        updateFollowRequests { it.copy(actionErrors = it.actionErrors + (accountId to message)) }
+                    }
+                }
+            } finally {
+                if (snapshot == currentSnapshot()) {
+                    updateFollowRequests { it.copy(processingAccountIds = it.processingAccountIds - accountId) }
+                }
+            }
+        }
+    }
+
+    private fun removeFollowRequest(snapshot: BrowsingSession.Snapshot, accountId: String) {
+        val revision = ++followRequestRevision
+        resolvedFollowRequests[accountId] = revision
+        pendingFollowRequestCacheRemovals[accountId] = revision
+        val removedIds = (_uiState.value.notifications + initialAllPage)
+            .filter { it.isFollowRequestFrom(accountId) }.mapTo(mutableSetOf(), TimelineNotification::id)
+        hideFollowRequestNotifications(removedIds)
+        updateFollowRequests { it.copy(accounts = it.accounts.filterNot { account -> account.id == accountId }) }
+        persistNotifications(snapshot, NotificationCategory.All)
+    }
+
+    private fun hideFollowRequestNotifications(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        removedFollowRequestNotificationIds += ids
+        _uiState.update { state ->
+            val remainingNew = state.pendingNewNotificationIds - ids
+            state.copy(
+                notifications = state.notifications.filterNot { it.id in ids },
+                pendingNewNotificationIds = remainingNew,
+                highlightedNotificationIds = state.highlightedNotificationIds - ids,
+                refreshResult = state.refreshResult?.copy(hasNewNotifications = remainingNew.isNotEmpty()),
+            )
+        }
+    }
+
+    private fun visibleFollowRequestNotifications(notifications: List<TimelineNotification>, revision: Long): List<TimelineNotification> =
+        notifications.filterNot { notification ->
+            if (notification.isFollowRequest && (resolvedFollowRequests[notification.account.id] ?: 0) > revision) {
+                removedFollowRequestNotificationIds += notification.id
+            }
+            notification.id in removedFollowRequestNotificationIds
+        }
+
     private fun ensureReadState(snapshot: BrowsingSession.Snapshot) {
         if (readJob != null) return
         _uiState.update { it.copy(isResolvingReadState = true) }
@@ -194,7 +344,7 @@ class NotificationsViewModel(
                 highlightedNotificationIds = it.highlightedNotificationIds - readState.viewedIds.toSet()) }
             if (cached != null && !_uiState.value.isInitialPageLoaded) {
                 updateList(NotificationCategory.All) { it.copy(notifications =
-                    mergeNotifications(it.notifications, cached.notifications)) }
+                    mergeNotifications(it.notifications, visibleFollowRequestNotifications(cached.notifications, revision = 0))) }
             }
             restoredCategories += NotificationCategory.All
             cacheReady.complete(Unit)
@@ -275,6 +425,7 @@ class NotificationsViewModel(
         }
         val boundary = before.notifications.firstOrNull()?.id
         val pendingAtStart = _uiState.value.pendingNewNotificationIds
+        val followRequestRevisionAtStart = followRequestRevision
         pageJobs[category]?.cancel()
         updateList(category) { it.copy(isLoading = true, isRefreshing = showPullRefreshIndicator,
             isLoadingMore = false, error = null, errorIsPagination = false) }
@@ -293,6 +444,8 @@ class NotificationsViewModel(
                     mergeNotifications(it.notifications, cached.notifications)) }
             }
             pageRequest.await().forSession(snapshot).onSuccess { page ->
+                val pageRows = if (category == NotificationCategory.All)
+                    visibleFollowRequestNotifications(page.notifications, followRequestRevisionAtStart) else page.notifications
                 updateList(category) { tab ->
                     // Only join restored history after the fresh page's tail. Keeping the
                     // whole snapshot could hide a gap or resurrect rows omitted by REST.
@@ -304,10 +457,10 @@ class NotificationsViewModel(
                         else tab.notifications
                     val nextMaxId = if (initial) restoredTail.lastOrNull()?.id ?: page.nextMaxId
                         else if (overlap >= 0) tab.nextMaxId ?: page.nextMaxId else page.nextMaxId
-                    tab.copy(notifications = mergeNotifications(page.notifications, retained, restoredTail),
+                    tab.copy(notifications = mergeNotifications(pageRows, retained, restoredTail),
                         isLoading = false, isRefreshing = false,
                         isLoaded = true, nextMaxId = nextMaxId, endReached = page.endReached,
-                        emptyAutoPages = if (page.notifications.isEmpty()) 1 else 0, serverFiltered = page.serverFiltered)
+                        emptyAutoPages = if (pageRows.isEmpty()) 1 else 0, serverFiltered = page.serverFiltered)
                 }
                 if (category == NotificationCategory.All) {
                     if (initial || !_uiState.value.isReadStateReady) { initialAllPage = page.notifications; applyInitialUnread() }
@@ -342,7 +495,7 @@ class NotificationsViewModel(
         val localIndex = initialAllPage.indexOfFirst { it.id == local }
         val remoteIndex = initialAllPage.indexOfFirst { it.id == markerId }
         val boundary = if (local == null) markerId else if (localIndex >= 0 && remoteIndex in 0 until localIndex) markerId else local
-        val initiallyNew = beforeBoundary(initialAllPage, boundary) - initialReadState.viewedIds.toSet()
+        val initiallyNew = beforeBoundary(initialAllPage, boundary) - initialReadState.viewedIds.toSet() - removedFollowRequestNotificationIds
         addUnread(initiallyNew)
         if (allowInitialHighlights) _uiState.update {
             it.copy(highlightedNotificationIds = it.highlightedNotificationIds + initiallyNew)
@@ -350,7 +503,7 @@ class NotificationsViewModel(
     }
 
     private fun addUnread(ids: Set<String>) {
-        val confirmed = ids - readState.viewedIds.toSet()
+        val confirmed = ids - readState.viewedIds.toSet() - removedFollowRequestNotificationIds
         _uiState.update { it.copy(pendingNewNotificationIds = it.pendingNewNotificationIds + confirmed,
             highlightedNotificationIds = it.highlightedNotificationIds + confirmed) }
     }
@@ -426,14 +579,17 @@ class NotificationsViewModel(
         val cursor = tab.nextMaxId ?: return
         if (!_uiState.value.canExplore(category) || tab.isLoading || tab.isLoadingMore || tab.endReached ||
             automatic && !tab.canAutoLoad) return
+        val followRequestRevisionAtStart = followRequestRevision
         updateList(category) { it.copy(isLoadingMore = true, error = null, errorIsPagination = false) }
         pageJobs[category] = requestScope.launch {
             timelineRepository.getNotificationPage(snapshot.account!!, category, cursor,
                 supportsTypeFiltering = tab.serverFiltered && _uiState.value.capabilities?.supportsTypeFiltering == true)
                 .forSession(snapshot).onSuccess { page ->
+                    val pageRows = if (category == NotificationCategory.All)
+                        visibleFollowRequestNotifications(page.notifications, followRequestRevisionAtStart) else page.notifications
                     updateList(category) { current ->
-                        val added = page.notifications.filterNot { n -> current.notifications.any { it.id == n.id } }
-                        current.copy(notifications = mergeNotifications(current.notifications, page.notifications),
+                        val added = pageRows.filterNot { n -> current.notifications.any { it.id == n.id } }
+                        current.copy(notifications = mergeNotifications(current.notifications, pageRows),
                             isLoadingMore = false, nextMaxId = page.nextMaxId,
                             endReached = page.endReached || page.nextMaxId == cursor,
                             emptyAutoPages = if (added.isEmpty()) (if (automatic) current.emptyAutoPages else 0) + 1 else 0,
@@ -460,6 +616,7 @@ class NotificationsViewModel(
             return
         }
         val notification = ((change as? BrowsingSession.Change.Stream)?.event as? TimelineStreamEvent.NotificationReceived)?.notification
+        if (notification != null && notification.id in removedFollowRequestNotificationIds) return
         val deleted = when (change) {
             is BrowsingSession.Change.StatusDeleted -> change.statusId
             is BrowsingSession.Change.Stream -> (change.event as? TimelineStreamEvent.StatusDeleted)?.statusId
@@ -504,7 +661,25 @@ class NotificationsViewModel(
         val notifications = _uiState.value.list(category).notifications
         cacheJobs[category]?.cancel()
         cacheJobs[category] = requestScope.launch {
-            timelineRepository.cacheNotificationCategory(snapshot.account!!, category, notifications).forSession(snapshot)
+            val account = snapshot.account!!
+            if (category != NotificationCategory.All) {
+                timelineRepository.cacheNotificationCategory(account, category, notifications).forSession(snapshot)
+                return@launch
+            }
+            allNotificationCacheMutex.withLock {
+                Result.success(Unit).forSession(snapshot)
+                // Delete from Room even if the affected notification never reached the UI.
+                // All-category writes queue behind this cleanup and read the latest list.
+                for ((accountId, revision) in pendingFollowRequestCacheRemovals.toMap()) {
+                    val removed = timelineRepository.deleteCachedFollowRequestNotifications(account, accountId)
+                        .forSession(snapshot).getOrElse { return@withLock }
+                    hideFollowRequestNotifications(removed)
+                    if (pendingFollowRequestCacheRemovals[accountId] == revision) pendingFollowRequestCacheRemovals.remove(accountId)
+                }
+                if (pendingFollowRequestCacheRemovals.isNotEmpty() || category !in restoredCategories) return@withLock
+                val rows = _uiState.value.notifications.filterNot { it.id in removedFollowRequestNotificationIds }
+                timelineRepository.cacheNotificationCategory(account, category, rows).forSession(snapshot)
+            }
         }
     }
 
