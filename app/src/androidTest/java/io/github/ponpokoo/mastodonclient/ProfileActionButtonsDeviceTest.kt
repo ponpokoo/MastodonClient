@@ -16,7 +16,9 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.core.preferences.ThemeMode
 import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
+import io.github.ponpokoo.mastodonclient.domain.model.ProfileField
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.domain.model.UserProfile
 import io.github.ponpokoo.mastodonclient.feature.profile.AccountListItem
@@ -56,6 +59,61 @@ class ProfileActionButtonsDeviceTest {
     @Test fun darkProfileActionsRemainReadableAndClickableAtLargeFontSizes() = checkProfile(ThemeMode.Dark)
     @Test fun lightAccountRowsKeepNamesAndFollowActionsUsableAtLargeFontSizes() = checkAccountRows(ThemeMode.Light)
     @Test fun darkAccountRowsKeepNamesAndFollowActionsUsableAtLargeFontSizes() = checkAccountRows(ThemeMode.Dark)
+
+    @Test fun profileStatsAndVerifiedFieldsRemainInteractiveAndReadable() {
+        var followingClicks = 0
+        var followersClicks = 0
+        val profile = UserProfile(
+            author = author,
+            headerUrl = "",
+            noteHtml = "<p>自己紹介テキスト</p>",
+            followersCount = 1234,
+            followingCount = 56,
+            statusesCount = 7890,
+            statuses = emptyList(),
+            createdAt = "2024-05-06T00:00:00Z",
+            fields = listOf(
+                ProfileField("Web", "<p>https://example.test</p>", "2025-01-01T00:00:00Z"),
+                ProfileField("場所", "<p>日本</p>", null),
+            ),
+            endReached = true,
+            isOwnProfile = true,
+        )
+        rule.setContent {
+            MastodonClientTheme(themeMode = ThemeMode.Dark) {
+                Surface(Modifier.width(360.dp).fillMaxHeight()) {
+                    ProfileContent(
+                        state = ProfileUiState(profile = profile),
+                        padding = PaddingValues(),
+                        onRetry = {},
+                        onRefresh = {},
+                        onStatusClick = {},
+                        onOpenLink = {},
+                        onReply = {},
+                        onBoost = {},
+                        onQuote = { _, _ -> },
+                        onFavourite = {},
+                        onReact = { _, _ -> },
+                        onAccountClick = {},
+                        onMediaClick = { _, _ -> },
+                        onFollowing = { followingClicks++ },
+                        onFollowers = { followersClicks++ },
+                    )
+                }
+            }
+        }
+        rule.onNodeWithText("登録日 2024/5/6").assertIsDisplayed()
+        rule.onNodeWithTag("profile_stat_posts").assertIsDisplayed()
+        rule.onNodeWithText("7,890", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("1,234", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("profile_stat_following").assertIsDisplayed().performClick()
+        rule.onNodeWithTag("profile_stat_followers").assertIsDisplayed().performClick()
+        rule.onNodeWithContentDescription("リンク確認済み").assertIsDisplayed()
+        rule.runOnIdle {
+            assertEquals(1, followingClicks)
+            assertEquals(1, followersClicks)
+        }
+    }
 
     private fun checkProfile(mode: ThemeMode) {
         theme.value = mode

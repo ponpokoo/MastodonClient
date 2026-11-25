@@ -17,6 +17,12 @@ internal val ColorScheme.profileFollowedByContainer: Color
 internal val ColorScheme.onProfileFollowedByContainer: Color
     get() = if (surface.luminance() < 0.5f) Color(0xFFE0E0E0) else Color(0xFF555555)
 
+internal val ColorScheme.profileVerifiedContainer: Color
+    get() = if (surface.luminance() < 0.5f) Color(0xFF28413E) else Color(0xFFDFEFEA)
+
+internal val ColorScheme.onProfileVerifiedContainer: Color
+    get() = if (surface.luminance() < 0.5f) Color(0xFFAADCD4) else Color(0xFF1D5C4F)
+
 // Follow the app's selected theme, including when it differs from the system theme.
 internal val ColorScheme.reactionSelectedOutline: Color
     get() = if (surface.luminance() < 0.5f) Color(0xFF9FB9D8) else Color(0xFF7065BF)

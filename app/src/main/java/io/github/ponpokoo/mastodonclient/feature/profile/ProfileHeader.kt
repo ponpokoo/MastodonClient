@@ -1,0 +1,858 @@
+package io.github.ponpokoo.mastodonclient.feature.profile
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ponpokoo.mastodonclient.core.preferences.AvatarIconShape
+import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
+import io.github.ponpokoo.mastodonclient.domain.model.FeaturedTag
+import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
+import io.github.ponpokoo.mastodonclient.domain.model.ProfileField
+import io.github.ponpokoo.mastodonclient.domain.model.UserProfile
+import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
+import io.github.ponpokoo.mastodonclient.feature.common.ProfileImage
+import io.github.ponpokoo.mastodonclient.feature.common.StatusContentText
+import io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel
+import io.github.ponpokoo.mastodonclient.feature.common.profileHeaderModel
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
+import io.github.ponpokoo.mastodonclient.feature.media.MediaSourceGroup
+import io.github.ponpokoo.mastodonclient.feature.media.mediaTransitionThumbnail
+import io.github.ponpokoo.mastodonclient.ui.theme.onProfileFollowedByContainer
+import io.github.ponpokoo.mastodonclient.ui.theme.onProfileVerifiedContainer
+import io.github.ponpokoo.mastodonclient.ui.theme.onReactionSelectedContainer
+import io.github.ponpokoo.mastodonclient.ui.theme.profileFollowedByContainer
+import io.github.ponpokoo.mastodonclient.ui.theme.profileVerifiedContainer
+import io.github.ponpokoo.mastodonclient.ui.theme.reactionSelectedOutline
+import java.net.URI
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val HeaderBannerHeight = 140.dp
+private val AvatarRingPadding = 2.dp
+private val AvatarImageSize = 84.dp
+private val AvatarOuterSize = AvatarImageSize + AvatarRingPadding * 2
+private val AvatarTopOffset = 106.dp
+private val AvatarBottomEdge = AvatarTopOffset + AvatarOuterSize
+private val FieldOuterCorner = 18.dp
+private val FieldInnerCorner = 6.dp
+
+@Composable
+internal fun ProfileHeaderSection(
+    profile: UserProfile,
+    state: ProfileUiState,
+    avatarIconShape: AvatarIconShape,
+    relationship: AccountRelationship?,
+    mediaSourceGroup: MediaSourceGroup,
+    headerMedia: MediaAttachment,
+    avatarMedia: MediaAttachment,
+    webLinks: ProfileWebLinks?,
+    instanceUrl: String?,
+    followActionInProgress: Boolean,
+    moderationReady: Boolean,
+    moderationError: String?,
+    isProfileMuted: Boolean,
+    isProfileBlocked: Boolean,
+    onHeaderClick: () -> Unit,
+    onAvatarClick: () -> Unit,
+    onEditProfile: () -> Unit,
+    onToggleFollow: () -> Unit,
+    onProfileMenuOpen: () -> Unit,
+    onShareProfile: (() -> Unit)?,
+    onOpenLink: (String) -> Unit,
+    onOpenLists: () -> Unit,
+    onOpenFavourites: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenReactions: () -> Unit,
+    onAddProfileToList: (() -> Unit)?,
+    onMuteProfile: (() -> Unit)?,
+    onBlockProfile: (() -> Unit)?,
+    onReportProfile: (() -> Unit)?,
+    onRetryModeration: () -> Unit,
+    onFollowing: () -> Unit,
+    onFollowers: () -> Unit,
+    onSelectHashtag: (String) -> Unit,
+    onRetryFeaturedTags: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().testTag("profile_header")) {
+        ProfileHeroHeader(
+            profile = profile,
+            state = state,
+            avatarIconShape = avatarIconShape,
+            relationship = relationship,
+            mediaSourceGroup = mediaSourceGroup,
+            headerMedia = headerMedia,
+            avatarMedia = avatarMedia,
+            webLinks = webLinks,
+            instanceUrl = instanceUrl,
+            followActionInProgress = followActionInProgress,
+            moderationReady = moderationReady,
+            moderationError = moderationError,
+            isProfileMuted = isProfileMuted,
+            isProfileBlocked = isProfileBlocked,
+            onHeaderClick = onHeaderClick,
+            onAvatarClick = onAvatarClick,
+            onEditProfile = onEditProfile,
+            onToggleFollow = onToggleFollow,
+            onProfileMenuOpen = onProfileMenuOpen,
+            onShareProfile = onShareProfile,
+            onOpenLink = onOpenLink,
+            onOpenLists = onOpenLists,
+            onOpenFavourites = onOpenFavourites,
+            onOpenBookmarks = onOpenBookmarks,
+            onOpenReactions = onOpenReactions,
+            onAddProfileToList = onAddProfileToList,
+            onMuteProfile = onMuteProfile,
+            onBlockProfile = onBlockProfile,
+            onReportProfile = onReportProfile,
+            onRetryModeration = onRetryModeration,
+        )
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 8.dp)) {
+            ProfileIdentitySection(profile = profile, relationship = relationship)
+            ProfileStatsGroup(
+                statusesCount = profile.statusesCount,
+                followingCount = profile.followingCount,
+                followersCount = profile.followersCount,
+                onFollowing = onFollowing,
+                onFollowers = onFollowers,
+            )
+            if (profile.noteHtml.isNotBlank()) {
+                StatusContentText(
+                    contentHtml = profile.noteHtml,
+                    customEmojis = profile.customEmojis,
+                    onLinkClick = onOpenLink,
+                )
+            }
+            ProfileFeaturedTags(
+                state = state,
+                hasBio = profile.noteHtml.isNotBlank(),
+                onSelect = onSelectHashtag,
+                onRetry = onRetryFeaturedTags,
+            )
+            ProfileFieldsSection(
+                fields = profile.fields,
+                customEmojis = profile.customEmojis,
+                hasPrecedingContent = profile.noteHtml.isNotBlank() ||
+                    state.featuredTags.isNotEmpty() || state.featuredTagsError != null,
+                onOpenLink = onOpenLink,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProfileHeroHeader(
+    profile: UserProfile,
+    state: ProfileUiState,
+    avatarIconShape: AvatarIconShape,
+    relationship: AccountRelationship?,
+    mediaSourceGroup: MediaSourceGroup,
+    headerMedia: MediaAttachment,
+    avatarMedia: MediaAttachment,
+    webLinks: ProfileWebLinks?,
+    instanceUrl: String?,
+    followActionInProgress: Boolean,
+    moderationReady: Boolean,
+    moderationError: String?,
+    isProfileMuted: Boolean,
+    isProfileBlocked: Boolean,
+    onHeaderClick: () -> Unit,
+    onAvatarClick: () -> Unit,
+    onEditProfile: () -> Unit,
+    onToggleFollow: () -> Unit,
+    onProfileMenuOpen: () -> Unit,
+    onShareProfile: (() -> Unit)?,
+    onOpenLink: (String) -> Unit,
+    onOpenLists: () -> Unit,
+    onOpenFavourites: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenReactions: () -> Unit,
+    onAddProfileToList: (() -> Unit)?,
+    onMuteProfile: (() -> Unit)?,
+    onBlockProfile: (() -> Unit)?,
+    onReportProfile: (() -> Unit)?,
+    onRetryModeration: () -> Unit,
+) {
+    var profileMenuExpanded by remember { mutableStateOf(false) }
+    val innerAvatarShape = avatarIconShape.toShape()
+    val outerAvatarShape = when (avatarIconShape) {
+        AvatarIconShape.Circle -> CircleShape
+        AvatarIconShape.Square -> RoundedCornerShape(12.dp)
+    }
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Reserve the same space before and after the relationship arrives.
+        val actionLabels = if (profile.isOwnProfile) listOf("プロフィールを編集")
+            else listOf("確認中", "フォロー", "フォロー中", "リクエスト", "リクエスト中")
+        val actionMeasurer = rememberTextMeasurer()
+        val actionDensity = LocalDensity.current
+        val actionStyle = MaterialTheme.typography.labelLarge
+        val naturalTextWidth = with(actionDensity) {
+            actionLabels.maxOf { actionMeasurer.measure(it, actionStyle).size.width }.toDp()
+        }
+        val horizontalPadding = 32.dp
+        val actionContentPadding = if (profile.isOwnProfile) horizontalPadding
+            else horizontalPadding + ButtonDefaults.IconSize + ButtonDefaults.IconSpacing + 6.dp
+        val avatarReservedSpan = AvatarOuterSize + 12.dp
+        // The text-only editor stays beside the avatar and wraps when needed.
+        val actionsBelowAvatar = !profile.isOwnProfile &&
+            naturalTextWidth + actionContentPadding + 56.dp > maxWidth - 32.dp - avatarReservedSpan
+        val actionsWidth = maxWidth - 32.dp - if (actionsBelowAvatar) 0.dp else avatarReservedSpan
+        val followButtonWidth = (naturalTextWidth + actionContentPadding)
+            .coerceAtMost((actionsWidth - 56.dp).coerceAtLeast(1.dp))
+        val actionTextHeight = with(actionDensity) {
+            // Keep a small rounding margin through the button's dp padding.
+            (actionLabels.maxOf { label ->
+                actionMeasurer.measure(
+                    label,
+                    actionStyle,
+                    constraints = Constraints(
+                        maxWidth = (actionsWidth - 56.dp - actionContentPadding).coerceAtLeast(1.dp).roundToPx(),
+                    ),
+                ).size.height
+            } + 2).toDp()
+        }
+        val actionButtonHeight = (
+            actionTextHeight.coerceAtLeast(if (profile.isOwnProfile) 0.dp else ButtonDefaults.IconSize) +
+                ProfileActionButtonContentPadding.calculateTopPadding() +
+                ProfileActionButtonContentPadding.calculateBottomPadding()
+            ).coerceAtLeast(ButtonDefaults.MinHeight)
+        val actionsHeight = (actionButtonHeight + 12.dp).coerceAtLeast(54.dp)
+        val headerHeight = if (actionsBelowAvatar) AvatarBottomEdge + actionsHeight + 8.dp
+            else (HeaderBannerHeight + actionsHeight).coerceAtLeast(AvatarBottomEdge)
+
+        Box(Modifier.fillMaxWidth().height(headerHeight)) {
+            ProfileImage(
+                model = if (profile.isOwnProfile) profileHeaderModel(
+                    profile.headerUrl, state.headerRefreshRevision,
+                ) else profile.headerUrl,
+                identity = listOf(state.imageSessionKey, instanceUrl, profile.author.id, "header"),
+                retainPreviousImage = profile.isOwnProfile,
+                contentDescription = "ヘッダー画像",
+                modifier = Modifier.fillMaxWidth().height(HeaderBannerHeight)
+                    .mediaTransitionThumbnail(headerMedia, mediaSourceGroup, cornerRadiusDp = 0f)
+                    .clickable { mediaSourceGroup.prepare(headerMedia); onHeaderClick() }
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentScale = ContentScale.Crop,
+                onDisplayedPainter = { mediaSourceGroup.displayed(headerMedia, it) },
+            )
+            Box(
+                modifier = Modifier.padding(start = 16.dp, top = AvatarTopOffset)
+                    .align(Alignment.TopStart)
+                    .size(AvatarOuterSize)
+                    .background(MaterialTheme.colorScheme.surface, outerAvatarShape)
+                    .padding(AvatarRingPadding)
+                    .testTag("profile_avatar"),
+            ) {
+                ProfileImage(
+                    model = accountAvatarModel(profile.author.avatarUrl),
+                    identity = listOf(state.imageSessionKey, instanceUrl, profile.author.id, "avatar"),
+                    retainPreviousImage = profile.isOwnProfile,
+                    contentDescription = "プロフィール画像",
+                    modifier = Modifier.fillMaxSize()
+                        .mediaTransitionThumbnail(
+                            avatarMedia,
+                            mediaSourceGroup,
+                            cornerRadiusDp = 10f,
+                            circular = avatarIconShape == AvatarIconShape.Circle,
+                        )
+                        .clip(innerAvatarShape)
+                        .clickable { mediaSourceGroup.prepare(avatarMedia); onAvatarClick() }
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), innerAvatarShape),
+                    contentScale = ContentScale.Crop,
+                    onDisplayedPainter = { mediaSourceGroup.displayed(avatarMedia, it) },
+                )
+            }
+            Box(modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp).width(actionsWidth)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    if (profile.isOwnProfile) {
+                        EditProfileButton(
+                            onClick = onEditProfile,
+                            connectedLeading = true,
+                            modifier = Modifier.weight(1f, fill = false)
+                                .minimumInteractiveComponentSize().height(actionButtonHeight),
+                        )
+                    } else {
+                        FollowActionButton(
+                            relationship = relationship,
+                            locked = profile.locked,
+                            onClick = onToggleFollow,
+                            modifier = Modifier.weight(1f, fill = false)
+                                .width(followButtonWidth)
+                                .minimumInteractiveComponentSize().height(actionButtonHeight),
+                            enabled = !followActionInProgress,
+                            allowCancelRequest = true,
+                            connectedLeading = true,
+                        )
+                    }
+                    Spacer(Modifier.width(ButtonGroupDefaults.ConnectedSpaceBetween))
+                    Box {
+                        FilledTonalIconButton(
+                            onClick = { onProfileMenuOpen(); profileMenuExpanded = true },
+                            shapes = IconButtonDefaults.shapes(
+                                shape = ConnectedTrailingProfileShape,
+                                pressedShape = ConnectedTrailingPressedShape,
+                            ),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                                .width(48.dp).height(actionButtonHeight),
+                        ) {
+                            Icon(
+                                Icons.Outlined.MoreVert,
+                                contentDescription = "プロフィールのその他メニュー",
+                            )
+                        }
+                        ProfileDropdownMenu(
+                            expanded = profileMenuExpanded,
+                            onDismissRequest = { profileMenuExpanded = false },
+                            actions = buildList {
+                                if (profile.isOwnProfile) {
+                                    onShareProfile?.let { action ->
+                                        add(ProfileMenuAction("共有") { profileMenuExpanded = false; action() })
+                                    }
+                                    webLinks?.profile?.takeIf(String::isNotBlank)?.let { url ->
+                                        add(ProfileMenuAction("ブラウザーで開く") { profileMenuExpanded = false; onOpenLink(url) })
+                                    }
+                                    add(ProfileMenuAction("リスト", startsGroup = true) { profileMenuExpanded = false; onOpenLists() })
+                                    add(ProfileMenuAction("お気に入り") { profileMenuExpanded = false; onOpenFavourites() })
+                                    add(ProfileMenuAction("ブックマーク") { profileMenuExpanded = false; onOpenBookmarks() })
+                                    if (state.supportsReactionHistory) {
+                                        add(ProfileMenuAction("リアクションした投稿") { profileMenuExpanded = false; onOpenReactions() })
+                                    }
+                                    webLinks?.settings?.let { url ->
+                                        add(ProfileMenuAction("マストドンの設定", startsGroup = true) { profileMenuExpanded = false; onOpenLink(url) })
+                                    }
+                                } else {
+                                    onShareProfile?.let { action ->
+                                        add(ProfileMenuAction("共有") { profileMenuExpanded = false; action() })
+                                    }
+                                    webLinks?.profile?.takeIf(String::isNotBlank)?.let { url ->
+                                        add(ProfileMenuAction("ブラウザーで開く") { profileMenuExpanded = false; onOpenLink(url) })
+                                    }
+                                    onAddProfileToList?.let { action ->
+                                        add(ProfileMenuAction("リストに追加") { profileMenuExpanded = false; action() })
+                                    }
+                                    onMuteProfile?.let { action ->
+                                        add(ProfileMenuAction(
+                                            if (isProfileMuted) "ミュートを解除" else "ミュート",
+                                            enabled = moderationReady,
+                                            destructive = true,
+                                            startsGroup = true,
+                                        ) { profileMenuExpanded = false; action() })
+                                    }
+                                    onBlockProfile?.let { action ->
+                                        add(ProfileMenuAction(
+                                            if (isProfileBlocked) "ブロックを解除" else "ブロック",
+                                            enabled = moderationReady,
+                                            destructive = true,
+                                            startsGroup = onMuteProfile == null,
+                                        ) { profileMenuExpanded = false; action() })
+                                    }
+                                    onReportProfile?.let { action ->
+                                        add(ProfileMenuAction(
+                                            "報告",
+                                            destructive = true,
+                                            startsGroup = onMuteProfile == null && onBlockProfile == null,
+                                        ) { profileMenuExpanded = false; action() })
+                                    }
+                                    moderationError?.let { error ->
+                                        add(ProfileMenuAction("$error・再試行", destructive = true, onClick = onRetryModeration))
+                                    }
+                                }
+                                webLinks?.about?.let { url ->
+                                    add(ProfileMenuAction(
+                                        "このサーバーについて",
+                                        startsGroup = !profile.isOwnProfile || webLinks.settings == null,
+                                    ) { profileMenuExpanded = false; onOpenLink(url) })
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileIdentitySection(
+    profile: UserProfile,
+    relationship: AccountRelationship?,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val handle = profileAccountHandle(profile.author.accountName, profile.url)
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val badgeStyle = MaterialTheme.typography.labelSmall
+        val handleStyle = MaterialTheme.typography.bodyMedium
+        val badgeHorizontalPadding = 8.dp
+        val badgeModifier = Modifier
+            .padding(start = 8.dp)
+            .background(
+                MaterialTheme.colorScheme.profileFollowedByContainer,
+                CircleShape,
+            )
+            .padding(horizontal = badgeHorizontalPadding, vertical = 2.dp)
+        val badgeWidth = measurer.measure("フォローされています", badgeStyle).size.width +
+            with(density) { badgeHorizontalPadding.roundToPx() * 2 }
+        val handleWidth = measurer.measure(handle, handleStyle).size.width
+        val extraWidth = with(density) { (if (profile.locked) 28.dp else 8.dp).roundToPx() }
+        val badgeById = handleWidth + badgeWidth + extraWidth <= constraints.maxWidth
+        val followed = relationship?.followedBy == true
+
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CustomEmojiText(
+                    text = profile.author.displayName,
+                    emojis = profile.customEmojis,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (followed && !badgeById) {
+                    Text(
+                        "フォローされています",
+                        badgeModifier,
+                        style = badgeStyle,
+                        color = MaterialTheme.colorScheme.onProfileFollowedByContainer,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    handle,
+                    Modifier.weight(1f, fill = false),
+                    style = handleStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (profile.locked) {
+                    Icon(
+                        Icons.Outlined.Lock,
+                        contentDescription = "非公開アカウント",
+                        modifier = Modifier.padding(start = 4.dp).size(15.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (followed && badgeById) {
+                    Text(
+                        "フォローされています",
+                        badgeModifier,
+                        style = badgeStyle,
+                        color = MaterialTheme.colorScheme.onProfileFollowedByContainer,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.padding(top = 6.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.CalendarToday,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "登録日 ${formatProfileDate(profile.createdAt)}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProfileStatsGroup(
+    statusesCount: Long,
+    followingCount: Long,
+    followersCount: Long,
+    onFollowing: () -> Unit,
+    onFollowers: () -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+    ) {
+        ProfileStatItem(
+            label = "投稿",
+            count = statusesCount,
+            modifier = Modifier.testTag("profile_stat_posts"),
+            onClick = null,
+        )
+        ProfileStatItem(
+            label = "フォロー",
+            count = followingCount,
+            modifier = Modifier.testTag("profile_stat_following"),
+            onClick = onFollowing,
+        )
+        ProfileStatItem(
+            label = "フォロワー",
+            count = followersCount,
+            modifier = Modifier.testTag("profile_stat_followers"),
+            onClick = onFollowers,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProfileStatItem(
+    label: String,
+    count: Long,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)?,
+) {
+    val interactive = onClick != null
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val motionScheme = MaterialTheme.motionScheme
+    val scale by animateFloatAsState(
+        targetValue = if (interactive && pressed) 0.96f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "profileStatScale",
+    )
+    val highlightColor by animateColorAsState(
+        targetValue = if (interactive && pressed) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            Color.Transparent
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "profileStatHighlight",
+    )
+    val formattedCount = remember(count) { NumberFormat.getIntegerInstance(Locale.JAPAN).format(count) }
+    val pillShape = RoundedCornerShape(10.dp)
+
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clip(pillShape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = androidx.compose.material3.ripple(),
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
+                } else {
+                    Modifier
+                },
+            )
+            .semantics(mergeDescendants = true) {},
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .background(highlightColor, pillShape)
+                .padding(horizontal = if (interactive) 4.dp else 0.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = formattedCount,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            if (interactive) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun ProfileFeaturedTags(
+    state: ProfileUiState,
+    hasBio: Boolean,
+    onSelect: (String) -> Unit,
+    onRetry: () -> Unit,
+) {
+    if (state.featuredTags.isEmpty() && state.featuredTagsError == null) return
+    Column(Modifier.fillMaxWidth().padding(top = if (hasBio) 12.dp else 4.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            state.featuredTags.forEach { tag ->
+                ProfileFeaturedTagChip(
+                    tag = tag,
+                    active = state.selectedHashtag == tag.name,
+                    onClick = { onSelect(tag.name) },
+                )
+            }
+        }
+        if (state.featuredTagsError != null) {
+            Text(
+                state.featuredTagsError,
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            TextButton(onClick = onRetry) { Text("再試行") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProfileFeaturedTagChip(
+    tag: FeaturedTag,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val motionScheme = MaterialTheme.motionScheme
+    val cornerRadius by animateDpAsState(
+        targetValue = if (active || pressed) 10.dp else 18.dp,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "featuredTagCorner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "featuredTagScale",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (active) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "featuredTagContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (active) {
+            MaterialTheme.colorScheme.onReactionSelectedContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "featuredTagContent",
+    )
+    val shape = RoundedCornerShape(cornerRadius)
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .heightIn(min = 36.dp)
+            .semantics { selected = active },
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.reactionSelectedOutline) else null,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (active) {
+                Icon(
+                    Icons.Outlined.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+            }
+            Text(
+                text = "#${tag.name}" + (tag.statusesCount?.let { " ($it)" } ?: ""),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileFieldsSection(
+    fields: List<ProfileField>,
+    customEmojis: Map<String, String>,
+    hasPrecedingContent: Boolean,
+    onOpenLink: (String) -> Unit,
+) {
+    if (fields.isEmpty()) return
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = if (hasPrecedingContent) 12.dp else 4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        fields.forEachIndexed { index, field ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = profileFieldShape(index, fields.lastIndex),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        CustomEmojiText(
+                            text = field.name,
+                            emojis = customEmojis,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        StatusContentText(
+                            field.valueHtml,
+                            customEmojis = customEmojis,
+                            onLinkClick = onOpenLink,
+                        )
+                    }
+                    if (field.verifiedAt != null) {
+                        Box(
+                            modifier = Modifier.padding(start = 10.dp)
+                                .size(24.dp)
+                                .background(MaterialTheme.colorScheme.profileVerifiedContainer, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Outlined.Check,
+                                contentDescription = "リンク確認済み",
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.onProfileVerifiedContainer,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun profileFieldShape(index: Int, lastIndex: Int): Shape = when {
+    lastIndex <= 0 -> RoundedCornerShape(FieldOuterCorner)
+    index == 0 -> RoundedCornerShape(
+        topStart = FieldOuterCorner,
+        topEnd = FieldOuterCorner,
+        bottomStart = FieldInnerCorner,
+        bottomEnd = FieldInnerCorner,
+    )
+    index == lastIndex -> RoundedCornerShape(
+        topStart = FieldInnerCorner,
+        topEnd = FieldInnerCorner,
+        bottomStart = FieldOuterCorner,
+        bottomEnd = FieldOuterCorner,
+    )
+    else -> RoundedCornerShape(FieldInnerCorner)
+}
+
+private fun profileAccountHandle(accountName: String, profileUrl: String): String {
+    if ('@' in accountName) return "@$accountName"
+    val host = runCatching { URI(profileUrl).host }.getOrNull().orEmpty()
+    return if (host.isBlank()) "@$accountName" else "@$accountName@$host"
+}
+
+private fun formatProfileDate(createdAt: String?): String {
+    if (createdAt.isNullOrBlank()) return "—"
+    return runCatching {
+        LocalDate.parse(createdAt.take(10)).format(DateTimeFormatter.ofPattern("yyyy/M/d", Locale.JAPAN))
+    }.getOrDefault(createdAt.take(10))
+}

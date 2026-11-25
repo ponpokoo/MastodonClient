@@ -1,28 +1,48 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.HowToReg
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
+
+private val ConnectedInnerCorner = CornerSize(6.dp)
+private val PillOuterCorner = CornerSize(50)
+private val PressedMorphShape = RoundedCornerShape(10.dp)
+private val ConnectedLeadingProfileShape = RoundedCornerShape(
+    topStart = PillOuterCorner,
+    bottomStart = PillOuterCorner,
+    topEnd = ConnectedInnerCorner,
+    bottomEnd = ConnectedInnerCorner,
+)
+internal val ConnectedTrailingProfileShape: Shape = RoundedCornerShape(
+    topStart = ConnectedInnerCorner,
+    bottomStart = ConnectedInnerCorner,
+    topEnd = PillOuterCorner,
+    bottomEnd = PillOuterCorner,
+)
+internal val ConnectedTrailingPressedShape: Shape = PressedMorphShape
+internal val ProfileActionButtonContentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
 internal fun followActionLabel(relationship: AccountRelationship?, locked: Boolean): String = when {
     relationship == null -> "確認中"
@@ -32,13 +52,7 @@ internal fun followActionLabel(relationship: AccountRelationship?, locked: Boole
     else -> "フォロー"
 }
 
-@Composable
-internal fun profileActionBorderColor(): Color {
-    val colors = MaterialTheme.colorScheme
-    return if (colors.surface.luminance() > 0.5f) colors.onSurface
-        else colors.outline
-}
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FollowActionButton(
     relationship: AccountRelationship?,
@@ -47,6 +61,7 @@ internal fun FollowActionButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     allowCancelRequest: Boolean = false,
+    connectedLeading: Boolean = false,
 ) {
     val label = followActionLabel(relationship, locked)
     val icon = when {
@@ -55,22 +70,42 @@ internal fun FollowActionButton(
         else -> Icons.Outlined.PersonAdd
     }
     val canClick = enabled && relationship != null && (!relationship.requested || relationship.following || allowCancelRequest)
+    val isTonal = relationship == null || relationship.following || relationship.requested
+    val restingShape = if (connectedLeading) ConnectedLeadingProfileShape else CircleShape
+    val shapes = ButtonDefaults.shapes(shape = restingShape, pressedShape = PressedMorphShape)
     val buttonModifier = modifier.testTag("follow_action")
-    if (relationship?.following == true || relationship?.requested == true) {
-        OutlinedButton(onClick, buttonModifier, enabled = canClick,
-            border = BorderStroke(1.dp, profileActionBorderColor()),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    if (isTonal) {
+        FilledTonalButton(
+            onClick = onClick,
+            shapes = shapes,
+            contentPadding = ProfileActionButtonContentPadding,
+            modifier = buttonModifier,
+            enabled = canClick,
         ) { ActionButtonLabel(icon, label) }
     } else {
-        Button(onClick, buttonModifier, enabled = canClick) { ActionButtonLabel(icon, label) }
+        Button(
+            onClick = onClick,
+            shapes = shapes,
+            contentPadding = ProfileActionButtonContentPadding,
+            modifier = buttonModifier,
+            enabled = canClick,
+        ) { ActionButtonLabel(icon, label) }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun EditProfileButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick, modifier.testTag("edit_profile_action"),
-        border = BorderStroke(1.dp, profileActionBorderColor()),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+internal fun EditProfileButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    connectedLeading: Boolean = false,
+) {
+    val restingShape = if (connectedLeading) ConnectedLeadingProfileShape else CircleShape
+    FilledTonalButton(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(shape = restingShape, pressedShape = PressedMorphShape),
+        contentPadding = ProfileActionButtonContentPadding,
+        modifier = modifier.testTag("edit_profile_action"),
     ) {
         Text("プロフィールを編集")
     }
