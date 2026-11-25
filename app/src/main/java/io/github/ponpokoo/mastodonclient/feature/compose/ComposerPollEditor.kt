@@ -3,6 +3,7 @@ package io.github.ponpokoo.mastodonclient.feature.compose
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.domain.model.pollCharacterCount
 import io.github.ponpokoo.mastodonclient.feature.status.pollDurationLabel
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePostViewModel) {
     val limits = state.configuration.polls
@@ -34,14 +36,15 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
             .filter { it in limits.minExpiration..limits.maxExpiration }.distinct().sorted()
     }
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).testTag("compose_poll"),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("compose_poll"),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("アンケート", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text("選択肢 ${state.pollOptions.size} / ${limits.maxOptions}", style = MaterialTheme.typography.labelSmall)
+                Text("選択肢 ${state.pollOptions.size} / ${limits.maxOptions}",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             state.pollOptions.forEachIndexed { index, option ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -60,17 +63,29 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
                     ) { Icon(Icons.Outlined.Close, "選択肢 ${index + 1}を削除") }
                 }
             }
-            TextButton(onClick = viewModel::addPollOption, enabled = enabled && state.pollOptions.size < limits.maxOptions) {
+            FilledTonalButton(
+                onClick = viewModel::addPollOption,
+                enabled = enabled && state.pollOptions.size < limits.maxOptions,
+                shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            ) {
                 Text("＋ 選択肢を追加")
             }
             Box {
-                OutlinedButton(
-                    onClick = { durationMenu = true }, enabled = enabled,
+                FilledTonalButton(
+                    onClick = { durationMenu = true },
+                    enabled = enabled,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("compose_poll_duration"),
-                    shape = RoundedCornerShape(4.dp),
+                    shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(14.dp), pressedShape = RoundedCornerShape(10.dp)),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                 ) {
                     Text("投票期間", Modifier.weight(1f))
-                    Text(pollDurationLabel(state.pollExpiresInSeconds, limits.maxExpiration))
+                    Text(pollDurationLabel(state.pollExpiresInSeconds, limits.maxExpiration),
+                        color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(4.dp))
                     Icon(Icons.Outlined.ExpandMore, null)
                 }
                 DropdownMenu(expanded = durationMenu && enabled, onDismissRequest = { durationMenu = false }) {
@@ -142,6 +157,14 @@ private fun PollOptionInput(
                         color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                container = {
+                    OutlinedTextFieldDefaults.Container(
+                        enabled = enabled,
+                        isError = isError,
+                        interactionSource = interaction,
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                },
             )
         },
     )

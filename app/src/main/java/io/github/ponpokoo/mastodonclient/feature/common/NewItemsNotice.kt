@@ -1,14 +1,14 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -156,10 +156,8 @@ internal fun NewItemsNoticeEffect(state: NewItemsNoticeState, visible: Boolean) 
     }
 }
 
-private val NoticeEnterEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-private val NoticeExitEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
-
 /** The normal notice anchor stays unchanged; simultaneous messages occupy the row above it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TimelineNoticeStack(
     notice: NewItemsNotice?,
@@ -168,6 +166,7 @@ internal fun TimelineNoticeStack(
     modifier: Modifier = Modifier,
 ) {
     val distance = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val motionScheme = MaterialTheme.motionScheme
     // Retain the leaving content for AnimatedVisibility without shrinking its touch target.
     var lastNotice by remember { mutableStateOf(notice) }
     if (notice != null) lastNotice = notice
@@ -178,10 +177,10 @@ internal fun TimelineNoticeStack(
         }
         AnimatedVisibility(
             visible = notice != null,
-            enter = fadeIn(tween(180, easing = NoticeEnterEasing)) +
-                slideInVertically(tween(180, easing = NoticeEnterEasing)) { -distance },
-            exit = fadeOut(tween(120, easing = NoticeExitEasing)) +
-                slideOutVertically(tween(120, easing = NoticeExitEasing)) { -distance },
+            enter = fadeIn(motionScheme.fastEffectsSpec()) +
+                slideInVertically(motionScheme.fastSpatialSpec()) { -distance },
+            exit = fadeOut(motionScheme.fastEffectsSpec()) +
+                slideOutVertically(motionScheme.fastSpatialSpec()) { -distance },
         ) {
             lastNotice?.let { shown ->
                 TimelineNotice(shown.message, onClick = onClick.takeIf { notice?.actionable == true },

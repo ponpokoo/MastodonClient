@@ -5,7 +5,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,7 +79,7 @@ internal fun ProfileImageCropDialog(
                     CropToolbar(title, onCancel, confirmEnabled = false, onConfirm = {})
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (loadFailed) Text("画像を開けませんでした", color = MaterialTheme.colorScheme.error)
-                        else CircularProgressIndicator()
+                        else AppLoadingIndicator()
                     }
                 }
             }
@@ -84,6 +87,7 @@ internal fun ProfileImageCropDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ColumnScope.CropControls(
     title: String,
@@ -155,16 +159,22 @@ private fun ColumnScope.CropControls(
             enabled = geometry.isReady && !pending.isProcessing,
             modifier = Modifier.semantics { contentDescription = "拡大率" },
         )
-        if (pending.isProcessing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (pending.isProcessing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CropToolbar(title: String, onCancel: () -> Unit, confirmEnabled: Boolean, onConfirm: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onCancel) { Text("キャンセル") }
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        TextButton(onClick = onConfirm, enabled = confirmEnabled) { Text("決定") }
+        Button(
+            onClick = onConfirm,
+            enabled = confirmEnabled,
+            shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        ) { Text("決定") }
     }
 }
 

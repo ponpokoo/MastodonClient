@@ -1,15 +1,19 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline.components
 
 import android.util.Log
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +52,7 @@ import kotlin.math.roundToInt
 
 private data class LoadedFabPosition(val position: FabPosition?)
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun DraggableComposeFab(
     store: FabPositionStore,
@@ -107,17 +112,33 @@ internal fun DraggableComposeFab(
         }
     }, contentAlignment = AbsoluteAlignment.TopLeft) {
         if (visible && loaded != null) {
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val fabScale by animateFloatAsState(
+                targetValue = when {
+                    dragOffset != null -> 1.06f
+                    pressed -> 0.94f
+                    else -> 1f
+                },
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "composeFabScale",
+            )
             FloatingActionButton(
                 onClick = { if (bounds.valid && !suppressClick) onCompose() },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 shape = RoundedCornerShape(20.dp),
+                interactionSource = interactionSource,
                 modifier = Modifier
                     .absoluteOffset {
                         val offset = bounds.clamp(dragOffset ?: bounds.project(latestPosition))
                         IntOffset(offset.x.roundToInt(), offset.y.roundToInt())
                     }
                     .onSizeChanged { size = it }
-                    .graphicsLayer { alpha = if (bounds.valid) 1f else 0f }
+                    .graphicsLayer {
+                        alpha = if (bounds.valid) 1f else 0f
+                        scaleX = fabScale
+                        scaleY = fabScale
+                    }
                     .mediaComposeButton()
                     .semantics {
                         customActions = listOf(

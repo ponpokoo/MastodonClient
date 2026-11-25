@@ -327,7 +327,7 @@ internal fun MediaViewerContent(media: List<MediaAttachment>, motion: MediaTrans
             Box(Modifier.fillMaxSize().mediaOverlay(2f) { motion.active }) {
                 // Keep the control backgrounds lighter and smaller than their touch targets.
                 val controlsBackground = Color(0xFF303030).copy(alpha = 0.35f)
-                val controlsShape = RoundedCornerShape(8.dp)
+                val controlsShape = CircleShape
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBarsIgnoringVisibility)
                     .background(Color(0xFF303030).copy(alpha = 0.6f * controlsAlpha)))
@@ -382,7 +382,7 @@ internal fun MediaViewerContent(media: List<MediaAttachment>, motion: MediaTrans
                             modifier = (if (itemIsPlayback(media[pager.currentPage])) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 24.dp)
                                 else Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
                                 .graphicsLayer { alpha = controlsAlpha }
-                                .background(controlsBackground, controlsShape).padding(horizontal = 8.dp, vertical = 4.dp))
+                                .background(controlsBackground, controlsShape).padding(horizontal = 12.dp, vertical = 5.dp))
                     }
                 }
             }
@@ -549,7 +549,8 @@ private fun ZoomableImage(
             Text(
                 "画像が取得できませんでした",
                 modifier = Modifier.padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(8.dp),
+                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 color = Color.White,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,

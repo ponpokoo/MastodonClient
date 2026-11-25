@@ -16,11 +16,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +58,8 @@ import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
+import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
+import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -107,7 +112,7 @@ internal fun AccountListItem(
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 fun AccountListScreen(
     title: String,
     viewModel: AccountListViewModel,
@@ -142,9 +147,7 @@ fun AccountListScreen(
         },
     ) { padding ->
         when {
-            state.isLoading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            state.isLoading -> ListLoadingContent(Modifier.fillMaxSize().padding(padding))
             state.errorMessage != null && state.accounts.isEmpty() -> Column(
                 Modifier.fillMaxSize().padding(padding),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -183,7 +186,7 @@ fun AccountListScreen(
                 if (state.accounts.isEmpty()) item {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { Text("アカウントはいません") }
                 } else if (state.isLoadingMore) item {
-                    Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    ListLoadingMoreIndicator()
                 } else if (state.errorMessage != null) item {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
@@ -200,10 +203,19 @@ fun AccountListScreen(
             onDismissRequest = { pendingUnfollow = null },
             title = { Text("フォローを解除しますか？") },
             text = { Text("${account.displayName.ifBlank { account.accountName }}さんのフォローを解除します。") },
-            confirmButton = { TextButton(onClick = {
-                viewModel.toggleFollow(account.id)
-                pendingUnfollow = null
-            }) { Text("フォロー解除") } },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.toggleFollow(account.id)
+                        pendingUnfollow = null
+                    },
+                    shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text("フォロー解除") }
+            },
             dismissButton = { TextButton(onClick = { pendingUnfollow = null }) { Text("キャンセル") } },
         )
     }

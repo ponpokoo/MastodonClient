@@ -5,23 +5,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -152,6 +161,7 @@ internal fun FollowRequestsContent(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun FollowRequestActions(
     account: StatusAuthor,
     sessionGeneration: Long,
@@ -162,17 +172,49 @@ internal fun FollowRequestActions(
     onOpenList: (() -> Unit)? = null,
 ) {
     var confirmReject by remember(sessionGeneration, account.id) { mutableStateOf(false) }
+    val buttonShapes = ButtonDefaults.shapes(
+        shape = CircleShape,
+        pressedShape = RoundedCornerShape(10.dp),
+    )
     Column(modifier.fillMaxWidth()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onDecision(FollowRequestDecision.Approve) }, enabled = !processing,
-                modifier = Modifier.testTag("follow_request_approve")) { Text("承認") }
-            TextButton(onClick = { confirmReject = true }, enabled = !processing,
-                modifier = Modifier.testTag("follow_request_reject")) { Text("拒否") }
+            Button(
+                onClick = { onDecision(FollowRequestDecision.Approve) },
+                enabled = !processing,
+                shapes = buttonShapes,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.testTag("follow_request_approve"),
+            ) {
+                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("承認")
+            }
+            FilledTonalButton(
+                onClick = { confirmReject = true },
+                enabled = !processing,
+                shapes = buttonShapes,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.testTag("follow_request_reject"),
+            ) { Text("拒否") }
         }
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (onOpenList != null) {
-            TextButton(onClick = onOpenList, modifier = Modifier.testTag("notification_follow_requests_link")) {
+            TextButton(
+                onClick = onOpenList,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                modifier = Modifier.testTag("notification_follow_requests_link"),
+            ) {
                 Text("フォローリクエスト一覧")
+                Spacer(Modifier.width(2.dp))
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
@@ -182,13 +224,17 @@ internal fun FollowRequestActions(
             title = { Text("フォローリクエストを拒否しますか？") },
             text = { Text("${account.displayName.ifBlank { account.accountName }}さんからの申請を拒否します。") },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         confirmReject = false
                         onDecision(FollowRequestDecision.Reject)
                     },
                     enabled = !processing,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    shapes = buttonShapes,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                     modifier = Modifier.testTag("follow_request_confirm_reject"),
                 ) { Text("拒否する") }
             },

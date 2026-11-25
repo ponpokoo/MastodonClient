@@ -70,7 +70,6 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
@@ -1016,7 +1015,7 @@ private fun AnnouncementsSheet(
             isLoading -> Box(
                 modifier = Modifier.fillMaxWidth().height(160.dp),
                 contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator() }
+            ) { io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator() }
             errorMessage != null -> Column(
                 modifier = Modifier.fillMaxWidth().padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1192,12 +1191,7 @@ internal fun TimelineContent(
                 }
                 if (state.isLoadingMore) {
                     item(contentType = "loading_more") {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
-                        }
+                        io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator()
                     }
                 } else if (state.errorMessage != null) {
                     item(contentType = "retry") {

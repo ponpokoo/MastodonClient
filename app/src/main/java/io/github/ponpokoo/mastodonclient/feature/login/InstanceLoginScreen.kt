@@ -3,9 +3,11 @@ package io.github.ponpokoo.mastodonclient.feature.login
 import androidx.browser.customtabs.CustomTabsIntent
 import android.content.ActivityNotFoundException
 import androidx.core.net.toUri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -29,12 +32,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -50,6 +56,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.testTag
@@ -57,6 +64,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,7 +106,7 @@ fun InstanceLoginScreen(
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 internal fun InstanceLoginContent(
     state: LoginUiState,
     onInstanceChanged: (String) -> Unit,
@@ -111,7 +119,7 @@ internal fun InstanceLoginContent(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator()
+            AppLoadingIndicator()
         }
         return
     }
@@ -193,23 +201,40 @@ internal fun InstanceLoginContent(
                 }
             }
             state.instance?.let { instance ->
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    text = "${instance.title?.takeIf { it.isNotBlank() } ?: instance.host} に接続できました。",
-                    modifier = Modifier.testTag("instance_success"),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(instance.baseUrl, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("confirmed_instance_url"))
-                TextButton(
-                    onClick = { onInstanceChanged(state.instanceInput); inputFocus.requestFocus() },
-                    modifier = Modifier.align(Alignment.End).testTag("change_instance"),
-                    enabled = !state.isLoading,
-                ) { Text("サーバーを変更") }
+                Spacer(Modifier.height(16.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Text(
+                            text = "${instance.title?.takeIf { it.isNotBlank() } ?: instance.host} に接続できました。",
+                            modifier = Modifier.testTag("instance_success"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            instance.baseUrl,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("confirmed_instance_url"),
+                        )
+                        TextButton(
+                            onClick = { onInstanceChanged(state.instanceInput); inputFocus.requestFocus() },
+                            modifier = Modifier.align(Alignment.End).testTag("change_instance"),
+                            enabled = !state.isLoading,
+                        ) { Text("サーバーを変更") }
+                    }
+                }
             }
             Spacer(Modifier.height(16.dp))
             Button(
                 onClick = primaryAction,
+                shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp)),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     .testTag(if (state.instance == null) "discover_button" else "authorize_button"),
                 enabled = state.instanceInput.isNotBlank() && !state.isLoading && state.authorizationUrl == null,

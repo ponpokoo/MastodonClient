@@ -112,6 +112,7 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
                             seekFraction?.let { playback.seekTo((it * playback.duration).toLong()) }
                             seekFraction = null
                         }, enabled = canSeek, trackOffset = 18.dp,
+                        wavy = true, playing = playback.playing && seekFraction == null,
                         modifier = Modifier.fillMaxWidth().testTag("media_seek").semantics { contentDescription = "再生位置" },
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,

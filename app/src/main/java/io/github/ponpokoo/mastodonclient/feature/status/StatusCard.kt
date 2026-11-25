@@ -2,6 +2,9 @@ package io.github.ponpokoo.mastodonclient.feature.status
 
 import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
@@ -50,6 +53,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +74,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -531,7 +536,9 @@ private fun StatusActionRow(
                             onLongClick = onQuote?.let { { boostMenuExpanded = true } },
                             enabled = canBoost,
                             crossedOut = !canBoost,
+                            active = status.reblogged,
                             activeTint = if (status.reblogged) MaterialTheme.colorScheme.primary else null,
+                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                             stateDescription = if (status.reblogged) "ブースト済み" else null,
                         )
                         DropdownMenu(expanded = boostMenuExpanded && onQuote != null, onDismissRequest = { boostMenuExpanded = false }) {
@@ -567,7 +574,9 @@ private fun StatusActionRow(
                     preferences,
                     onFavourite,
                     onLongClick = onFavouriteLongClick,
+                    active = status.favourited,
                     activeTint = if (status.favourited) FavouriteIconColor else null,
+                    activeContainerColor = FavouriteIconColor.copy(alpha = 0.16f),
                     stateDescription = if (status.favourited) "お気に入り済み" else null,
                 )
                 StatusAction.Reaction -> if (onReaction != null && io.github.ponpokoo.mastodonclient.feature.common.LocalServerCapabilities.current.supportsReactionActions) {
@@ -577,6 +586,9 @@ private fun StatusActionRow(
                 StatusAction.Bookmark -> StatusActionButton(
                     if (status.bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                     "ブックマーク", null, preferences, onBookmark,
+                    active = status.bookmarked,
+                    activeTint = if (status.bookmarked) MaterialTheme.colorScheme.primary else null,
+                    activeContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                     stateDescription = if (status.bookmarked) "ブックマーク済み" else null,
                 )
             }
@@ -624,6 +636,7 @@ private val BoldRepeatIcon: ImageVector by lazy {
     }.build()
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StatusActionButton(
     icon: ImageVector,
@@ -634,7 +647,9 @@ private fun StatusActionButton(
     onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     crossedOut: Boolean = false,
+    active: Boolean = false,
     activeTint: Color? = null,
+    activeContainerColor: Color? = null,
     stateDescription: String? = null,
 ) {
     val interactionEnabled = enabled && (onClick != null || onLongClick != null)
@@ -643,11 +658,42 @@ private fun StatusActionButton(
         ActionIconSize.Standard -> 21.dp
         ActionIconSize.Large -> 24.dp
     }
+    val (countFontSize, countLineHeight) = when (preferences.actionIconSize) {
+        ActionIconSize.Small -> 12.sp to 16.sp
+        ActionIconSize.Standard -> 13.sp to 18.sp
+        ActionIconSize.Large -> 14.sp to 20.sp
+    }
     val displayedCount = count?.takeIf { preferences.showCounts && it > 0 }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val motionScheme = MaterialTheme.motionScheme
+    val pillCorner by animateDpAsState(
+        targetValue = when {
+            interactionEnabled && pressed -> 8.dp
+            interactionEnabled && active -> 12.dp
+            else -> 16.dp
+        },
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "statusActionCorner",
+    )
+    val pillScale by animateFloatAsState(
+        targetValue = if (interactionEnabled && pressed) 0.92f else 1f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "statusActionScale",
+    )
+    val baseActiveContainer = activeContainerColor ?: MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+    val pillColor by animateColorAsState(
+        targetValue = when {
+            interactionEnabled && active && pressed -> baseActiveContainer.copy(alpha = (baseActiveContainer.alpha + 0.16f).coerceAtMost(1f))
+            interactionEnabled && active -> baseActiveContainer
+            interactionEnabled && pressed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+            else -> Color.Transparent
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "statusActionContainer",
+    )
     @OptIn(ExperimentalFoundationApi::class)
-    Row(
+    Box(
         modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
             .semantics { if (stateDescription != null) this.stateDescription = stateDescription }
             .combinedClickable(
@@ -658,8 +704,7 @@ private fun StatusActionButton(
                 onClick = { onClick?.invoke() },
                 onLongClick = onLongClick,
             ),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
         @Composable fun ButtonIcon() {
             val tint = if (interactionEnabled && activeTint != null) activeTint
@@ -679,24 +724,34 @@ private fun StatusActionButton(
                 }
             }
         }
-        Box(
-            modifier = Modifier.size(iconSize + 4.dp).background(
-                color = if (interactionEnabled && pressed) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                    else Color.Transparent,
-                shape = CircleShape,
-            ),
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = pillScale
+                    scaleY = pillScale
+                }
+                .heightIn(min = iconSize + 10.dp)
+                .background(color = pillColor, shape = RoundedCornerShape(pillCorner))
+                .padding(horizontal = if (displayedCount != null) 8.dp else 6.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             ButtonIcon()
-        }
-        if (displayedCount != null) {
-            Spacer(Modifier.width(2.dp))
-            Text(
-                compactCount(displayedCount),
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+            if (displayedCount != null) {
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    compactCount(displayedCount),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = countFontSize,
+                        lineHeight = countLineHeight,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    fontWeight = if (interactionEnabled && active) FontWeight.SemiBold else MaterialTheme.typography.labelMedium.fontWeight,
+                    color = if (interactionEnabled && active && activeTint != null) activeTint
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

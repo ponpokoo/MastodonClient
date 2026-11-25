@@ -50,7 +50,7 @@ internal fun MediaImageOverview(
     ) {
         itemsIndexed(media, key = { _, item -> item.id }) { index, item ->
             val isSelected = index == selectedIndex
-            val shape = RoundedCornerShape(8.dp)
+            val shape = RoundedCornerShape(14.dp)
             val selectionColor = Color(0xFFAAC7FF)
             var previewFailed by rememberSaveable(item.id, item.previewUrl, item.url) { mutableStateOf(false) }
             val imageUrl = if (previewFailed) item.url else item.previewUrl ?: item.url
@@ -79,8 +79,8 @@ internal fun MediaImageOverview(
                 }
                 Text("${index + 1}", color = Color.White, style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
-                        .background(Color.Black.copy(alpha = .65f), RoundedCornerShape(5.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp))
+                        .background(Color.Black.copy(alpha = .65f), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 2.dp))
                 if (isSelected) {
                     Icon(Icons.Filled.Check, contentDescription = "閲覧中",
                         tint = Color(0xFF11274C),

@@ -469,12 +469,20 @@ class MediaThumbnailDeviceTest {
                 }
             }
         }
+        val cardNode = rule.onNodeWithTag("preview_card")
         val node = rule.onNodeWithTag("preview_card_image", useUnmergedTree = true)
-        waitForRatio(node, 0.2f)
-        assertEndsVisible(node)
+        rule.waitUntil(10_000) {
+            val cardBounds = cardNode.fetchSemanticsNode().boundsInRoot
+            val imageBounds = node.fetchSemanticsNode().boundsInRoot
+            imageBounds.width > 0f && imageBounds.width < cardBounds.width * 0.6f
+        }
         rule.runOnIdle { card.value = card.value.copy(imageUrl = landscape, aspectRatio = 0.2f) }
-        waitForRatio(node, 5f)
-        assertEndsVisible(node)
+        rule.waitUntil(10_000) {
+            val cardBounds = cardNode.fetchSemanticsNode().boundsInRoot
+            val imageBounds = node.fetchSemanticsNode().boundsInRoot
+            imageBounds.width >= cardBounds.width - 4f
+        }
+        waitForRatio(node, 2.5f)
         // The image remains part of the clickable URL card.
         node.performClick()
         assertEquals(card.value.url, opened.get())

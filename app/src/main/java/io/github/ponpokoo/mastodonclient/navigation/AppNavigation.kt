@@ -12,7 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -367,7 +367,7 @@ fun AppNavigation(
     val initialRoute = startupRoute
     if (initialRoute == null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            AppLoadingIndicator()
         }
     } else ScreenNavHost(
         navController = navController,

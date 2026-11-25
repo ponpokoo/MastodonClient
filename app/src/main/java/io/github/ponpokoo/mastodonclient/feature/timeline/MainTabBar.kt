@@ -1,9 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
 import android.os.Build
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +30,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBar
@@ -77,8 +76,6 @@ internal enum class MainDestination(
     Notifications("通知", Icons.Outlined.NotificationsNone, Icons.Filled.Notifications),
     Profile("プロフィール", Icons.Outlined.PersonOutline, Icons.Filled.Person),
 }
-
-private val TabPillSlideEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
 internal fun rememberBottomTabBarHazeState(style: BottomTabBarStyle, hidden: Boolean = false): HazeState? =
@@ -192,9 +189,10 @@ private fun FloatingMainTabBar(
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.075f)
     }
     val selectedIndex = MainDestination.entries.indexOf(selected).coerceAtLeast(0)
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     val animatedIndex by animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
-        animationSpec = tween(durationMillis = 200, easing = TabPillSlideEasing),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "main_tab_pill",
     )
 

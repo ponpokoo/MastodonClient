@@ -33,7 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.CircularProgressIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -559,9 +559,11 @@ internal fun StatusAccountsDialog(
                                 modifier = Modifier.fillMaxWidth().height(64.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp).testTag("status_accounts_load_more"),
-                                    strokeWidth = 2.dp,
+                                AppLoadingIndicator(
+                                    modifier = Modifier.testTag("status_accounts_load_more"),
+                                    size = 28.dp,
+                                    strokeWidth = 2.5.dp,
+                                    wavelength = 10.dp,
                                 )
                             }
                         }

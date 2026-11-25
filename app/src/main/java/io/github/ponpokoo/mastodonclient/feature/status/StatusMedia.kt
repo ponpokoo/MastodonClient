@@ -4,11 +4,15 @@ import io.github.ponpokoo.mastodonclient.feature.media.mediaTransitionThumbnail
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +26,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -71,7 +78,6 @@ import io.github.ponpokoo.mastodonclient.domain.model.MediaDisplay
 import io.github.ponpokoo.mastodonclient.feature.common.LocalReadingSettings
 import io.github.ponpokoo.mastodonclient.feature.timeline.croppedThumbnailRowSizes
 import io.github.ponpokoo.mastodonclient.feature.timeline.fittedThumbnailRowSizes
-import io.github.ponpokoo.mastodonclient.feature.timeline.fittedThumbnailSize
 import androidx.compose.runtime.MutableState
 
 internal class StatusMediaState(
@@ -258,8 +264,8 @@ private fun MediaGrid(
                                 }
                                 Box(
                                     modifier = Modifier.size(frames[index])
-                                        .mediaTransitionThumbnail(media, mediaSourceGroup, cropped = cropImageRow)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .mediaTransitionThumbnail(media, mediaSourceGroup, cropped = cropImageRow, cornerRadiusDp = 12f)
+                                        .clip(RoundedCornerShape(12.dp))
                                         .testTag("media_attachment")
                                         .then(
                                             if (onMediaClick == null || viewerTarget.url == null) Modifier else {
@@ -377,7 +383,7 @@ private fun MediaHideButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
             Box(
                 modifier = Modifier.heightIn(min = 32.dp)
                     .background(Color(0xFF1E1E24).copy(alpha = .9f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("非表示")
@@ -395,6 +401,29 @@ internal fun StatusLinkPreview(
 ) {
     var menuVisible by remember(card.url) { mutableStateOf(false) }
     val menuAnchor = remember { arrayOf(IntOffset.Zero) }
+    val imageUrl = card.imageUrl
+    var loadedAspectRatio by remember(imageUrl) { mutableStateOf<Float?>(null) }
+    var imageFailed by remember(imageUrl) { mutableStateOf(false) }
+    val effectiveRatio = loadedAspectRatio ?: card.aspectRatio
+    val hasImage = !imageUrl.isNullOrBlank() && !imageFailed
+    val useHeroLayout = hasImage &&
+        thumbnailSize == ThumbnailSize.Standard &&
+        effectiveRatio != null &&
+        effectiveRatio >= 1.25f
+
+    val host = remember(card.url) { extractPreviewHost(card.url) }
+    val byline = card.byline.trim()
+    val distinctByline = byline.takeIf { it.isNotBlank() && !it.equals(host, ignoreCase = true) }
+    val metaLabel = when {
+        distinctByline != null && host.isNotBlank() -> "$distinctByline · $host"
+        host.isNotBlank() -> host
+        else -> byline
+    }
+    val pillLabel = host.ifBlank { byline }
+    val isVideo = card.type == "video"
+    val colors = MaterialTheme.colorScheme
+    val dividerColor = colors.outlineVariant.copy(alpha = 0.5f)
+
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("preview_card")
             .onGloballyPositioned {
@@ -402,56 +431,175 @@ internal fun StatusLinkPreview(
                 menuAnchor[0] = IntOffset((origin.x + it.size.width / 2f).toInt(), (origin.y + it.size.height / 2f).toInt())
             }
             .combinedClickable(onClick = onClick, onLongClick = { menuVisible = true }),
-        shape = RoundedCornerShape(6.dp),
-        color = if (menuVisible) MaterialTheme.colorScheme.primary.copy(alpha = .18f)
-            .compositeOver(MaterialTheme.colorScheme.surfaceContainer) else MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(16.dp),
+        color = if (menuVisible) colors.primary.copy(alpha = .18f)
+            .compositeOver(colors.surfaceContainer) else colors.surfaceContainer,
+        border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            card.imageUrl?.let { imageUrl ->
-                var loadedAspectRatio by remember(imageUrl) { mutableStateOf<Float?>(null) }
-                val maxWidth = when (thumbnailSize) {
-                    ThumbnailSize.Compact -> 72.dp
-                    ThumbnailSize.Standard -> 96.dp
-                }
-                val maxHeight = when (thumbnailSize) {
-                    ThumbnailSize.Compact -> 68.dp
-                    ThumbnailSize.Standard -> 88.dp
-                }
-                val frame = fittedThumbnailSize(loadedAspectRatio ?: card.aspectRatio, maxWidth, maxHeight)
-                AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier.size(frame).testTag("preview_card_image"),
-                    contentScale = ContentScale.Fit,
-                    onSuccess = {
-                        val image = it.result.image
-                        if (image.width > 0 && image.height > 0) {
-                            loadedAspectRatio = image.width.toFloat() / image.height
+        when {
+            useHeroLayout -> {
+                val heroRatio = effectiveRatio.coerceIn(1.25f, 2.5f)
+                Column(Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(heroRatio)
+                            .heightIn(max = 210.dp)
+                            .background(colors.surfaceContainerHigh),
+                    ) {
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize().testTag("preview_card_image"),
+                            contentScale = ContentScale.Crop,
+                            onSuccess = {
+                                val image = it.result.image
+                                if (image.width > 0 && image.height > 0) {
+                                    loadedAspectRatio = image.width.toFloat() / image.height
+                                }
+                            },
+                            onError = { imageFailed = true },
+                        )
+                        if (pillLabel.isNotBlank()) {
+                            Surface(
+                                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                                shape = CircleShape,
+                                color = Color(0xFF18181E).copy(alpha = 0.78f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (isVideo) Icons.Outlined.PlayCircle else Icons.Outlined.Link,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(13.dp),
+                                        tint = Color(0xFFF2F2F7),
+                                    )
+                                    Text(
+                                        text = pillLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFF2F2F7),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
-                    },
-                )
-            }
-            Column(Modifier.weight(1f).padding(start = if (card.imageUrl != null) 10.dp else 0.dp)) {
-                if (card.byline.isNotBlank()) {
-                    Text(card.byline, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(dividerColor))
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        if (distinctByline != null) {
+                            Text(
+                                text = distinctByline,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = card.title.ifBlank { card.url },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (card.description.isNotBlank()) {
+                            Text(
+                                text = card.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
-                Text(
-                    card.title.ifBlank { card.url },
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (card.description.isNotBlank()) {
-                    Text(
-                        card.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+            }
+
+            hasImage -> {
+                val thumbWidth = if (thumbnailSize == ThumbnailSize.Compact) 80.dp else 104.dp
+                val minThumbHeight = if (thumbnailSize == ThumbnailSize.Compact) 76.dp else 96.dp
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(thumbWidth)
+                            .fillMaxHeight()
+                            .heightIn(min = minThumbHeight)
+                            .background(colors.surfaceContainerHigh),
+                    ) {
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize().testTag("preview_card_image"),
+                            contentScale = ContentScale.Crop,
+                            onSuccess = {
+                                val image = it.result.image
+                                if (image.width > 0 && image.height > 0) {
+                                    loadedAspectRatio = image.width.toFloat() / image.height
+                                }
+                            },
+                            onError = { imageFailed = true },
+                        )
+                        if (isVideo) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(30.dp)
+                                    .background(Color(0xFF18181E).copy(alpha = 0.65f), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PlayCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = Color.White,
+                                )
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxHeight().width(1.dp).background(dividerColor))
+                    PreviewCardTextColumn(
+                        card = card,
+                        metaLabel = metaLabel,
+                        isVideo = isVideo,
+                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
+            }
+
+            else -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isVideo) Icons.Outlined.PlayCircle else Icons.Outlined.Link,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = colors.primary,
+                        )
+                    }
+                    PreviewCardTextColumn(
+                        card = card,
+                        metaLabel = metaLabel,
+                        isVideo = isVideo,
+                        showLeadingIcon = false,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -466,6 +614,71 @@ internal fun StatusLinkPreview(
         )
     }
 }
+
+@Composable
+private fun PreviewCardTextColumn(
+    card: PreviewCard,
+    metaLabel: String,
+    isVideo: Boolean,
+    modifier: Modifier = Modifier,
+    showLeadingIcon: Boolean = true,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (metaLabel.isNotBlank()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showLeadingIcon) {
+                    Icon(
+                        imageVector = if (isVideo) Icons.Outlined.PlayCircle else Icons.Outlined.Link,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = colors.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = metaLabel,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                    tint = colors.onSurfaceVariant.copy(alpha = 0.75f),
+                )
+            }
+        }
+        Text(
+            text = card.title.ifBlank { card.url },
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (card.description.isNotBlank()) {
+            Text(
+                text = card.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private fun extractPreviewHost(url: String): String =
+    runCatching { Uri.parse(url).host?.removePrefix("www.").orEmpty() }.getOrDefault("")
 
 private fun shouldAutoplay(policy: AutoplayPolicy, onWifi: Boolean): Boolean = when (policy) {
     AutoplayPolicy.Always -> true

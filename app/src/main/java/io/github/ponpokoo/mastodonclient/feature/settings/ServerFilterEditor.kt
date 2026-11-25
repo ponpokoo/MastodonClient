@@ -6,6 +6,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -50,7 +52,7 @@ internal fun formatFilterExpiry(expiresAt: String?): String {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun ServerFilterEditor(
     editor: FilterEditorState, busy: Boolean, error: String?, onChange: (FilterEdit) -> Unit,
@@ -62,6 +64,8 @@ internal fun ServerFilterEditor(
     val keyboard = LocalSoftwareKeyboardController.current
     val keywordFocus = remember(edit.keywords.size) { List(edit.keywords.size) { FocusRequester() } }
     var focusNewKeyword by remember { mutableStateOf<Int?>(null) }
+    val fieldShape = RoundedCornerShape(14.dp)
+    val pillShapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp))
     LaunchedEffect(edit.keywords.size, focusNewKeyword) {
         focusNewKeyword?.takeIf { it in keywordFocus.indices }?.let {
             keywordFocus[it].requestFocus()
@@ -78,6 +82,7 @@ internal fun ServerFilterEditor(
                 Button(
                     onClick = onSave,
                     enabled = canSave,
+                    shapes = pillShapes,
                     modifier = Modifier.padding(end = 8.dp).sizeIn(minWidth = 88.dp, minHeight = 48.dp).testTag("filter_save"),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 ) {
@@ -103,7 +108,7 @@ internal fun ServerFilterEditor(
             OutlinedTextField(
                 value = edit.title, onValueChange = { onChange(edit.copy(title = it)) },
                 modifier = Modifier.fillMaxWidth().testTag("filter_title"), label = { Text("フィルター名") },
-                singleLine = true, enabled = enabled,
+                singleLine = true, enabled = enabled, shape = fieldShape,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
             )
@@ -119,7 +124,7 @@ internal fun ServerFilterEditor(
                                     .testTag("filter_keyword_$index").semantics { contentDescription = "キーワード ${index + 1}" },
                                 placeholder = { Text("キーワード ${index + 1}", style = MaterialTheme.typography.bodyMedium) },
                                 textStyle = MaterialTheme.typography.bodyMedium,
-                                singleLine = true, enabled = enabled,
+                                singleLine = true, enabled = enabled, shape = fieldShape,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
                             )
@@ -132,10 +137,15 @@ internal fun ServerFilterEditor(
                         }
                     }
                 }
-                TextButton(onClick = {
-                    focusNewKeyword = edit.keywords.size
-                    onChange(edit.copy(keywords = edit.keywords + FilterKeyword(keyword = "")))
-                }, enabled = enabled) {
+                FilledTonalButton(
+                    onClick = {
+                        focusNewKeyword = edit.keywords.size
+                        onChange(edit.copy(keywords = edit.keywords + FilterKeyword(keyword = "")))
+                    },
+                    enabled = enabled,
+                    shapes = pillShapes,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("キーワードを追加")
@@ -205,7 +215,7 @@ private fun FilterExpiryField(editor: FilterEditorState, enabled: Boolean, onCha
             value = choices.firstOrNull { it.first == selected }?.second ?: "${selected}秒", onValueChange = {},
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled).testTag("filter_expiry"),
             label = { Text("有効期限") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && enabled) },
-            readOnly = true, enabled = enabled,
+            readOnly = true, enabled = enabled, shape = RoundedCornerShape(14.dp),
         )
         ExposedDropdownMenu(
             expanded = expanded && enabled,

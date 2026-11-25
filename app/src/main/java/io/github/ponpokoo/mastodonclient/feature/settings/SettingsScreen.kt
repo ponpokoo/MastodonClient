@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -29,13 +31,17 @@ import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
 import io.github.ponpokoo.mastodonclient.feature.common.AppMenuDivider
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -95,7 +101,7 @@ import io.github.ponpokoo.mastodonclient.feature.status.LocalReactionListOpener
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SettingsPageContent(
     page: SettingsPage,
@@ -424,7 +430,9 @@ internal fun SettingsPageContent(
             if (page == SettingsPage.Accounts) {
                 item { SectionTitle("アカウント管理") }
                 item { Text("アカウント切替や投稿画面にも反映されます。",
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium) }
+                    Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 accountOrderError?.let { message -> item {
                     Text(message, Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error)
                 } }
@@ -432,23 +440,40 @@ internal fun SettingsPageContent(
                     val error by pushSettings.error.collectAsStateWithLifecycle()
                     error?.let { Text(it, Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error) }
                 }
-                dragAndDropItems(state = accountOrder, reorderableState = reorderableState,
+                dragAndDropItems(
+                    state = accountOrder,
+                    reorderableState = reorderableState,
                     label = { it.displayName.ifBlank { it.username } },
                     rowModifier = { Modifier.testTag("registered_account_${it.sessionId}").padding(vertical = 10.dp) },
+                    cardStyle = true,
+                    isHighlighted = { it.sessionId == activeSession?.sessionId },
                 ) { session ->
-                    RegisteredAccountRow(session, active = session.sessionId == activeSession?.sessionId)
+                    RegisteredAccountRow(
+                        session,
+                        active = session.sessionId == activeSession?.sessionId,
+                        avatarShape = preferences.timelineDisplay.avatarIconShape.toShape(),
+                    )
                 }
                 item {
-                    TextButton(onClick = onAddAccount, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                        Icon(Icons.Outlined.PersonAdd, contentDescription = null)
-                        Spacer(Modifier.padding(horizontal = 4.dp))
+                    FilledTonalButton(
+                        onClick = onAddAccount,
+                        shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp)),
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp)
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("アカウントを追加")
                     }
                 }
                 item {
                     val busy = pushSettings?.busy?.collectAsStateWithLifecycle()?.value ?: false
-                    io.github.ponpokoo.mastodonclient.feature.common.AccountRemovalButton(activeSession, onLogout,
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp), enabled = !busy)
+                    io.github.ponpokoo.mastodonclient.feature.common.AccountRemovalButton(
+                        activeSession,
+                        onLogout,
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                        enabled = !busy,
+                    )
                 }
             }
             if (page == SettingsPage.Root) {

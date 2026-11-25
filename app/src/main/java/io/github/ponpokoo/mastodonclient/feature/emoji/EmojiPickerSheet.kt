@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -31,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
@@ -43,9 +43,9 @@ import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.WavingHand
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import io.github.ponpokoo.mastodonclient.domain.model.CustomEmoji
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.SearchInput
 import kotlinx.coroutines.launch
 
@@ -139,7 +140,7 @@ private val standardReactions = listOf(
 
 internal enum class EmojiPickerSheetMotion { HeaderOnly, Standard }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun EmojiPickerSheet(
     data: EmojiPickerDataState,
@@ -278,6 +279,7 @@ internal fun EmojiPickerSheet(
             windowHeight * 0.82f,
             (maxHeight - statusBarHeight - 48.dp).coerceAtLeast(0.dp),
         ) - heightReduction).coerceAtLeast(0.dp)
+        val sheetReturnSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
         Column(Modifier.fillMaxWidth()
             .heightIn(max = maxSheetHeight)
             .testTag("reaction_picker_sheet")
@@ -302,7 +304,7 @@ internal fun EmojiPickerSheet(
                             sheetState.hide()
                             if (!sheetState.isVisible) onDismiss()
                         } else {
-                            headerDismissOffset.animateTo(0f, animationSpec = tween(140))
+                            headerDismissOffset.animateTo(0f, animationSpec = sheetReturnSpec)
                         }
                     },
                 )) {
@@ -317,8 +319,9 @@ internal fun EmojiPickerSheet(
             Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth()
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                    .padding(start = 12.dp),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .padding(start = 14.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -403,7 +406,7 @@ internal fun EmojiPickerSheet(
                 }
                 if (loading && showCustomLoading) item(key = "loading") {
                     Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator(Modifier.size(28.dp))
+                        AppLoadingIndicator(size = 28.dp, strokeWidth = 2.5.dp, wavelength = 10.dp)
                     }
                 }
                 if (showCustomLoading) loadError?.let { message -> item(key = "error") { Text(message, Modifier.padding(12.dp)) } }
@@ -426,12 +429,12 @@ internal fun EmojiPickerSheet(
                 }
                 if (showHistory && !data.historyLoaded && data.historyError == null) item(key = "history-loading") {
                     Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(28.dp))
+                        AppLoadingIndicator(size = 28.dp, strokeWidth = 2.5.dp, wavelength = 10.dp)
                     }
                 }
                 if (showFavorites && !favoritesLoaded && favoritesError == null) item(key = "favorites-loading") {
                     Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(28.dp))
+                        AppLoadingIndicator(size = 28.dp, strokeWidth = 2.5.dp, wavelength = 10.dp)
                     }
                 }
                 if (showFavorites && favoritesError != null) item(key = "favorites-error") {

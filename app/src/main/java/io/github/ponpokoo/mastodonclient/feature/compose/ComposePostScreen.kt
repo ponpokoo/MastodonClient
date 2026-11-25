@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,24 +54,25 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Drafts
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -82,6 +84,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -125,23 +128,27 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.core.preferences.PostVisibility
 import io.github.ponpokoo.mastodonclient.core.preferences.ComposerAction
-import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
 import io.github.ponpokoo.mastodonclient.feature.common.AccountSwitchDialog
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.AppMenuDivider
+import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
 import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.domain.model.DraftAttachment
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
 import io.github.ponpokoo.mastodonclient.domain.model.MediaTransferState
 import io.github.ponpokoo.mastodonclient.ui.theme.composeSubmitContainer
 import io.github.ponpokoo.mastodonclient.ui.theme.composeSubmitPressedContainer
 import io.github.ponpokoo.mastodonclient.ui.theme.onComposeSubmitContainer
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.core.text.HtmlCompat
 import androidx.core.net.toUri
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ComposePostScreen(
     viewModel: ComposePostViewModel,
@@ -280,162 +287,184 @@ fun ComposePostScreen(
                 ),
                 title = { Text(if (isEditing) "投稿を編集" else if (isReply) "返信" else "新規投稿") },
                 navigationIcon = {
-                    IconButton(onClick = ::requestClose, enabled = state.canClose) {
+                    FilledTonalIconButton(
+                        onClick = ::requestClose,
+                        enabled = state.canClose,
+                        shapes = IconButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp)),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier.padding(start = 4.dp),
+                    ) {
                         Icon(Icons.Outlined.Close, contentDescription = "閉じる")
                     }
                 },
                 actions = {
                     if (!isEditing) {
-                        TextButton(
+                        FilledTonalButton(
                             onClick = {
                                 keyboardController?.hide()
                                 draftSheetOpen = true
                             },
-                            modifier = Modifier.testTag("compose_drafts"),
-                        ) { Text("下書き") }
+                            shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(end = 8.dp).testTag("compose_drafts"),
+                        ) {
+                            Text(if (state.drafts.isEmpty()) "下書き" else "下書き ${state.drafts.size}")
+                        }
                     }
                 },
             )
         },
         bottomBar = {
-            Surface(
-                modifier = Modifier.imePadding().draggable(
-                    state = dismissDragState,
-                    orientation = Orientation.Vertical,
-                    enabled = state.canClose,
-                    onDragStopped = { settleDismissGesture() },
-                ),
-                tonalElevation = 3.dp,
+            Box(
+                modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .draggable(
+                        state = dismissDragState,
+                        orientation = Orientation.Vertical,
+                        enabled = state.canClose,
+                        onDragStopped = { settleDismissGesture() },
+                    ),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shadowElevation = 3.dp,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())
-                            .testTag("compose_action_bar"),
-                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        state.preferences.composerActionOrder
-                            .filterNot { it in state.preferences.hiddenComposerActions }
-                            .forEach { action ->
-                            when (action) {
-                                ComposerAction.Media -> ComposerToolbarButton(
-                                    icon = Icons.Outlined.AddPhotoAlternate,
-                                    contentDescription = "画像または動画",
-                                    enabled = !state.isImportingMedia && !state.isPosting && !state.isSavingDraft && !state.isLoading && state.pollOptions.isEmpty() &&
-                                        !state.quotingNative && state.attachments.size < state.configuration.maxMediaAttachments,
-                                ) { mediaPicker.launch(
-                                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                                ) }
-                                ComposerAction.Poll -> ComposerToolbarButton(
-                                    icon = Icons.Outlined.Poll,
-                                    contentDescription = if (state.pollOptions.isEmpty()) "アンケートを追加" else "アンケートを削除",
-                                    enabled = !isEditing && !state.quotingNative && state.attachments.isEmpty() && !state.isImportingMedia &&
-                                        !state.isLoading && !state.isPosting && !state.isSavingDraft,
-                                ) {
-                                    if (state.pollOptions.isEmpty()) viewModel.enablePoll() else viewModel.disablePoll()
-                                }
-                                ComposerAction.Emoji -> ComposerToolbarButton(
-                                    Icons.Outlined.SentimentSatisfiedAlt,
-                                    "絵文字",
-                                ) { emojiSheetOpen = true }
-                                ComposerAction.ContentWarning -> ComposerToolbarButton(
-                                    Icons.Outlined.WarningAmber,
-                                    if (cwEnabled) "内容警告を解除" else "内容警告を追加",
-                                ) {
-                                    cwEnabled = !cwEnabled
-                                    if (!cwEnabled) viewModel.onSpoilerChanged("")
-                                }
-                                ComposerAction.Mention -> ComposerToolbarButton(
-                                    Icons.Outlined.AlternateEmail,
-                                    "メンション",
-                                ) {
-                                    viewModel.loadMentionCandidates()
-                                    keyboardController?.hide()
-                                    mentionSheetOpen = true
-                                }
-                                ComposerAction.SaveDraft -> ComposerToolbarButton(
-                                    Icons.Outlined.Drafts,
-                                    "下書きに保存",
-                                    enabled = hasContent && !isEditing && !state.isImportingMedia && !state.isLoading &&
-                                        !state.isPosting && !state.isSavingDraft,
-                                ) { viewModel.saveDraft() }
-                                ComposerAction.Language -> ComposerToolbarButton(
-                                    Icons.Outlined.Language,
-                                    "投稿の言語：${state.language ?: "デフォルト"}",
-                                    enabled = !state.isPosting && !state.isSavingDraft && !state.isLoading,
-                                ) {
-                                    keyboardController?.hide()
-                                    languageDialogOpen = true
-                                }
-                                ComposerAction.Hashtag -> IconButton(
-                                    onClick = { applyToolbarEdit(insertHashtag(textFieldValue)) },
-                                    enabled = !state.isPosting && !state.isSavingDraft && !state.isLoading &&
-                                        state.text.length < state.configuration.maxCharacters,
-                                    modifier = Modifier.size(42.dp).semantics {
-                                        contentDescription = "ハッシュタグを挿入"
-                                    },
-                                ) { Text("#", style = MaterialTheme.typography.titleLarge) }
-                                ComposerAction.DeleteDraft -> ComposerToolbarButton(
-                                    Icons.Outlined.DeleteOutline,
-                                    "本文をクリア",
-                                    enabled = state.text.isNotEmpty() && !state.isPosting && !state.isSavingDraft && !state.isImportingMedia,
-                                ) {
-                                    val clearedValue = textFieldValue
-                                    val clearedSessionId = state.selectedSession?.sessionId
-                                    viewModel.onTextChanged("")
-                                    clearUndoJob?.cancel()
-                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                    clearUndoJob = scope.launch {
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = "本文をクリアしました",
-                                            actionLabel = "元に戻す",
-                                            duration = SnackbarDuration.Short,
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            val current = viewModel.uiState.value
-                                            if (
-                                                current.text.isEmpty() &&
-                                                current.selectedSession?.sessionId == clearedSessionId &&
-                                                !current.isPosting && !current.isSavingDraft && !current.isImportingMedia
-                                            ) {
-                                                applyToolbarEdit(clearedValue)
+                        Row(
+                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())
+                                .testTag("compose_action_bar"),
+                            horizontalArrangement = Arrangement.spacedBy(0.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            state.preferences.composerActionOrder
+                                .filterNot { it in state.preferences.hiddenComposerActions }
+                                .forEach { action ->
+                                when (action) {
+                                    ComposerAction.Media -> ComposerToolbarButton(
+                                        icon = Icons.Outlined.AddPhotoAlternate,
+                                        contentDescription = "画像または動画",
+                                        active = state.attachments.isNotEmpty(),
+                                        enabled = !state.isImportingMedia && !state.isPosting && !state.isSavingDraft && !state.isLoading && state.pollOptions.isEmpty() &&
+                                            !state.quotingNative && state.attachments.size < state.configuration.maxMediaAttachments,
+                                    ) { mediaPicker.launch(
+                                        androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                    ) }
+                                    ComposerAction.Poll -> ComposerToolbarButton(
+                                        icon = Icons.Outlined.Poll,
+                                        contentDescription = if (state.pollOptions.isEmpty()) "アンケートを追加" else "アンケートを削除",
+                                        active = state.pollOptions.isNotEmpty(),
+                                        enabled = !isEditing && !state.quotingNative && state.attachments.isEmpty() && !state.isImportingMedia &&
+                                            !state.isLoading && !state.isPosting && !state.isSavingDraft,
+                                    ) {
+                                        if (state.pollOptions.isEmpty()) viewModel.enablePoll() else viewModel.disablePoll()
+                                    }
+                                    ComposerAction.Emoji -> ComposerToolbarButton(
+                                        Icons.Outlined.SentimentSatisfiedAlt,
+                                        "絵文字",
+                                    ) { emojiSheetOpen = true }
+                                    ComposerAction.ContentWarning -> ComposerToolbarButton(
+                                        icon = Icons.Outlined.WarningAmber,
+                                        contentDescription = if (cwEnabled) "内容警告を解除" else "内容警告を追加",
+                                        active = cwEnabled,
+                                    ) {
+                                        cwEnabled = !cwEnabled
+                                        if (!cwEnabled) viewModel.onSpoilerChanged("")
+                                    }
+                                    ComposerAction.Mention -> ComposerToolbarButton(
+                                        Icons.Outlined.AlternateEmail,
+                                        "メンション",
+                                    ) {
+                                        viewModel.loadMentionCandidates()
+                                        keyboardController?.hide()
+                                        mentionSheetOpen = true
+                                    }
+                                    ComposerAction.SaveDraft -> ComposerToolbarButton(
+                                        Icons.Outlined.Drafts,
+                                        "下書きに保存",
+                                        enabled = hasContent && !isEditing && !state.isImportingMedia && !state.isLoading &&
+                                            !state.isPosting && !state.isSavingDraft,
+                                    ) { viewModel.saveDraft() }
+                                    ComposerAction.Language -> ComposerToolbarButton(
+                                        icon = Icons.Outlined.Language,
+                                        contentDescription = "投稿の言語：${state.language ?: "デフォルト"}",
+                                        enabled = !state.isPosting && !state.isSavingDraft && !state.isLoading,
+                                    ) {
+                                        keyboardController?.hide()
+                                        languageDialogOpen = true
+                                    }
+                                    ComposerAction.Hashtag -> IconButton(
+                                        onClick = { applyToolbarEdit(insertHashtag(textFieldValue)) },
+                                        enabled = !state.isPosting && !state.isSavingDraft && !state.isLoading &&
+                                            state.text.length < state.configuration.maxCharacters,
+                                        modifier = Modifier.size(42.dp).semantics {
+                                            contentDescription = "ハッシュタグを挿入"
+                                        },
+                                    ) { Text("#", style = MaterialTheme.typography.titleLarge) }
+                                    ComposerAction.DeleteDraft -> ComposerToolbarButton(
+                                        Icons.Outlined.DeleteOutline,
+                                        "本文をクリア",
+                                        enabled = state.text.isNotEmpty() && !state.isPosting && !state.isSavingDraft && !state.isImportingMedia,
+                                    ) {
+                                        val clearedValue = textFieldValue
+                                        val clearedSessionId = state.selectedSession?.sessionId
+                                        viewModel.onTextChanged("")
+                                        clearUndoJob?.cancel()
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        clearUndoJob = scope.launch {
+                                            val result = snackbarHostState.showSnackbar(
+                                                message = "本文をクリアしました",
+                                                actionLabel = "元に戻す",
+                                                duration = SnackbarDuration.Short,
+                                            )
+                                            if (result == SnackbarResult.ActionPerformed) {
+                                                val current = viewModel.uiState.value
+                                                if (
+                                                    current.text.isEmpty() &&
+                                                    current.selectedSession?.sessionId == clearedSessionId &&
+                                                    !current.isPosting && !current.isSavingDraft && !current.isImportingMedia
+                                                ) {
+                                                    applyToolbarEdit(clearedValue)
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                    val submitEnabled = (state.text.isNotBlank() || state.attachments.isNotEmpty()) &&
-                        !state.isPosting && !state.isSavingDraft && !state.isImportingMedia && !state.isLoading
-                    val submitInteractionSource = remember { MutableInteractionSource() }
-                    val submitPressed by submitInteractionSource.collectIsPressedAsState()
-                    val submitContainer by animateColorAsState(
-                        targetValue = if (submitEnabled && submitPressed) {
-                            MaterialTheme.colorScheme.composeSubmitPressedContainer
-                        } else {
-                            MaterialTheme.colorScheme.composeSubmitContainer
-                        },
-                        animationSpec = tween(100),
-                        label = "composeSubmitContainer",
-                    )
-                    CompositionLocalProvider(LocalRippleConfiguration provides null) {
-                        ElevatedButton(
+                        val submitEnabled = (state.text.isNotBlank() || state.attachments.isNotEmpty()) &&
+                            !state.isPosting && !state.isSavingDraft && !state.isImportingMedia && !state.isLoading
+                        val submitInteractionSource = remember { MutableInteractionSource() }
+                        val submitPressed by submitInteractionSource.collectIsPressedAsState()
+                        val submitContainer by animateColorAsState(
+                            targetValue = if (submitEnabled && submitPressed) {
+                                MaterialTheme.colorScheme.composeSubmitPressedContainer
+                            } else {
+                                MaterialTheme.colorScheme.composeSubmitContainer
+                            },
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            label = "composeSubmitContainer",
+                        )
+                        Button(
                             onClick = viewModel::post,
                             enabled = submitEnabled,
-                            modifier = Modifier.height(44.dp).padding(start = 4.dp).testTag("compose_submit"),
-                            colors = ButtonDefaults.elevatedButtonColors(
+                            shapes = ButtonDefaults.shapes(
+                                shape = CircleShape,
+                                pressedShape = RoundedCornerShape(10.dp),
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.height(44.dp).padding(start = 6.dp).testTag("compose_submit"),
+                            colors = ButtonDefaults.buttonColors(
                                 containerColor = submitContainer,
                                 contentColor = MaterialTheme.colorScheme.onComposeSubmitContainer,
-                            ),
-                            elevation = ButtonDefaults.elevatedButtonElevation(
-                                defaultElevation = 6.dp,
-                                pressedElevation = 0.dp,
-                                focusedElevation = 6.dp,
-                                hoveredElevation = 6.dp,
                             ),
                             interactionSource = submitInteractionSource,
                         ) {
@@ -456,12 +485,14 @@ fun ComposePostScreen(
             Modifier.fillMaxSize().padding(padding).verticalScroll(contentScrollState)
                 .padding(horizontal = 16.dp).testTag("compose_post"),
         ) {
+            val avatarShape = state.preferences.timelineDisplay.avatarIconShape.toShape()
             if (state.replyToId != null) {
                 ComposeReferencePreview(
                     status = state.replyToStatus,
                     title = state.replyToStatus?.author?.let { "${it.displayName}  @${it.accountName} への返信" }
                         ?: "返信先の投稿",
                     removeLabel = "返信を解除",
+                    avatarShape = avatarShape,
                     enabled = !state.isPosting && !state.isSavingDraft,
                     onRemove = viewModel::clearReply,
                 )
@@ -473,35 +504,92 @@ fun ComposePostScreen(
                         if (state.quotingNative) "${it.displayName} の投稿を引用" else "${it.displayName} の投稿URLを引用"
                     } ?: "引用元の投稿",
                     removeLabel = "引用を解除",
+                    avatarShape = avatarShape,
                     enabled = !state.isPosting && !state.isSavingDraft,
                     onRemove = viewModel::clearQuote,
                 )
             }
-            io.github.ponpokoo.mastodonclient.feature.common.AccountSwitcherRow(
-                session = state.selectedSession,
-                onClick = {
-                    keyboardController?.hide()
-                    accountDialogOpen = true
-                },
-                modifier = Modifier.testTag("compose_account_switcher"),
-            )
-            Box {
-                AssistChip(
-                    onClick = { visibilityMenuOpen = true },
-                    label = { Text(state.visibility.label()) },
-                    leadingIcon = { Icon(state.visibility.icon(), contentDescription = null, Modifier.size(18.dp)) },
-                    enabled = state.isVisibilityInitialized,
-                    modifier = Modifier.testTag("compose_visibility")
-                        .alpha(if (state.isVisibilityInitialized) 1f else 0f)
-                        .then(if (state.isVisibilityInitialized) Modifier else Modifier.clearAndSetSemantics {}),
-                )
-                DropdownMenu(expanded = state.isVisibilityInitialized && visibilityMenuOpen, onDismissRequest = { visibilityMenuOpen = false }) {
-                    PostVisibility.entries.forEach { visibility ->
-                        DropdownMenuItem(
-                            text = { Text(visibility.label()) },
-                            leadingIcon = { Icon(visibility.icon(), contentDescription = null) },
-                            onClick = { visibilityMenuOpen = false; viewModel.setVisibility(visibility) },
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val session = state.selectedSession
+                Surface(
+                    onClick = {
+                        keyboardController?.hide()
+                        accountDialogOpen = true
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("compose_account_switcher"),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AsyncImage(
+                            model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(session),
+                            contentDescription = null,
+                            modifier = Modifier.size(36.dp).clip(avatarShape)
+                                .background(MaterialTheme.colorScheme.surface),
+                            contentScale = ContentScale.Crop,
                         )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = session?.displayName?.ifBlank { session.username }.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = session?.let { "@${it.username} · ${it.instanceUrl.removePrefix("https://")}" }.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.Outlined.ExpandMore,
+                            contentDescription = "投稿元を切り替え",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Box {
+                    FilledTonalButton(
+                        onClick = { visibilityMenuOpen = true },
+                        enabled = state.isVisibilityInitialized,
+                        shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 36.dp).minimumInteractiveComponentSize()
+                            .testTag("compose_visibility")
+                            .alpha(if (state.isVisibilityInitialized) 1f else 0f)
+                            .then(if (state.isVisibilityInitialized) Modifier else Modifier.clearAndSetSemantics {}),
+                    ) {
+                        Icon(state.visibility.icon(), contentDescription = null, Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(state.visibility.label(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Spacer(Modifier.width(2.dp))
+                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, Modifier.size(16.dp))
+                    }
+                    AppDropdownMenu(
+                        expanded = state.isVisibilityInitialized && visibilityMenuOpen,
+                        onDismissRequest = { visibilityMenuOpen = false },
+                    ) {
+                        PostVisibility.entries.forEachIndexed { index, visibility ->
+                            if (index > 0) AppMenuDivider()
+                            AppDropdownMenuItem(
+                                label = visibility.label(),
+                                leadingIcon = { Icon(visibility.icon(), contentDescription = null, Modifier.size(18.dp)) },
+                                isSelected = visibility == state.visibility,
+                                onClick = { visibilityMenuOpen = false; viewModel.setVisibility(visibility) },
+                            )
+                        }
                     }
                 }
             }
@@ -509,36 +597,44 @@ fun ComposePostScreen(
                 val cwInteractionSource = remember { MutableInteractionSource() }
                 val cwFocused by cwInteractionSource.collectIsFocusedAsState()
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (cwFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    ),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = if (cwFocused) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
                 ) {
-                    BasicTextField(
-                        value = state.spoilerText,
-                        onValueChange = viewModel::onSpoilerChanged,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        interactionSource = cwInteractionSource,
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)
-                            .semantics { contentDescription = "内容警告" },
-                        decorationBox = { innerTextField ->
-                            Box(contentAlignment = Alignment.CenterStart) {
-                                if (state.spoilerText.isEmpty()) {
-                                    Text("内容警告", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.WarningAmber,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (cwFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        BasicTextField(
+                            value = state.spoilerText,
+                            onValueChange = viewModel::onSpoilerChanged,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            interactionSource = cwInteractionSource,
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "内容警告" },
+                            decorationBox = { innerTextField ->
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    if (state.spoilerText.isEmpty()) {
+                                        Text("内容警告", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    innerTextField()
                                 }
-                                innerTextField()
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                Box(Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 112.dp)) {
                     if (textFieldValue.text.isEmpty()) {
                         Text(
                             if (isReply) "返信を入力" else "いまどうしてる？",
@@ -554,25 +650,44 @@ fun ComposePostScreen(
                                 viewModel.onTextChanged(value.text)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp)
                             .focusRequester(focusRequester).testTag("compose_text"),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     )
                 }
+                val maxCharacters = state.configuration.maxCharacters.coerceAtLeast(1)
                 val remainingCharacters = state.configuration.maxCharacters - state.text.length
+                val charProgress = (state.text.length.toFloat() / maxCharacters).coerceIn(0f, 1f)
                 val remainingColor = when {
                     remainingCharacters <= 0 -> MaterialTheme.colorScheme.error
                     remainingCharacters <= 20 -> MaterialTheme.colorScheme.onSurface
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                Text(
-                    text = "${remainingCharacters}文字",
-                    modifier = Modifier.align(Alignment.End).padding(top = 4.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = if (remainingCharacters <= 20) FontWeight.SemiBold else FontWeight.Normal,
-                    color = remainingColor,
-                )
+                val ringColor = when {
+                    remainingCharacters <= 0 -> MaterialTheme.colorScheme.error
+                    remainingCharacters <= 20 -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                }
+                Row(
+                    modifier = Modifier.align(Alignment.End).padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CircularProgressIndicator(
+                        progress = { charProgress },
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = ringColor,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    Text(
+                        text = "${remainingCharacters}文字",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = if (remainingCharacters <= 20) FontWeight.SemiBold else FontWeight.Normal,
+                        color = remainingColor,
+                    )
+                }
             }
 
             if (state.attachments.isNotEmpty()) {
@@ -606,33 +721,40 @@ fun ComposePostScreen(
                         if (rowAttachments.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                        .toggleable(
-                            value = mediaSensitive,
-                            enabled = canChangeMediaSensitivity,
-                            role = Role.Switch,
-                            onValueChange = viewModel::setSensitive,
-                        )
-                        .testTag("compose_media_sensitive"),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("メディアを閲覧注意にする")
-                        if (state.spoilerText.isNotBlank()) {
-                            Text(
-                                "内容警告により自動で設定されます",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .toggleable(
+                                value = mediaSensitive,
+                                enabled = canChangeMediaSensitivity,
+                                role = Role.Switch,
+                                onValueChange = viewModel::setSensitive,
                             )
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("compose_media_sensitive"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("メディアを閲覧注意にする")
+                            if (state.spoilerText.isNotBlank()) {
+                                Text(
+                                    "内容警告により自動で設定されます",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
+                        Switch(
+                            checked = mediaSensitive,
+                            onCheckedChange = null,
+                            enabled = canChangeMediaSensitivity,
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
                     }
-                    Switch(
-                        checked = mediaSensitive,
-                        onCheckedChange = null,
-                        enabled = canChangeMediaSensitivity,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
                 }
             }
 
@@ -747,7 +869,7 @@ fun ComposePostScreen(
                     }
                     when {
                         state.isLoadingMentions -> Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+                            AppLoadingIndicator()
                         }
                         state.mentionCandidates.isEmpty() -> Text(
                             "フォロー中のアカウントはありません",
@@ -860,6 +982,7 @@ fun ComposePostScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ComposerAttachmentTile(
     attachment: DraftAttachment,
@@ -878,11 +1001,16 @@ private fun ComposerAttachmentTile(
     )
     val context = LocalContext.current
     val bytes = remember(attachment.uri) { attachment.uri.toUri().path?.let(::File)?.length() ?: 0L }
-    Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), tonalElevation = 1.dp) {
-        Column(Modifier.padding(6.dp)) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(8.dp)) {
             Box {
                 if (attachment.mimeType.startsWith("audio/")) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1.35f).background(MaterialTheme.colorScheme.surfaceContainer),
+                    Box(Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.AudioFile, contentDescription = "音声ファイル", modifier = Modifier.size(48.dp))
                     }
@@ -890,14 +1018,14 @@ private fun ComposerAttachmentTile(
                     AsyncImage(
                         model = attachment.uri,
                         contentDescription = attachment.description.ifBlank { "添付メディア" },
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(8.dp)),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(12.dp)),
                         contentScale = ContentScale.Crop,
                     )
                 }
                 IconButton(
                     onClick = onRemove,
                     enabled = enabled,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(2.dp)
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
                         .background(Color.Black.copy(alpha = 0.65f), CircleShape),
                 ) {
                     Icon(Icons.Outlined.Close, contentDescription = "添付を削除", tint = Color.White)
@@ -908,14 +1036,14 @@ private fun ComposerAttachmentTile(
                     MediaTransferState.Waiting -> Text("送信待ち", style = MaterialTheme.typography.labelSmall)
                     MediaTransferState.Uploading -> {
                         val progress = attachment.progress
-                        if (progress == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        else LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                        if (progress == null) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                        else LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                         Text(if (progress != null && progress >= 1f) "送信済み・応答待ち…"
                             else "送信中 ${progress?.let { "${(it * 100).toInt()}%" }.orEmpty()}",
                             style = MaterialTheme.typography.labelSmall)
                     }
                     MediaTransferState.Processing, MediaTransferState.UpdatingAlt -> {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                         Text(if (attachment.transferState == MediaTransferState.UpdatingAlt) "ALTを反映中…" else "サーバーで処理中…",
                             style = MaterialTheme.typography.labelSmall)
                     }
@@ -959,14 +1087,31 @@ private fun ComposerAttachmentTile(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ComposerToolbarButton(
     icon: ImageVector,
     contentDescription: String,
+    active: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(42.dp)) {
+    val containerColor by animateColorAsState(
+        targetValue = if (active && enabled) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "composerToolbarContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (active && enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "composerToolbarContent",
+    )
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(42.dp).background(containerColor, CircleShape),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = contentColor),
+    ) {
         Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(22.dp))
     }
 }
@@ -976,20 +1121,21 @@ private fun ComposeReferencePreview(
     status: TimelineStatus?,
     title: String,
     removeLabel: String,
+    avatarShape: androidx.compose.ui.graphics.Shape,
     enabled: Boolean,
     onRemove: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             status?.let {
                 AsyncImage(
                     model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(it.author.avatarUrl),
                     contentDescription = "${it.author.displayName}のアイコン",
-                    modifier = Modifier.size(38.dp).clip(CircleShape),
+                    modifier = Modifier.size(38.dp).clip(avatarShape),
                     contentScale = ContentScale.Crop,
                 )
                 Spacer(Modifier.width(10.dp))

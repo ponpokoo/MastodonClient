@@ -2,9 +2,11 @@ package io.github.ponpokoo.mastodonclient.feature.settings
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.Icon
@@ -12,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -161,6 +164,8 @@ internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
     reorderableState: ReorderableLazyListState,
     label: (T) -> String,
     rowModifier: (T) -> Modifier = { Modifier },
+    cardStyle: Boolean = false,
+    isHighlighted: (T) -> Boolean = { false },
     content: @Composable RowScope.(T) -> Unit,
 ) {
     items(state.items, key = state::key) { item ->
@@ -185,10 +190,30 @@ internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
                 fadeInSpec = null, placementSpec = tween(120), fadeOutSpec = null,
             ),
         ) { isDragging ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp).heightIn(min = 56.dp)
+            val shape = RoundedCornerShape(if (cardStyle) 16.dp else 12.dp)
+            val baseModifier = if (cardStyle) {
+                val borderColor = if (isHighlighted(item)) {
+                    MaterialTheme.colorScheme.outlineVariant
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                }
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .heightIn(min = 56.dp)
+                    .clip(shape)
+                    .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, borderColor, shape)
+                    .then(rowModifier(item))
+            } else {
+                Modifier.fillMaxWidth()
+                    .padding(horizontal = 12.dp)
+                    .heightIn(min = 56.dp)
+                    .clip(shape)
                     .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface)
-                    .then(rowModifier(item)),
+                    .then(rowModifier(item))
+            }
+            Row(
+                baseModifier,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 content(item)
@@ -234,5 +259,5 @@ internal fun <T : Any, K : Any> SettingsDragAndDropList(
     val state = rememberDragAndDropListState(items, itemKey, onMove, enabled, saveFailed)
     val listState = rememberLazyListState()
     val reorderableState = rememberSettingsReorderableState(listState, onMove = state::move)
-    LazyColumn(state = listState) { dragAndDropItems(state, reorderableState, label, rowModifier, content) }
+    LazyColumn(state = listState) { dragAndDropItems(state, reorderableState, label, rowModifier, content = content) }
 }

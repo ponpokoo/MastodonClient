@@ -1,6 +1,10 @@
 package io.github.ponpokoo.mastodonclient.feature.status
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -12,8 +16,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.ponpokoo.mastodonclient.domain.model.StatusPoll
@@ -28,6 +34,7 @@ import kotlin.math.roundToInt
 internal data class PollVoteUiState(val sessionKey: String? = null, val pendingIds: Set<String> = emptySet())
 internal val LocalPollVoteState = staticCompositionLocalOf { PollVoteUiState() }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: Boolean = false) {
     val shared = LocalPollVoteState.current
@@ -53,21 +60,64 @@ internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: B
     val ended = poll.hasEnded(now)
     val canVote = !ended && poll.voted != true && onVote != null
     val hidden = poll.options.any { it.votesCount == null }
+    val colors = MaterialTheme.colorScheme
+    val motionScheme = MaterialTheme.motionScheme
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("status_poll"),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainer,
+        border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("アンケート", style = MaterialTheme.typography.titleSmall)
-                if (poll.multiple) Text("複数選択可", style = MaterialTheme.typography.labelMedium)
-                if (poll.voted == true) Text("✓ 投票済み", style = MaterialTheme.typography.labelMedium)
+                if (poll.multiple) {
+                    Text(
+                        "複数選択可",
+                        modifier = Modifier.clip(CircleShape)
+                            .background(colors.surfaceContainerHigh)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                if (poll.voted == true) {
+                    Text(
+                        "✓ 投票済み",
+                        modifier = Modifier.clip(CircleShape)
+                            .background(colors.primaryContainer)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.onPrimaryContainer,
+                    )
+                }
             }
-            poll.options.forEachIndexed { index, option ->
-                val selected = index in choices
-                val fraction = poll.resultFraction(option.votesCount)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                poll.options.forEachIndexed { index, option ->
+                    val selected = index in choices
+                    val isOwnVote = !canVote && index in poll.ownVotes
+                    val fraction = poll.resultFraction(option.votesCount)
+                    val animatedFraction by animateFloatAsState(
+                        targetValue = fraction ?: 0f,
+                        animationSpec = motionScheme.defaultSpatialSpec(),
+                        label = "pollBarFraction",
+                    )
+                    val rowShape = RoundedCornerShape(if (canVote) 14.dp else 12.dp)
+                    val rowBackground by animateColorAsState(
+                        targetValue = if (canVote && selected) colors.secondaryContainer else colors.surfaceContainerHigh,
+                        animationSpec = motionScheme.fastEffectsSpec(),
+                        label = "pollOptionBackground",
+                    )
+                    val rowBorder by animateColorAsState(
+                        targetValue = if (canVote && selected) colors.primary else Color.Transparent,
+                        animationSpec = motionScheme.fastEffectsSpec(),
+                        label = "pollOptionBorder",
+                    )
                     val input = when {
                         !canVote -> Modifier
                         poll.multiple -> Modifier.toggleable(selected, enabled = !isVoting, role = Role.Checkbox) {
@@ -75,55 +125,80 @@ internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: B
                         }
                         else -> Modifier.selectable(selected, enabled = !isVoting, role = Role.RadioButton) { choices = setOf(index) }
                     }
-                    Row(
-                        Modifier.fillMaxWidth().then(input).heightIn(min = if (canVote) 48.dp else 32.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(rowShape)
+                            .background(rowBackground)
+                            .then(if (canVote) Modifier.border(BorderStroke(1.dp, rowBorder), rowShape) else Modifier)
+                            .then(input)
+                            .heightIn(min = if (canVote) 48.dp else 40.dp),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (canVote) {
-                            if (poll.multiple) Checkbox(checked = selected, onCheckedChange = null, enabled = !isVoting)
-                            else RadioButton(selected = selected, onClick = null, enabled = !isVoting)
-                            Spacer(Modifier.width(8.dp))
+                        if (fraction != null && animatedFraction > 0f) {
+                            Box(
+                                Modifier.matchParentSize(),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Box(
+                                    Modifier.fillMaxWidth(animatedFraction).fillMaxHeight()
+                                        .clip(rowShape)
+                                        .background(colors.primary.copy(alpha = if (isOwnVote) 0.24f else 0.14f)),
+                                )
+                            }
                         }
-                        CustomEmojiText(
-                            text = option.title, emojis = poll.customEmojis,
-                            modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                        )
-                        if (!canVote && index in poll.ownVotes) Text(" ✓", color = MaterialTheme.colorScheme.primary)
-                        option.votesCount?.let { count ->
-                            Spacer(Modifier.width(8.dp))
-                            val label = when {
-                                poll.multiple && poll.votersCount != null -> "${count}人"
-                                else -> "${count}票"
-                            } + (fraction?.let { "（${(it * 100).roundToInt()}%）" } ?: "")
-                            Text(label, style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (canVote) {
+                                if (poll.multiple) Checkbox(checked = selected, onCheckedChange = null, enabled = !isVoting)
+                                else RadioButton(selected = selected, onClick = null, enabled = !isVoting)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            CustomEmojiText(
+                                text = option.title,
+                                emojis = poll.customEmojis,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isOwnVote || (canVote && selected)) FontWeight.SemiBold else null,
+                            )
+                            if (isOwnVote) Text(" ✓", color = colors.primary, fontWeight = FontWeight.SemiBold)
+                            option.votesCount?.let { count ->
+                                Spacer(Modifier.width(8.dp))
+                                val label = when {
+                                    poll.multiple && poll.votersCount != null -> "${count}人"
+                                    else -> "${count}票"
+                                } + (fraction?.let { "（${(it * 100).roundToInt()}%）" } ?: "")
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = if (isOwnVote) FontWeight.SemiBold else MaterialTheme.typography.labelMedium.fontWeight,
+                                    color = if (isOwnVote) colors.primary else colors.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
-                    if (fraction != null) Box(
-                        Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                    ) {
-                        if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxSize().background(MaterialTheme.colorScheme.primary))
                     }
                 }
             }
             if (hidden) Text(
                 if (ended) "結果はまだ取得されていません" else "終了まで結果は非表示",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
             )
             if (canVote) Button(
-                onClick = { onVote?.invoke(choices) },
+                onClick = { onVote(choices) },
                 enabled = choices.isNotEmpty() && !isVoting,
+                shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
                 modifier = Modifier.align(Alignment.End).testTag("poll_vote"),
             ) { Text(if (isVoting) "投票中…" else "投票する") }
             val voteCount = poll.votersCount?.let { "${it}人が投票" } ?: "${poll.votesCount.coerceAtLeast(0)}票"
             Text(
                 "${if (ended) "投票終了" else poll.remainingLabel(now) ?: "投票受付中"}・$voteCount",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
             )
             expiration?.let {
                 val formatter = remember { DateTimeFormatter.ofPattern("M月d日 HH:mm", Locale.JAPAN) }
                 Text("${formatter.format(it.atZone(ZoneId.systemDefault()))} 終了",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
         }
     }

@@ -9,9 +9,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
@@ -340,6 +342,7 @@ private fun LoadEditableProfileDialog(failed: Boolean, onRetry: () -> Unit, onDi
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EditProfileDialog(
     profile: EditableProfile,
@@ -365,6 +368,11 @@ internal fun EditProfileDialog(
     val canChooseImage = !images.isSaving && images.importing.isEmpty() && images.pendingCrop == null
     val changes = profile.changesTo(EditableProfile(name, note, locked, fields.toList()))
     val hasChanges = changes != ProfileEditRequest() || images.avatarPath != null || images.headerPath != null
+    val fieldShape = RoundedCornerShape(14.dp)
+    val pillButtonShapes = ButtonDefaults.shapes(
+        shape = CircleShape,
+        pressedShape = RoundedCornerShape(10.dp),
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("プロフィールを編集") },
@@ -373,12 +381,14 @@ internal fun EditProfileDialog(
                 OutlinedTextField(
                     name, { name = it }, Modifier.fillMaxWidth(),
                     enabled = !images.isSaving, label = { Text("表示名") }, singleLine = true,
+                    shape = fieldShape,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     note, { note = it }, Modifier.fillMaxWidth(),
                     enabled = !images.isSaving, label = { Text("自己紹介") }, minLines = 4, maxLines = 6,
+                    shape = fieldShape,
                 )
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -407,10 +417,20 @@ internal fun EditProfileDialog(
                     Text("画像を取り込み中…")
                 }
                 images.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(locked, { locked = it }, enabled = !images.isSaving)
-                    Spacer(Modifier.width(8.dp))
-                    Text("フォローを承認制にする")
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("フォローを承認制にする", modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        Switch(locked, { locked = it }, enabled = !images.isSaving)
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider()
@@ -433,19 +453,31 @@ internal fun EditProfileDialog(
                     OutlinedTextField(
                         fieldName, { fields[index] = it to value }, Modifier.fillMaxWidth().focusRequester(fieldFocus),
                         enabled = !images.isSaving, label = { Text("項目名") }, singleLine = true,
+                        shape = fieldShape,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value, { fields[index] = fieldName to it }, Modifier.fillMaxWidth(),
                         enabled = !images.isSaving, label = { Text("内容") }, maxLines = 3,
+                        shape = fieldShape,
                     )
                 }
-                if (fields.size < 4) TextButton(enabled = !images.isSaving, onClick = {
-                    fields.add("" to "")
-                    addedFieldIndex = fields.lastIndex
-                }) {
-                    Text("プロフィール項目を追加")
+                if (fields.size < 4) {
+                    Spacer(Modifier.height(10.dp))
+                    FilledTonalButton(
+                        enabled = !images.isSaving,
+                        shapes = pillButtonShapes,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        onClick = {
+                            fields.add("" to "")
+                            addedFieldIndex = fields.lastIndex
+                        },
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("プロフィール項目を追加")
+                    }
                 }
             }
         },
@@ -465,6 +497,7 @@ internal fun EditProfileDialog(
                     TextButton(onClick = onDismiss) { Text("キャンセル") }
                     Button(
                         enabled = hasChanges && canChooseImage,
+                        shapes = pillButtonShapes,
                         onClick = { onSave(changes) },
                     ) {
                         if (images.isSaving) {
@@ -479,6 +512,7 @@ internal fun EditProfileDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProfileImageChangeButton(
     label: String,
@@ -488,16 +522,18 @@ private fun ProfileImageChangeButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(
+    FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 56.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+        shapes = ButtonDefaults.shapes(
+            shape = RoundedCornerShape(16.dp),
+            pressedShape = RoundedCornerShape(10.dp),
+        ),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Box(
-            Modifier.size(32.dp).clip(RoundedCornerShape(6.dp))
+            Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
@@ -515,7 +551,7 @@ private fun ProfileImageChangeButton(
                 )
             }
         }
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(label, Modifier.weight(1f))
     }
 }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,6 +19,7 @@ import androidx.navigation.compose.*
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.navigation.animatedScreen
 import io.github.ponpokoo.mastodonclient.navigation.ScreenNavHost
 
@@ -74,7 +77,11 @@ fun SettingsScreen(
                 if (page == SettingsPage.Licenses && licenses != null) {
                     LicenseTextScreen(licenses, onBack = { nav.popBackStack() })
                 } else if (page == SettingsPage.Moderation && moderation != null) {
-                    ModerationManagementScreen(moderation, onBack = { nav.popBackStack() })
+                    ModerationManagementScreen(
+                        moderation,
+                        onBack = { nav.popBackStack() },
+                        avatarShape = preferences.timelineDisplay.avatarIconShape.toShape(),
+                    )
                 } else {
                     SettingsPageContent(
                         page = page,
@@ -99,10 +106,12 @@ fun SettingsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CacheSettings(viewModel: SettingsMaintenanceViewModel) {
     val state by viewModel.cacheState.collectAsStateWithLifecycle()
     var confirm by rememberSaveable { mutableStateOf(false) }
+    val pillShapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp))
     Column(Modifier.padding(20.dp)) {
         Text("画像キャッシュ", style = MaterialTheme.typography.titleMedium)
         Text(
@@ -110,10 +119,14 @@ internal fun CacheSettings(viewModel: SettingsMaintenanceViewModel) {
             Modifier.padding(vertical = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
-        OutlinedButton(
+        FilledTonalButton(
             onClick = { confirm = true },
             enabled = !state.isClearing,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            shapes = pillShapes,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            ),
         ) {
             if (state.isClearing) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -128,7 +141,16 @@ internal fun CacheSettings(viewModel: SettingsMaintenanceViewModel) {
             onDismissRequest = { confirm = false },
             title = { Text("画像キャッシュを削除しますか？") },
             text = { Text("アカウント・設定・下書きは削除されません。画像の再取得には通信が発生します。") },
-            confirmButton = { TextButton(onClick = { confirm = false; viewModel.clearCache() }) { Text("削除", color = MaterialTheme.colorScheme.error) } },
+            confirmButton = {
+                Button(
+                    onClick = { confirm = false; viewModel.clearCache() },
+                    shapes = pillShapes,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) { Text("削除") }
+            },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("キャンセル") } },
         )
     }

@@ -1,8 +1,12 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,10 +19,13 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -129,27 +136,81 @@ private fun MediaVolumeIcon(muted: Boolean, label: String) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MediaSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, onValueChangeFinished: (() -> Unit)? = null,
-    trackThickness: Dp = 5.dp, thumbDiameter: Dp = 10.dp, trackOffset: Dp = 0.dp) {
+    trackThickness: Dp = 5.dp, thumbDiameter: Dp = 10.dp, trackOffset: Dp = 0.dp,
+    wavy: Boolean = false, playing: Boolean = false) {
     val activeColor = Color.White.copy(alpha = if (enabled) 1f else 0.38f)
     val inactiveColor = Color.White.copy(alpha = 0.25f)
-    Slider(value = value, onValueChange = onValueChange, onValueChangeFinished = onValueChangeFinished,
-        enabled = enabled, modifier = modifier,
+    val coercedValue = value.coerceIn(0f, 1f)
+    val sliderState = remember { SliderState(value = coercedValue) }
+    sliderState.value = coercedValue
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val dragged by interactionSource.collectIsDraggedAsState()
+    val interacting = pressed || dragged
+    val thumbWidth by animateDpAsState(
+        targetValue = if (interacting) 3.dp else 4.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "mediaThumbWidth",
+    )
+    val thumbHeight by animateDpAsState(
+        targetValue = if (interacting) 20.dp else 16.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "mediaThumbHeight",
+    )
+    val strokePx = with(LocalDensity.current) { 3.5.dp.toPx() }
+    val wavyStroke = remember(strokePx) { Stroke(width = strokePx, cap = StrokeCap.Round) }
+    Slider(
+        state = sliderState,
+        onValueChange = { newValue ->
+            sliderState.value = newValue
+            onValueChange(newValue)
+        },
+        onValueChangeFinished = onValueChangeFinished,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        modifier = modifier,
         thumb = {
-            Box(Modifier.size(width = thumbDiameter, height = 48.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(thumbDiameter).graphicsLayer { translationY = trackOffset.toPx() }
-                    .background(activeColor, CircleShape))
+            if (wavy) {
+                Box(Modifier.size(width = 4.dp, height = 48.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = thumbWidth, height = thumbHeight)
+                        .graphicsLayer { translationY = trackOffset.toPx() }
+                        .background(activeColor, CircleShape))
+                }
+            } else {
+                Box(Modifier.size(width = thumbDiameter, height = 48.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(thumbDiameter).graphicsLayer { translationY = trackOffset.toPx() }
+                        .background(activeColor, CircleShape))
+                }
             }
         },
-        track = {
-            // Lower the visible seek line inside its 48 dp touch area, without overlapping footer buttons.
-            Canvas(Modifier.fillMaxWidth().height(trackThickness).graphicsLayer { translationY = trackOffset.toPx() }) {
-                val y = size.height / 2
-                drawLine(inactiveColor, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
-                drawLine(activeColor, Offset(0f, y), Offset(size.width * value.coerceIn(0f, 1f), y), size.height, StrokeCap.Round)
+        track = { state ->
+            if (wavy) {
+                val wavyActive = playing && !interacting
+                LinearWavyProgressIndicator(
+                    progress = { state.coercedValueAsFraction },
+                    modifier = Modifier.fillMaxWidth().height(10.dp)
+                        .graphicsLayer { translationY = trackOffset.toPx() },
+                    color = activeColor,
+                    trackColor = inactiveColor,
+                    stroke = wavyStroke,
+                    trackStroke = wavyStroke,
+                    gapSize = 0.dp,
+                    stopSize = 0.dp,
+                    amplitude = { progress -> if (wavyActive && progress > 0.02f) 1f else 0f },
+                    wavelength = 24.dp,
+                    waveSpeed = 18.dp,
+                )
+            } else {
+                // Lower the visible seek line inside its 48 dp touch area, without overlapping footer buttons.
+                Canvas(Modifier.fillMaxWidth().height(trackThickness).graphicsLayer { translationY = trackOffset.toPx() }) {
+                    val y = size.height / 2
+                    drawLine(inactiveColor, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
+                    drawLine(activeColor, Offset(0f, y), Offset(size.width * state.coercedValueAsFraction, y), size.height, StrokeCap.Round)
+                }
             }
         },
     )

@@ -420,11 +420,16 @@ class UserPreferencesStore(
                 "composerActionOrder", "hiddenComposerActions" ->
                     JsonArray(value.jsonArray.filter { it.jsonPrimitive.content in supportedActions })
                 "timelineDisplay" -> {
-                    // The removed Large preset now uses Standard without resetting other preferences.
-                    val display = value.jsonObject
+                    // Unsupported presets fall back to defaults without resetting other preferences.
+                    val display = value.jsonObject.toMutableMap()
                     if (display["thumbnailSize"]?.jsonPrimitive?.content == "Large") {
-                        JsonObject(display + ("thumbnailSize" to JsonPrimitive(ThumbnailSize.Standard.name)))
-                    } else value
+                        display["thumbnailSize"] = JsonPrimitive(ThumbnailSize.Standard.name)
+                    }
+                    val shape = display["avatarIconShape"]?.jsonPrimitive?.content
+                    if (shape != null && AvatarIconShape.entries.none { it.name == shape }) {
+                        display["avatarIconShape"] = JsonPrimitive(AvatarIconShape.Square.name)
+                    }
+                    JsonObject(display)
                 }
                 else -> value
             }
