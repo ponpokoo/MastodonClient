@@ -545,29 +545,115 @@ private fun ProfileStatsGroup(
     onFollowing: () -> Unit,
     onFollowers: () -> Unit,
 ) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-    ) {
-        ProfileStatItem(
-            label = "投稿",
-            count = statusesCount,
-            modifier = Modifier.testTag("profile_stat_posts"),
-            onClick = null,
-        )
-        ProfileStatItem(
-            label = "フォロー",
-            count = followingCount,
-            modifier = Modifier.testTag("profile_stat_following"),
-            onClick = onFollowing,
-        )
-        ProfileStatItem(
-            label = "フォロワー",
-            count = followersCount,
-            modifier = Modifier.testTag("profile_stat_followers"),
-            onClick = onFollowers,
-        )
+    val postsText = remember(statusesCount) { NumberFormat.getIntegerInstance(Locale.JAPAN).format(statusesCount) }
+    val followingText = remember(followingCount) { NumberFormat.getIntegerInstance(Locale.JAPAN).format(followingCount) }
+    val followersText = remember(followersCount) { NumberFormat.getIntegerInstance(Locale.JAPAN).format(followersCount) }
+    val countStyle = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = "tnum",
+    )
+    val labelStyle = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
+        val dividerWidth = 0.5.dp
+        val columnWidthPx = with(density) { ((maxWidth - dividerWidth * 2) / 3).toPx() }
+        val chevronPx = with(density) { 15.dp.toPx() }
+        val itemPaddingPx = with(density) { 12.dp.toPx() }
+        fun itemMinWidthPx(countText: String, label: String, interactive: Boolean): Float {
+            val countWidth = measurer.measure(countText, countStyle, maxLines = 1).size.width.toFloat()
+            val labelWidth = measurer.measure(label, labelStyle, maxLines = 1).size.width.toFloat() +
+                if (interactive) chevronPx else 0f
+            return maxOf(countWidth, labelWidth) + itemPaddingPx
+        }
+        val fitsThreeColumns =
+            itemMinWidthPx(postsText, "投稿", interactive = false) <= columnWidthPx &&
+                itemMinWidthPx(followingText, "フォロー", interactive = true) <= columnWidthPx &&
+                itemMinWidthPx(followersText, "フォロワー", interactive = true) <= columnWidthPx
+
+        if (fitsThreeColumns) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ProfileStatItem(
+                    label = "投稿",
+                    formattedCount = postsText,
+                    countStyle = countStyle,
+                    labelStyle = labelStyle,
+                    centered = true,
+                    modifier = Modifier.weight(1f).testTag("profile_stat_posts"),
+                    onClick = null,
+                )
+                Box(
+                    Modifier
+                        .width(dividerWidth)
+                        .height(24.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+                ProfileStatItem(
+                    label = "フォロー",
+                    formattedCount = followingText,
+                    countStyle = countStyle,
+                    labelStyle = labelStyle,
+                    centered = true,
+                    modifier = Modifier.weight(1f).testTag("profile_stat_following"),
+                    onClick = onFollowing,
+                )
+                Box(
+                    Modifier
+                        .width(dividerWidth)
+                        .height(24.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+                ProfileStatItem(
+                    label = "フォロワー",
+                    formattedCount = followersText,
+                    countStyle = countStyle,
+                    labelStyle = labelStyle,
+                    centered = true,
+                    modifier = Modifier.weight(1f).testTag("profile_stat_followers"),
+                    onClick = onFollowers,
+                )
+            }
+        } else {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                ProfileStatItem(
+                    label = "投稿",
+                    formattedCount = postsText,
+                    countStyle = countStyle,
+                    labelStyle = labelStyle,
+                    centered = false,
+                    modifier = Modifier.testTag("profile_stat_posts"),
+                    onClick = null,
+                )
+                ProfileStatItem(
+                    label = "フォロー",
+                    formattedCount = followingText,
+                    countStyle = countStyle,
+                    labelStyle = labelStyle,
+                    centered = false,
+                    modifier = Modifier.testTag("profile_stat_following"),
+                    onClick = onFollowing,
+                )
+                ProfileStatItem(
+                    label = "フォロワー",
+                    formattedCount = followersText,
+                    countStyle = countStyle,
+                    labelStyle = labelStyle,
+                    centered = false,
+                    modifier = Modifier.testTag("profile_stat_followers"),
+                    onClick = onFollowers,
+                )
+            }
+        }
     }
 }
 
@@ -575,7 +661,10 @@ private fun ProfileStatsGroup(
 @Composable
 private fun ProfileStatItem(
     label: String,
-    count: Long,
+    formattedCount: String,
+    countStyle: androidx.compose.ui.text.TextStyle,
+    labelStyle: androidx.compose.ui.text.TextStyle,
+    centered: Boolean,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)?,
 ) {
@@ -597,12 +686,12 @@ private fun ProfileStatItem(
         animationSpec = motionScheme.fastEffectsSpec(),
         label = "profileStatHighlight",
     )
-    val formattedCount = remember(count) { NumberFormat.getIntegerInstance(Locale.JAPAN).format(count) }
     val pillShape = RoundedCornerShape(10.dp)
 
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
+            .then(if (centered) Modifier.padding(horizontal = 4.dp) else Modifier)
             .then(
                 if (onClick != null) {
                     Modifier
@@ -618,42 +707,41 @@ private fun ProfileStatItem(
                 },
             )
             .semantics(mergeDescendants = true) {},
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart,
     ) {
-        Row(
+        Column(
             modifier = Modifier
+                .then(if (centered) Modifier.fillMaxWidth() else Modifier)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                 }
                 .background(highlightColor, pillShape)
-                .padding(horizontal = if (interactive) 4.dp else 0.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = if (centered) 2.dp else if (interactive) 6.dp else 0.dp, vertical = 4.dp),
+            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = formattedCount,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum",
-                ),
+                style = countStyle,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            if (interactive) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = label,
+                    style = labelStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
+                if (interactive) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

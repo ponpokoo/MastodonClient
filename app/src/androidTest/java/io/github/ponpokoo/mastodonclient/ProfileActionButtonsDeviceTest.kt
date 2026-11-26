@@ -115,6 +115,67 @@ class ProfileActionButtonsDeviceTest {
         }
     }
 
+    @Test fun fiveDigitProfileStatsStayOnSingleRowWithoutOverlap() {
+        var followingClicks = 0
+        var followersClicks = 0
+        val profile = UserProfile(
+            author = author,
+            headerUrl = "",
+            noteHtml = "<p>自己紹介テキスト</p>",
+            followersCount = 99999,
+            followingCount = 88888,
+            statusesCount = 77777,
+            statuses = emptyList(),
+            createdAt = "2024-05-06T00:00:00Z",
+            endReached = true,
+            isOwnProfile = true,
+        )
+        rule.setContent {
+            MastodonClientTheme(themeMode = ThemeMode.Light) {
+                Surface(Modifier.width(320.dp).fillMaxHeight()) {
+                    ProfileContent(
+                        state = ProfileUiState(profile = profile),
+                        padding = PaddingValues(),
+                        onRetry = {},
+                        onRefresh = {},
+                        onStatusClick = {},
+                        onOpenLink = {},
+                        onReply = {},
+                        onBoost = {},
+                        onQuote = { _, _ -> },
+                        onFavourite = {},
+                        onReact = { _, _ -> },
+                        onAccountClick = {},
+                        onMediaClick = { _, _ -> },
+                        onFollowing = { followingClicks++ },
+                        onFollowers = { followersClicks++ },
+                    )
+                }
+            }
+        }
+        val posts = rule.onNodeWithTag("profile_stat_posts").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val following = rule.onNodeWithTag("profile_stat_following").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val followers = rule.onNodeWithTag("profile_stat_followers").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertReadable("profile_stat_posts", "77,777", "5-digit posts count")
+        assertReadable("profile_stat_posts", "投稿", "5-digit posts label")
+        assertReadable("profile_stat_following", "88,888", "5-digit following count")
+        assertReadable("profile_stat_following", "フォロー", "5-digit following label")
+        assertReadable("profile_stat_followers", "99,999", "5-digit followers count")
+        assertReadable("profile_stat_followers", "フォロワー", "5-digit followers label")
+        assertTrue("Following should stay on the same row as posts: posts=$posts, following=$following",
+            kotlin.math.abs(posts.top - following.top) <= 2f && following.left >= posts.right - 1f)
+        assertTrue("Followers should stay on the same row as following: following=$following, followers=$followers",
+            kotlin.math.abs(following.top - followers.top) <= 2f && followers.left >= following.right - 1f)
+        assertTrue("3-column stats should share equal widths: posts=${posts.width}, following=${following.width}, followers=${followers.width}",
+            kotlin.math.abs(posts.width - following.width) <= 2f && kotlin.math.abs(following.width - followers.width) <= 2f)
+        rule.onNodeWithTag("profile_stat_following").performClick()
+        rule.onNodeWithTag("profile_stat_followers").performClick()
+        rule.runOnIdle {
+            assertEquals(1, followingClicks)
+            assertEquals(1, followersClicks)
+        }
+    }
+
     private fun checkProfile(mode: ThemeMode) {
         theme.value = mode
         rule.setContent {
