@@ -8,13 +8,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,7 +67,7 @@ fun SavedTimelinesScreen(
     var listMenuOpen by remember(state.sessionKey) { mutableStateOf(false) }
     LaunchedEffect(state.sessionKey, actionsState.actionMessage) {
         actionsState.actionMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it)
             actionsViewModel.consumeActionMessage()
         }
     }
@@ -88,11 +86,7 @@ fun SavedTimelinesScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = { TopAppBar(
             expandedHeight = AppTopBarHeight,
-            modifier = Modifier.graphicsLayer { shadowElevation = AppTopBarShadowElevation.toPx() },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
+            colors = appTopBarColors(scrolled = rememberIsScrolled(listState)),
             windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             title = {
                 Text(
@@ -103,10 +97,10 @@ fun SavedTimelinesScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "戻る") } },
+            navigationIcon = { AppTopBarBackButton(onClick = onBack) },
             actions = {
                 if (viewModel.canManageAccounts) Box {
-                    IconButton(onClick = { listMenuOpen = true }) {
+                    AppTopBarIconButton(onClick = { listMenuOpen = true }) {
                         Icon(Icons.Outlined.MoreVert, "リストのその他メニュー")
                     }
                     DropdownMenu(expanded = listMenuOpen, onDismissRequest = { listMenuOpen = false }) {

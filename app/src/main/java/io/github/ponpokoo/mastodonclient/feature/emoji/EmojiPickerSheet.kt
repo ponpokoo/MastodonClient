@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,12 +53,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
+import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,10 +70,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -240,15 +246,14 @@ internal fun EmojiPickerSheet(
         scope.launch {
             val saved = actions.setFavorite(name, favorite)
             if (saved && previewEmoji?.name == name) previewEmoji = null
-            snackbarHostState.currentSnackbarData?.dismiss()
             if (!saved) {
-                snackbarHostState.showSnackbar("お気に入りを保存できませんでした")
+                snackbarHostState.showTwoSecondSnackbar("お気に入りを保存できませんでした")
             } else if (favorite) {
-                snackbarHostState.showSnackbar("お気に入りに追加しました", duration = SnackbarDuration.Short)
-            } else if (snackbarHostState.showSnackbar("お気に入りから削除しました", "元に戻す",
-                    duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                snackbarHostState.showTwoSecondSnackbar("お気に入りに追加しました")
+            } else if (snackbarHostState.showTwoSecondSnackbar("お気に入りから削除しました", "元に戻す")
+                    == SnackbarResult.ActionPerformed) {
                 if (!actions.setFavorite(name, true))
-                    snackbarHostState.showSnackbar("お気に入りを保存できませんでした")
+                    snackbarHostState.showTwoSecondSnackbar("お気に入りを保存できませんでした")
             }
         }
     }
@@ -256,8 +261,7 @@ internal fun EmojiPickerSheet(
     fun removeFromHistory(emoji: String) {
         scope.launch {
             val undo = actions.removeHistory(emoji) ?: return@launch
-            snackbarHostState.currentSnackbarData?.dismiss()
-            if (snackbarHostState.showSnackbar("履歴から削除しました", "元に戻す", duration = SnackbarDuration.Short)
+            if (snackbarHostState.showTwoSecondSnackbar("履歴から削除しました", "元に戻す")
                 == SnackbarResult.ActionPerformed) undo.restore()
         }
     }
@@ -270,6 +274,20 @@ internal fun EmojiPickerSheet(
         dragHandle = null,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
+        var searchFocused by remember { mutableStateOf(false) }
+        if (standardMotion) {
+            val density = LocalDensity.current
+            val ime = WindowInsets.ime
+            val navigationBars = WindowInsets.navigationBars
+            LaunchedEffect(sheetState, density, ime, navigationBars) {
+                snapshotFlow { searchFocused && ime.getBottom(density) > navigationBars.getBottom(density) }
+                    .collect { searchingWithDockedKeyboard ->
+                        if (searchingWithDockedKeyboard && sheetState.targetValue == SheetValue.PartiallyExpanded) {
+                            sheetState.expand()
+                        }
+                    }
+            }
+        }
         val columns = if (maxWidth >= 360.dp) 8 else 7
         val cellSize = ((maxWidth - 32.dp - 2.dp * (columns - 1)) / columns).coerceAtLeast(0.dp)
         // The parent has already removed the IME area. Keep background visible above the sheet.
@@ -332,7 +350,8 @@ internal fun EmojiPickerSheet(
                     placeholder = "絵文字を検索",
                     onClear = { searchValue = TextFieldValue("") },
                     modifier = Modifier.weight(1f),
-                    inputModifier = Modifier.padding(vertical = 12.dp).testTag("reaction_search"),
+                    inputModifier = Modifier.onFocusChanged { searchFocused = it.isFocused }
+                        .padding(vertical = 12.dp).testTag("reaction_search"),
                     clearButtonModifier = Modifier.testTag("reaction_search_clear"),
                     textStyle = MaterialTheme.typography.bodyMedium,
                 )
@@ -530,10 +549,14 @@ internal fun EmojiPickerSheet(
             title = { Text("履歴から削除") },
             text = { Text("$emoji を履歴から削除しますか？") },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingDeletion = null
-                    removeFromHistory(emoji)
-                }, enabled = !data.historySaving) { Text("削除", color = MaterialTheme.colorScheme.error) }
+                DestructiveConfirmButton(
+                    text = "削除",
+                    onClick = {
+                        pendingDeletion = null
+                        removeFromHistory(emoji)
+                    },
+                    enabled = !data.historySaving,
+                )
             },
             dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text("キャンセル") } },
         )
@@ -544,8 +567,11 @@ internal fun EmojiPickerSheet(
             title = { Text("お気に入りから削除") },
             text = { Text("$emoji をお気に入りから削除しますか？") },
             confirmButton = {
-                TextButton(onClick = { pendingFavoriteDeletion = null; changeFavorite(emoji, false) },
-                    enabled = !favoriteSaving) { Text("削除", color = MaterialTheme.colorScheme.error) }
+                DestructiveConfirmButton(
+                    text = "削除",
+                    onClick = { pendingFavoriteDeletion = null; changeFavorite(emoji, false) },
+                    enabled = !favoriteSaving,
+                )
             },
             dismissButton = { TextButton(onClick = { pendingFavoriteDeletion = null }) { Text("キャンセル") } },
         )

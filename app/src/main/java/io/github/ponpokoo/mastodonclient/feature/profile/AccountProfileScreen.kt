@@ -3,15 +3,19 @@ package io.github.ponpokoo.mastodonclient.feature.profile
 import io.github.ponpokoo.mastodonclient.feature.media.mediaContentInsets
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.domain.model.*
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarBackButton
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
+import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
+import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
+import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,21 +40,31 @@ fun AccountProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val (profileListStates, profileHeaderListState) = key(state.imageSessionKey) {
+        List(ProfileStatusTab.entries.size) { rememberLazyListState() } to rememberLazyListState()
+    }
+    val profileListState = profileListStates[state.profileSelectedTab.ordinal]
+    val scrolled = rememberIsScrolled(profileHeaderListState) || rememberIsScrolled(profileListState)
     Scaffold(contentWindowInsets = mediaContentInsets(), topBar = {
-        TopAppBar(windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+        TopAppBar(
+            expandedHeight = AppTopBarHeight,
+            colors = appTopBarColors(scrolled = scrolled),
+            windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             title = {
                 val author = state.profile?.author
-                if (author == null) Text("プロフィール") else CustomEmojiText(
+                if (author == null) Text("プロフィール", style = MainTopBarTitleStyle) else CustomEmojiText(
                     text = author.displayName, emojis = author.customEmojis,
+                    style = MainTopBarTitleStyle,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "戻る") } },
+            navigationIcon = { AppTopBarBackButton(onClick = onBack) },
         )
     }, snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
         ProfileScreen(viewModel, preferences, padding, snackbarHostState, onStatusClick, onReply, onQuote,
             onOpenLink, onAccountClick, onMediaClick, onFollowers, onFollowing, onOpenLists,
-            onOpenBookmarks, onOpenFavourites, onEditStatus, openEditor = openEditor, onOpenReactions = onOpenReactions,
-            drawBehindBottomBar = true)
+            onOpenBookmarks, onOpenFavourites, onEditStatus, openEditor = openEditor,
+            profileListStates = profileListStates, profileHeaderListState = profileHeaderListState,
+            onOpenReactions = onOpenReactions, drawBehindBottomBar = true)
     }
 }

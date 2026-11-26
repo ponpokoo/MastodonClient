@@ -19,6 +19,7 @@ import androidx.navigation.compose.*
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
+import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.navigation.animatedScreen
 import io.github.ponpokoo.mastodonclient.navigation.ScreenNavHost
@@ -139,17 +140,13 @@ internal fun CacheSettings(viewModel: SettingsMaintenanceViewModel) {
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("画像キャッシュを削除しますか？") },
-            text = { Text("アカウント・設定・下書きは削除されません。画像の再取得には通信が発生します。") },
+            title = { Text("画像キャッシュを削除") },
+            text = { Text("画像キャッシュを削除しますか？アカウント・設定・下書きは削除されません。画像の再取得には通信が発生します。") },
             confirmButton = {
-                Button(
+                DestructiveConfirmButton(
+                    text = "削除",
                     onClick = { confirm = false; viewModel.clearCache() },
-                    shapes = pillShapes,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text("削除") }
+                )
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("キャンセル") } },
         )

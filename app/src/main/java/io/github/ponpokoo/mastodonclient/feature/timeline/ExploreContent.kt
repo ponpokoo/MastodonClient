@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
+import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.MessageContent
@@ -127,8 +128,8 @@ internal fun ExploreContent(state: ExploreUiState, onSelect: (ExploreFeed) -> Un
             }
         }
     }
-    confirm?.let { tag -> AlertDialog(onDismissRequest = { confirm = null }, title = { Text("フォローを解除しますか？") },
-        text = { Text("#${tag.name}") }, confirmButton = { TextButton(onClick = { confirm = null; onUnfollow(tag) }) { Text("解除する") } },
+    confirm?.let { tag -> AlertDialog(onDismissRequest = { confirm = null }, title = { Text("フォロー解除") },
+        text = { Text("#${tag.name} のフォローを解除しますか？") }, confirmButton = { DestructiveConfirmButton("解除する", { confirm = null; onUnfollow(tag) }) },
         dismissButton = { TextButton(onClick = { confirm = null }) { Text("キャンセル") } }) }
 }
 

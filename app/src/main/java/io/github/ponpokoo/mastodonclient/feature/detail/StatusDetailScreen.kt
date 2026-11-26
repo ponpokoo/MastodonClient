@@ -30,10 +30,10 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Refresh
 import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,7 +54,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -105,9 +104,12 @@ import io.github.ponpokoo.mastodonclient.feature.status.ConfirmStatusActionDialo
 import io.github.ponpokoo.mastodonclient.feature.status.StatusReportDialog
 import io.github.ponpokoo.mastodonclient.feature.status.ListPickerDialog
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarBackButton
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
-import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarShadowElevation
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
+import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
+import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
@@ -176,7 +178,7 @@ fun StatusDetailScreen(
     }
     LaunchedEffect(state.actionMessage) {
         state.actionMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it)
             viewModel.consumeActionMessage()
         }
     }
@@ -188,13 +190,10 @@ fun StatusDetailScreen(
         Scaffold(contentWindowInsets = mediaContentInsets(),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
+                val scrolled = status != null && rememberIsScrolled(conversationListState.listState)
                 TopAppBar(
                     expandedHeight = AppTopBarHeight,
-                    modifier = Modifier.graphicsLayer { shadowElevation = AppTopBarShadowElevation.toPx() },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
+                    colors = appTopBarColors(scrolled = scrolled),
                     windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     title = {
                         if (status == null) {
@@ -210,12 +209,10 @@ fun StatusDetailScreen(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = closeDetail) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "戻る")
-                        }
+                        AppTopBarBackButton(onClick = closeDetail)
                     },
                     actions = {
-                        if (status != null) IconButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
+                        if (status != null) AppTopBarIconButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
                             Icon(Icons.Outlined.Refresh, contentDescription = "会話を更新")
                         }
                     },

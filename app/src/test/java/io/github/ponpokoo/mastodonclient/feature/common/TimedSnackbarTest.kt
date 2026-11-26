@@ -20,4 +20,21 @@ class TimedSnackbarTest {
         runCurrent(); host.currentSnackbarData!!.performAction(); runCurrent()
         assertEquals(SnackbarResult.ActionPerformed, result); assertNull(host.currentSnackbarData)
     }
+
+    @Test fun repeatedSameMessageResetsTwoSecondTimerWithoutGettingStuck() = runTest {
+        val host = SnackbarHostState()
+        var firstResult: SnackbarResult? = null
+        var secondResult: SnackbarResult? = null
+        backgroundScope.launch { firstResult = host.showTwoSecondSnackbar("本文をクリアしました", "元に戻す") }
+        runCurrent(); assertNotNull(host.currentSnackbarData)
+        advanceTimeBy(1_000); runCurrent()
+        backgroundScope.launch { secondResult = host.showTwoSecondSnackbar("本文をクリアしました", "元に戻す") }
+        runCurrent()
+        assertEquals(SnackbarResult.Dismissed, firstResult)
+        assertNotNull(host.currentSnackbarData)
+        advanceTimeBy(1_999); runCurrent(); assertNotNull(host.currentSnackbarData)
+        advanceTimeBy(1); runCurrent()
+        assertNull(host.currentSnackbarData)
+        assertEquals(SnackbarResult.Dismissed, secondResult)
+    }
 }

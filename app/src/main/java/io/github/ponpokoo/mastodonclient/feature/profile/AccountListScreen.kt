@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -53,14 +51,20 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import androidx.lifecycle.compose.currentStateAsState
 import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarBackButton
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
+import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
+import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
@@ -137,12 +141,10 @@ fun AccountListScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "戻る")
-                    }
-                },
+                expandedHeight = AppTopBarHeight,
+                colors = appTopBarColors(scrolled = !state.isLoading && rememberIsScrolled(listState)),
+                title = { Text(title, style = MainTopBarTitleStyle) },
+                navigationIcon = { AppTopBarBackButton(onClick = onBack) },
             )
         },
     ) { padding ->
@@ -201,20 +203,16 @@ fun AccountListScreen(
     pendingUnfollow?.let { account ->
         AlertDialog(
             onDismissRequest = { pendingUnfollow = null },
-            title = { Text("フォローを解除しますか？") },
-            text = { Text("${account.displayName.ifBlank { account.accountName }}さんのフォローを解除します。") },
+            title = { Text("フォロー解除") },
+            text = { Text("${account.displayName.ifBlank { account.accountName }}さんのフォローを解除しますか？") },
             confirmButton = {
-                Button(
+                DestructiveConfirmButton(
+                    text = "解除する",
                     onClick = {
                         viewModel.toggleFollow(account.id)
                         pendingUnfollow = null
                     },
-                    shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text("フォロー解除") }
+                )
             },
             dismissButton = { TextButton(onClick = { pendingUnfollow = null }) { Text("キャンセル") } },
         )

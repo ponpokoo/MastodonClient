@@ -40,27 +40,23 @@ fun AccountRemovalButton(account: AccountSession?, onRemove: (AccountSession) ->
     if (confirming && account != null) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("アカウントを削除しますか？") },
+            title = { Text("アカウントを削除") },
             text = {
                 androidx.compose.foundation.layout.Column {
                     val displayName = account.displayName.ifBlank { account.username }
                     val username = "@${account.username}"
                     Text(if (displayName == account.username) username else "$displayName ($username)")
                     Text(account.instanceUrl)
-                    Text("このアカウントの下書き・添付・設定・履歴・通知をアプリから削除します。アプリ共通設定とサーバー上のアカウント・投稿は残ります。")
+                    Text("このアカウントをアプリから削除しますか？このアカウントの下書き・添付・設定・履歴・通知も削除されます。アプリ共通設定とサーバー上のアカウント・投稿は残ります。")
                 }
             },
             confirmButton = {
-                Button(
+                DestructiveConfirmButton(
+                    text = "削除",
                     onClick = { confirming = false; onRemove(account) },
                     enabled = enabled,
-                    shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
                     modifier = Modifier.testTag("confirm_account_removal"),
-                ) { Text("削除") }
+                )
             },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text("キャンセル") } },
         )

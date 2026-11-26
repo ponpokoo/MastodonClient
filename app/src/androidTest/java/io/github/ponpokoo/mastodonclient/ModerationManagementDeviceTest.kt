@@ -65,7 +65,7 @@ class ModerationManagementDeviceTest {
                     io.github.ponpokoo.mastodonclient.navigation.ScreenNavHost(navigation, "settings") {
                         animatedScreen("settings") { androidx.compose.material3.Text("設定トップ") }
                         animatedScreen("management") {
-                            ModerationManagementScreen(model) { navigation.popBackStack() }
+                            ModerationManagementScreen(model, onBack = { navigation.popBackStack() })
                         }
                     }
                 }

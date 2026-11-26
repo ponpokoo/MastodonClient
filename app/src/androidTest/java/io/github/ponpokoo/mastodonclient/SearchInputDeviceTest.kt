@@ -39,7 +39,9 @@ import io.github.ponpokoo.mastodonclient.feature.search.SearchUiState
 import io.github.ponpokoo.mastodonclient.feature.timeline.SearchContent
 import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerSheet
 import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerDataState
+import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerSheetMotion
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -132,19 +134,6 @@ class SearchInputDeviceTest {
             EmojiPickerSheet(canUndo = true, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emptyList()))
         } }
         val sheet = rule.onNodeWithTag("reaction_picker_sheet")
-        fun waitForPickerKeyboard(visible: Boolean) {
-            rule.waitUntil(5_000) {
-                var matches = false
-                rule.runOnUiThread {
-                    val root = WindowInspector.getGlobalWindowViews().firstOrNull { it.hasWindowFocus() }
-                    matches = root?.let { ViewCompat.getRootWindowInsets(it) }
-                        ?.isVisible(WindowInsetsCompat.Type.ime()) == visible
-                }
-                matches
-            }
-            InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(200, 5_000)
-            rule.waitForIdle()
-        }
         sheet.assertExists()
         rule.runOnUiThread {
             val root = WindowInspector.getGlobalWindowViews().first { it.hasWindowFocus() }
@@ -193,6 +182,73 @@ class SearchInputDeviceTest {
         androidx.test.espresso.Espresso.pressBackUnconditionally()
         waitForPickerKeyboard(false)
         assertEquals(original.height, sheet.fetchSemanticsNode().boundsInWindow.height, 1f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun halfOpenEmojiSheetExpandsForKeyboardAndStaysExpandedAfterItCloses() {
+        rule.setContent {
+            MaterialTheme {
+                EmojiPickerSheet(
+                    canUndo = false,
+                    onDismiss = {},
+                    onSelected = {},
+                    data = EmojiPickerDataState(customEmojis = emptyList()),
+                    motion = EmojiPickerSheetMotion.Standard,
+                )
+            }
+        }
+        val sheet = rule.onNodeWithTag("reaction_picker_sheet")
+        sheet.assertExists()
+        waitForPickerKeyboard(false)
+        val halfOpen = sheet.fetchSemanticsNode().boundsInWindow
+        val halfOpenTop = rule.runOnUiThread {
+            val root = WindowInspector.getGlobalWindowViews().first { it.hasWindowFocus() }
+            val location = IntArray(2)
+            root.getLocationInWindow(location)
+            location[1] + root.height / 2f
+        }
+        assumeTrue("The sheet must start at a partial anchor", kotlin.math.abs(halfOpen.top - halfOpenTop) <= 1f)
+
+        val search = rule.onNodeWithTag("reaction_search")
+        search.performClick()
+        waitForPickerKeyboard(true)
+        val keyboardTop = rule.runOnUiThread {
+            val root = WindowInspector.getGlobalWindowViews().first { it.hasWindowFocus() }
+            val insets = requireNotNull(ViewCompat.getRootWindowInsets(root))
+            val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            val navigationBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            val location = IntArray(2)
+            root.getLocationInWindow(location)
+            if (imeBottom > navigationBottom) location[1] + root.height - imeBottom else null
+        }
+        val withKeyboard = sheet.fetchSemanticsNode().boundsInWindow
+        if (keyboardTop == null) {
+            assertEquals(halfOpen.top, withKeyboard.top, 1f)
+        } else {
+            assertTrue("The sheet must expand above its partial anchor", withKeyboard.top < halfOpen.top - 1f)
+            val list = rule.onNodeWithTag("reaction_emoji_list").fetchSemanticsNode().boundsInWindow
+            assertTrue("The emoji list $list must fit above the keyboard at $keyboardTop",
+                list.height > 0f && list.bottom <= keyboardTop + 1f)
+            search.performTextInput("笑顔")
+            search.assertTextEquals("笑顔")
+            androidx.test.espresso.Espresso.pressBackUnconditionally()
+            waitForPickerKeyboard(false)
+            assertTrue("Hiding the keyboard must keep the sheet expanded",
+                sheet.fetchSemanticsNode().boundsInWindow.top < halfOpen.top - 1f)
+        }
+    }
+
+    private fun waitForPickerKeyboard(visible: Boolean) {
+        rule.waitUntil(5_000) {
+            rule.runOnUiThread {
+                val root = WindowInspector.getGlobalWindowViews().firstOrNull { it.hasWindowFocus() }
+                root?.let { ViewCompat.getRootWindowInsets(it) }
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == visible
+            }
+        }
+        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(200, 5_000)
+        rule.waitForIdle()
     }
 
     @Test fun searchTargetsSwitchWithTabsAndSwipes() {

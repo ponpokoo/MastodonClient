@@ -97,12 +97,12 @@ class ModerationMenuDeviceTest {
             rule.runOnIdle { assertTrue(repository.changes.isEmpty()) }
             rule.onNodeWithContentDescription("投稿メニュー").performClick()
             rule.onNodeWithText("ミュートを解除").performClick()
-            rule.onNodeWithText("ミュートを解除").performClick()
+            rule.onNodeWithText("解除する").performClick()
             rule.waitUntil(5_000) { repository.changes.size == 1 }
             rule.onNodeWithContentDescription("投稿メニュー").performClick()
             rule.onNodeWithText("ミュート").assertIsEnabled()
             rule.onNodeWithText("ブロックを解除").performClick()
-            rule.onNodeWithText("ブロックを解除").performClick()
+            rule.onNodeWithText("解除する").performClick()
             rule.waitUntil(5_000) { repository.changes.size == 2 }
             rule.onNodeWithContentDescription("投稿メニュー").performClick()
             rule.onNodeWithText("ブロック").assertIsEnabled()
@@ -137,7 +137,7 @@ class ModerationMenuDeviceTest {
             rule.runOnIdle { repository.failLookup = false }
             rule.onNodeWithText("関係状態を取得できませんでした・再試行").performClick()
             rule.onNodeWithText("ブロックを解除").assertIsEnabled().performClick()
-            rule.onNodeWithText("ブロックを解除").performClick()
+            rule.onNodeWithText("解除する").performClick()
             rule.waitUntil(5_000) { repository.changes.isNotEmpty() }
             rule.runOnIdle { assertEquals(listOf("block" to false), repository.changes) }
         } finally { rule.runOnIdle { store.clear() } }

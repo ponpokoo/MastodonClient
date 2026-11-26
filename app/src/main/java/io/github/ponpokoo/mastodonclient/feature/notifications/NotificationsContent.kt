@@ -143,6 +143,7 @@ internal fun NotificationsContent(
     drawBehindBottomBar: Boolean = false,
     topContentPadding: Dp = 0.dp,
     headerCollapseOffset: () -> Int = { 0 },
+    tabRowContainerColor: Color = MaterialTheme.colorScheme.surface,
     onOpenFollowRequests: (() -> Unit)? = null,
     onFollowRequestDecision: ((Long, String, FollowRequestDecision, String) -> Unit)? = null,
 ) {
@@ -207,6 +208,7 @@ internal fun NotificationsContent(
                 Column {
                 CollapsingHeaderSpacer(topContentPadding, headerCollapseOffset)
                 AppTabRow(selectedTabIndex = filterTabs.selectedPage,
+                    containerColor = tabRowContainerColor,
                     modifier = Modifier.onSizeChanged { filterRowHeightPx = it.height }) {
                     NotificationFilter.entries.forEach { filter ->
                         AppTab(

@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.AlertDialog
@@ -29,7 +29,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -50,12 +50,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.feature.common.AppPullToRefreshBox
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarBackButton
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.MessageContent
+import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
+import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
 import io.github.ponpokoo.mastodonclient.feature.media.mediaContentInsets
 import io.github.ponpokoo.mastodonclient.feature.profile.AccountListItem
+import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 
 @Composable
 internal fun FollowRequestsScreen(
@@ -88,17 +93,19 @@ internal fun FollowRequestsContent(
     onLoadNext: () -> Unit,
     onDecision: (String, FollowRequestDecision) -> Unit,
 ) {
+    val listState = key(sessionGeneration) { rememberLazyListState() }
+    val initialLoading = !state.isLoaded && state.error == null
+    val reloadingEmptyList = state.accounts.isEmpty() && state.isLoading && !state.isRefreshing
+    val scrolled = !(initialLoading || reloadingEmptyList) && rememberIsScrolled(listState)
     Scaffold(
         contentWindowInsets = mediaContentInsets(),
         topBar = {
             TopAppBar(
-                title = { Text("フォローリクエスト") },
+                expandedHeight = AppTopBarHeight,
+                colors = appTopBarColors(scrolled = scrolled),
+                title = { Text("フォローリクエスト", style = MainTopBarTitleStyle) },
                 windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "戻る")
-                    }
-                },
+                navigationIcon = { AppTopBarBackButton(onClick = onBack) },
             )
         },
     ) { padding ->
@@ -109,13 +116,14 @@ internal fun FollowRequestsContent(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize().padding(padding.withoutBottomPadding()).testTag("follow_requests_screen"),
             ) {
-                val initialLoading = !state.isLoaded && state.error == null
-                val reloadingEmptyList = state.accounts.isEmpty() && state.isLoading && !state.isRefreshing
                 if (initialLoading || reloadingEmptyList) {
                     ListLoadingContent()
                 } else {
-                    LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 8.dp),
-                        modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
                         items(state.accounts, key = StatusAuthor::id) { account ->
                             AccountListItem(
                                 account = account,
@@ -221,22 +229,18 @@ internal fun FollowRequestActions(
     if (confirmReject) {
         AlertDialog(
             onDismissRequest = { confirmReject = false },
-            title = { Text("フォローリクエストを拒否しますか？") },
-            text = { Text("${account.displayName.ifBlank { account.accountName }}さんからの申請を拒否します。") },
+            title = { Text("フォローリクエストを拒否") },
+            text = { Text("${account.displayName.ifBlank { account.accountName }}さんからのフォローリクエストを拒否しますか？") },
             confirmButton = {
-                Button(
+                DestructiveConfirmButton(
+                    text = "拒否する",
                     onClick = {
                         confirmReject = false
                         onDecision(FollowRequestDecision.Reject)
                     },
                     enabled = !processing,
-                    shapes = buttonShapes,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
                     modifier = Modifier.testTag("follow_request_confirm_reject"),
-                ) { Text("拒否する") }
+                )
             },
             dismissButton = { TextButton(onClick = { confirmReject = false }) { Text("キャンセル") } },
         )

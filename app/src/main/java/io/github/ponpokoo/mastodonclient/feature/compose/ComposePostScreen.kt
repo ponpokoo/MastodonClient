@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -75,7 +77,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -83,8 +84,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +98,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +124,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.layout.onSizeChanged
@@ -241,15 +245,12 @@ fun ComposePostScreen(
             if (it == "下書きに保存しました") {
                 cwEnabled = false
                 altEditingUri = null
-                if (snackbarHostState.showTwoSecondSnackbar(it, "下書きを見る") == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                if (snackbarHostState.showTwoSecondSnackbar(it, "下書きを見る") == SnackbarResult.ActionPerformed) {
                     keyboardController?.hide()
                     draftSheetOpen = true
                 }
             } else {
-                val showJob = launch { snackbarHostState.showSnackbar(it) }
-                delay(1_500)
-                snackbarHostState.currentSnackbarData?.dismiss()
-                showJob.join()
+                snackbarHostState.showTwoSecondSnackbar(it)
             }
             viewModel.consumeActionMessage()
         }
@@ -418,12 +419,10 @@ fun ComposePostScreen(
                                         val clearedSessionId = state.selectedSession?.sessionId
                                         viewModel.onTextChanged("")
                                         clearUndoJob?.cancel()
-                                        snackbarHostState.currentSnackbarData?.dismiss()
                                         clearUndoJob = scope.launch {
-                                            val result = snackbarHostState.showSnackbar(
+                                            val result = snackbarHostState.showTwoSecondSnackbar(
                                                 message = "本文をクリアしました",
                                                 actionLabel = "元に戻す",
-                                                duration = SnackbarDuration.Short,
                                             )
                                             if (result == SnackbarResult.ActionPerformed) {
                                                 val current = viewModel.uiState.value
@@ -511,7 +510,6 @@ fun ComposePostScreen(
             }
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val session = state.selectedSession
                 Surface(
@@ -520,18 +518,18 @@ fun ComposePostScreen(
                         accountDialogOpen = true
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("compose_account_switcher"),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Transparent,
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AsyncImage(
                             model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(session),
                             contentDescription = null,
                             modifier = Modifier.size(36.dp).clip(avatarShape)
-                                .background(MaterialTheme.colorScheme.surface),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                             contentScale = ContentScale.Crop,
                         )
                         Spacer(Modifier.width(10.dp))
@@ -561,21 +559,75 @@ fun ComposePostScreen(
                     }
                 }
                 Box {
-                    FilledTonalButton(
-                        onClick = { visibilityMenuOpen = true },
-                        enabled = state.isVisibilityInitialized,
-                        shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 36.dp).minimumInteractiveComponentSize()
+                    val restricted = state.visibility == PostVisibility.FollowersOnly || state.visibility == PostVisibility.Direct
+                    val visibilityInteractionSource = remember { MutableInteractionSource() }
+                    val visibilityPressed by visibilityInteractionSource.collectIsPressedAsState()
+                    val visibilityCorner by animateDpAsState(
+                        targetValue = if (visibilityPressed) 10.dp else 15.dp,
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "composeVisibilityCorner",
+                    )
+                    val visibilityShape = RoundedCornerShape(visibilityCorner)
+                    val visibilityContentColor by animateColorAsState(
+                        targetValue = if (restricted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "composeVisibilityContent",
+                    )
+                    val visibilityBorderColor by animateColorAsState(
+                        targetValue = if (restricted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "composeVisibilityBorder",
+                    )
+                    val visibilityContainerColor by animateColorAsState(
+                        targetValue = if (restricted) MaterialTheme.colorScheme.primary.copy(alpha = 0.07f) else Color.Transparent,
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "composeVisibilityContainer",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .widthIn(min = 48.dp)
                             .testTag("compose_visibility")
                             .alpha(if (state.isVisibilityInitialized) 1f else 0f)
-                            .then(if (state.isVisibilityInitialized) Modifier else Modifier.clearAndSetSemantics {}),
+                            .then(
+                                if (state.isVisibilityInitialized) {
+                                    Modifier.clickable(
+                                        interactionSource = visibilityInteractionSource,
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { visibilityMenuOpen = true },
+                                    )
+                                } else {
+                                    Modifier.clearAndSetSemantics {}
+                                },
+                            ),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
-                        Icon(state.visibility.icon(), contentDescription = null, Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(state.visibility.label(), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                        Spacer(Modifier.width(2.dp))
-                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, Modifier.size(16.dp))
+                        Surface(
+                            shape = visibilityShape,
+                            color = visibilityContainerColor,
+                            contentColor = visibilityContentColor,
+                            border = BorderStroke(1.dp, visibilityBorderColor),
+                            modifier = Modifier
+                                .heightIn(min = 30.dp)
+                                .clip(visibilityShape)
+                                .indication(visibilityInteractionSource, ripple()),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 10.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(state.visibility.icon(), contentDescription = null, modifier = Modifier.size(14.5.dp))
+                                Spacer(Modifier.width(4.5.dp))
+                                Text(
+                                    text = state.visibility.label(),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
+                                    maxLines = 1,
+                                )
+                                Spacer(Modifier.width(2.dp))
+                                Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(14.5.dp))
+                            }
+                        }
                     }
                     AppDropdownMenu(
                         expanded = state.isVisibilityInitialized && visibilityMenuOpen,
@@ -597,7 +649,7 @@ fun ComposePostScreen(
                 val cwInteractionSource = remember { MutableInteractionSource() }
                 val cwFocused by cwInteractionSource.collectIsFocusedAsState()
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = if (cwFocused) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
@@ -633,7 +685,7 @@ fun ComposePostScreen(
                     }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = if (cwEnabled) 14.dp else 8.dp)) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 112.dp)) {
                     if (textFieldValue.text.isEmpty()) {
                         Text(
@@ -949,10 +1001,13 @@ fun ComposePostScreen(
             title = { Text("下書きを削除") },
             text = { Text("この下書きを削除しますか？") },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteDraft(draft)
-                    draftToDelete = null
-                }) { Text("削除", color = MaterialTheme.colorScheme.error) }
+                DestructiveConfirmButton(
+                    text = "削除",
+                    onClick = {
+                        viewModel.deleteDraft(draft)
+                        draftToDelete = null
+                    },
+                )
             },
             dismissButton = { TextButton(onClick = { draftToDelete = null }) { Text("キャンセル") } },
         )
@@ -1128,7 +1183,7 @@ private fun ComposeReferencePreview(
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             status?.let {

@@ -1,8 +1,10 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
 
+import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmation
 import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmationAction
+import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import android.content.Intent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -108,7 +110,7 @@ internal fun ProfileScreen(
         }
         LaunchedEffect(state.message) {
             state.message?.let {
-                snackbarHostState.showSnackbar(it)
+                snackbarHostState.showTwoSecondSnackbar(it)
                 viewModel.clearMessage(it)
             }
         }
@@ -255,39 +257,43 @@ internal fun ProfileScreen(
                 ProfileAccountAction.Mute -> "ミュート"
                 ProfileAccountAction.Unmute -> "ミュート解除"
                 ProfileAccountAction.Unblock -> "ブロック解除"
-                ProfileAccountAction.Unfollow -> "フォローを解除しますか？"
-                ProfileAccountAction.CancelFollowRequest -> "フォローリクエストを取り消しますか？"
+                ProfileAccountAction.Unfollow -> "フォロー解除"
+                ProfileAccountAction.CancelFollowRequest -> "フォローリクエストを取り消し"
                 ProfileAccountAction.Block -> "ブロック"
             }) },
             text = { Text("${profile?.author?.displayName.orEmpty()}さん" + when (action) {
                 ProfileAccountAction.Unfollow -> "のフォローを解除しますか？"
-                ProfileAccountAction.CancelFollowRequest -> "に送ったフォローリクエストを取り消します。"
+                ProfileAccountAction.CancelFollowRequest -> "に送ったフォローリクエストを取り消しますか？"
                 ProfileAccountAction.Mute -> "をミュートしますか？"
                 ProfileAccountAction.Unmute -> "のミュートを解除しますか？"
                 ProfileAccountAction.Unblock -> "のブロックを解除しますか？"
                 ProfileAccountAction.Block -> "をブロックしますか？"
             }) },
-            confirmButton = { TextButton(onClick = {
-                when (action) {
-                    ProfileAccountAction.Mute -> viewModel.setProfileMuted(true)
-                    ProfileAccountAction.Unmute -> viewModel.setProfileMuted(false)
-                    ProfileAccountAction.Unblock -> viewModel.setProfileBlocked(false)
-                    ProfileAccountAction.Unfollow -> viewModel.toggleFollow()
-                    ProfileAccountAction.CancelFollowRequest -> profile?.author?.id?.let {
-                        viewModel.cancelFollowRequest(state.imageSessionKey, it)
-                    }
-                    ProfileAccountAction.Block -> viewModel.setProfileBlocked(true)
-                }
-                confirmAction = null
-            }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(when (action) {
-                ProfileAccountAction.Unfollow -> "フォロー解除"
-                ProfileAccountAction.CancelFollowRequest -> "取り消す"
-                ProfileAccountAction.Mute -> "ミュートする"
-                ProfileAccountAction.Unmute -> "ミュートを解除"
-                ProfileAccountAction.Block -> "ブロックする"
-                ProfileAccountAction.Unblock -> "ブロックを解除"
-            }) } },
+            confirmButton = {
+                DestructiveConfirmButton(
+                    text = when (action) {
+                        ProfileAccountAction.Unfollow -> "解除する"
+                        ProfileAccountAction.CancelFollowRequest -> "取り消す"
+                        ProfileAccountAction.Mute -> "ミュートする"
+                        ProfileAccountAction.Unmute -> "解除する"
+                        ProfileAccountAction.Block -> "ブロックする"
+                        ProfileAccountAction.Unblock -> "解除する"
+                    },
+                    onClick = {
+                        when (action) {
+                            ProfileAccountAction.Mute -> viewModel.setProfileMuted(true)
+                            ProfileAccountAction.Unmute -> viewModel.setProfileMuted(false)
+                            ProfileAccountAction.Unblock -> viewModel.setProfileBlocked(false)
+                            ProfileAccountAction.Unfollow -> viewModel.toggleFollow()
+                            ProfileAccountAction.CancelFollowRequest -> profile?.author?.id?.let {
+                                viewModel.cancelFollowRequest(state.imageSessionKey, it)
+                            }
+                            ProfileAccountAction.Block -> viewModel.setProfileBlocked(true)
+                        }
+                        confirmAction = null
+                    },
+                )
+            },
             dismissButton = { TextButton(onClick = { confirmAction = null }) { Text("キャンセル") } },
         ) }
         if (reportOpen) ReportDialog(onDismiss = { reportOpen = false }, onSubmit = { text, forward -> viewModel.report(text, forward); reportOpen = false })

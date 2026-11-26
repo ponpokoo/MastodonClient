@@ -31,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +62,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.StatusActionsViewModel
 import io.github.ponpokoo.mastodonclient.feature.common.AppPullToRefreshBox
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -98,18 +100,18 @@ fun HashtagTimelineScreen(
     val snackbarHostState = remember(state.sessionKey) { SnackbarHostState() }
     LaunchedEffect(state.sessionKey, state.actionMessage) {
         state.actionMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it)
             viewModel.consumeActionMessage()
         }
     }
     LaunchedEffect(state.sessionKey, actionsState.actionMessage) {
         actionsState.actionMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it)
             actionsViewModel.consumeActionMessage()
         }
     }
     LaunchedEffect(state.sessionKey, state.subscriptionError) { state.subscriptionError?.let {
-        if (snackbarHostState.showSnackbar(it, actionLabel = "再試行") == SnackbarResult.ActionPerformed) viewModel.retrySubscription()
+        if (snackbarHostState.showTwoSecondSnackbar(it, actionLabel = "再試行") == SnackbarResult.ActionPerformed) viewModel.retrySubscription()
     } }
     LaunchedEffect(listState, state.statuses.size, state.nextMaxId, isResumed) {
         if (isResumed && state.nextMaxId != null && !state.endReached) {
@@ -123,8 +125,19 @@ fun HashtagTimelineScreen(
     Scaffold(contentWindowInsets = mediaContentInsets(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            key(state.sessionKey) { HashtagHeader(hashtag, fromTrend, state.tag?.following, state.isChangingSubscription,
-                onBack, viewModel::toggleSubscription, viewModel::retrySubscription) }
+            val scrolled = state.statuses.isNotEmpty() && rememberIsScrolled(listState)
+            key(state.sessionKey) {
+                HashtagHeader(
+                    hashtag,
+                    fromTrend,
+                    state.tag?.following,
+                    state.isChangingSubscription,
+                    onBack,
+                    viewModel::toggleSubscription,
+                    viewModel::retrySubscription,
+                    scrolled = scrolled,
+                )
+            }
         },
     ) { padding ->
         when {

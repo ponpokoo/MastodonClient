@@ -241,6 +241,35 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
         rule.onNodeWithText("本文 0", substring = true).assertIsDisplayed()
     }
 
+    @Test fun savedComposeFabPositionStaysFixedWhenHeaderCollapsesAndReappears() =
+        withHome(savedFabPosition = FabPosition(.8f, .25f)) {
+            val fab = rule.onNodeWithContentDescription("新規投稿").assertIsDisplayed()
+            val position = fab.fetchSemanticsNode().boundsInRoot
+            val expandedHeight = topBar().fetchSemanticsNode().boundsInRoot.height
+
+            list().performTouchInput {
+                down(Offset(width * .5f, height * .65f))
+                moveBy(Offset(0f, -expandedHeight * .45f))
+            }
+            try {
+                val partialHeight = topBar().fetchSemanticsNode().boundsInRoot.height
+                assertTrue("The header must be partly collapsed", partialHeight > topInsetPx() && partialHeight < expandedHeight)
+                assertEquals("A saved FAB position must stay fixed during the swipe", position,
+                    fab.fetchSemanticsNode().boundsInRoot)
+                list().performTouchInput { moveBy(Offset(0f, -expandedHeight)); up() }
+            } finally {
+                list().performTouchInput { if (currentPosition() != null) cancel() }
+            }
+            assertEquals("The header must collapse", topInsetPx(),
+                topBar().fetchSemanticsNode().boundsInRoot.height, 1f)
+            assertEquals("A saved FAB position must stay fixed when the header collapses", position,
+                fab.fetchSemanticsNode().boundsInRoot)
+
+            revealNavigation()
+            assertEquals(expandedHeight, topBar().fetchSemanticsNode().boundsInRoot.height, 1f)
+            assertEquals(position, fab.fetchSemanticsNode().boundsInRoot)
+        }
+
     @Test fun newItemsNoticeFollowsBarAndRevealsItWhenReturningToLatest() = withHome { models ->
         val expanded = topBar().fetchSemanticsNode().boundsInRoot.height
         list().performScrollToIndex(15)
@@ -756,8 +785,14 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
         restoration: StateRestorationTester? = null,
         openDetails: Boolean = false,
         notificationRequest: MutableState<NotificationOpenRequest?>? = null,
+        savedFabPosition: FabPosition? = null,
         check: (Models) -> Unit,
     ) {
+        val fabStore = object : FabPositionStore {
+            override val fabPosition = flowOf(savedFabPosition)
+            override suspend fun setFabPosition(position: FabPosition) = Unit
+            override suspend fun resetFabPosition() = Unit
+        }
         val session = AccountSession("home-edge", "https://example.test", "me", "me", "自分", "", "")
         val posts = List(40) { index -> TimelineStatus(
             timelineId = "post-$index", statusId = "post-$index", createdAt = "2026-11-04T00:00:00Z",
@@ -838,11 +873,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
                     ScreenNavHost(navigation, startDestination = Route.Timeline) {
                         animatedScreen<Route.Timeline> { entry ->
                             HomeTimelineScreen(timeline, main, search, notifications, profile, actions,
-                                fabPositionStore = object : FabPositionStore {
-                                    override val fabPosition = flowOf<FabPosition?>(null)
-                                    override suspend fun setFabPosition(position: FabPosition) = Unit
-                                    override suspend fun resetFabPosition() = Unit
-                                },
+                                fabPositionStore = fabStore,
                                 notificationOpenRequest = notificationRequest?.value,
                                 onNotificationOpenHandled = { notificationRequest?.value = null },
                                 onLoggedOut = {}, onStatusClick = { statusId ->

@@ -362,15 +362,11 @@ fun ModerationManagementScreen(
         if (isProcessing) AppLoadingIndicator(Modifier.align(Alignment.Center).testTag("management_processing"))
         }
     }
-    val errorButtonColors = ButtonDefaults.buttonColors(
-        containerColor = MaterialTheme.colorScheme.error,
-        contentColor = MaterialTheme.colorScheme.onError,
-    )
     deleteFilter?.let { filter -> AlertDialog(onDismissRequest = { deleteFilter = null }, title = { Text("フィルターを削除") },
-        text = { Text("「" + filter.title + "」を削除しますか？") }, confirmButton = { Button(onClick = { deleteFilter = null; viewModel.deleteFilter(filter) }, shapes = pillShapes, colors = errorButtonColors) { Text("削除") } },
+        text = { Text("「" + filter.title + "」を削除しますか？") }, confirmButton = { DestructiveConfirmButton("削除", { deleteFilter = null; viewModel.deleteFilter(filter) }) },
         dismissButton = { TextButton(onClick = { deleteFilter = null }) { Text("キャンセル") } }) }
     deleteWord?.let { word -> AlertDialog(onDismissRequest = { deleteWord = null }, title = { Text("ワードを削除") },
-        text = { Text("「$word」を削除しますか？") }, confirmButton = { Button(onClick = { deleteWord = null; viewModel.removeWord(word) }, shapes = pillShapes, colors = errorButtonColors) { Text("削除") } },
+        text = { Text("「$word」を削除しますか？") }, confirmButton = { DestructiveConfirmButton("削除", { deleteWord = null; viewModel.removeWord(word) }) },
         dismissButton = { TextButton(onClick = { deleteWord = null }) { Text("キャンセル") } }) }
     if (accountPicker) AccountSwitchDialog("アカウントを切り替える", state.sessions, state.selected?.sessionId,
         { accountPicker = false; viewModel.selectAccount(it) }, { accountPicker = false })
@@ -381,7 +377,7 @@ fun ModerationManagementScreen(
                 Text("${entry.account.displayName}さんの${if (mute) "ミュート" else "ブロック"}を解除しますか？")
                 if (mute && entry.relationship.blocking || !mute && entry.relationship.muting)
                     Text("${if (mute) "ブロック" else "ミュート"}は引き続き有効です。投稿の非表示も続きます。", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
-            } }, confirmButton = { Button(onClick = { release = null; viewModel.release(entry) }, shapes = pillShapes, colors = errorButtonColors) { Text("解除") } },
+            } }, confirmButton = { DestructiveConfirmButton("解除する", { release = null; viewModel.release(entry) }) },
             dismissButton = { TextButton({ release = null }) { Text("キャンセル") } })
     }
 }

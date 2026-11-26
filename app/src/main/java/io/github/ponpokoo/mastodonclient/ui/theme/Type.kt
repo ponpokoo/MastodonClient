@@ -18,5 +18,5 @@ val Typography = Typography(
 
 internal val MainTopBarTitleStyle = Typography.titleLarge.copy(
     fontSize = 20.sp,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.SemiBold,
 )

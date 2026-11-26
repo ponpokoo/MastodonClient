@@ -34,6 +34,9 @@ import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmationAction
 import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -63,21 +66,25 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
+import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -114,9 +121,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -138,9 +148,12 @@ import io.github.ponpokoo.mastodonclient.feature.profile.ProfileScreen
 import io.github.ponpokoo.mastodonclient.feature.common.StatusContentText
 import io.github.ponpokoo.mastodonclient.feature.common.AppPullToRefreshBox
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
-import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarShadowElevation
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.AccountSwitchDialog
+import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
+import io.github.ponpokoo.mastodonclient.feature.common.appTopBarContainerColor
+import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
 import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
@@ -155,7 +168,7 @@ import kotlin.math.roundToInt
 private val MainNavigationContentGap = 8.dp
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 fun HomeTimelineScreen(
     viewModel: TimelineViewModel,
     mainViewModel: MainSessionViewModel,
@@ -199,7 +212,7 @@ fun HomeTimelineScreen(
     val moderationMenu by actionsViewModel.moderationMenuState.collectAsStateWithLifecycle()
     val snackbarHostState = remember(mainState.session?.sessionId) { SnackbarHostState() }
     LaunchedEffect(exploreState.actionMessage) {
-        exploreState.actionMessage?.let { snackbarHostState.showSnackbar(it); searchViewModel.consumeExploreMessage() }
+        exploreState.actionMessage?.let { snackbarHostState.showTwoSecondSnackbar(it); searchViewModel.consumeExploreMessage() }
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -260,10 +273,11 @@ fun HomeTimelineScreen(
             rememberTopAppBarState()
         }
     }
+    val topBarSettleSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val navigationScrollStates = destinations.map { tab ->
         key(mainState.session?.sessionId, tab, state.selectedFeed.takeIf { tab == MainDestination.Home }) {
             val header = topBarStates[tab.ordinal]
-            remember(header) { MainNavigationScrollState(header) }
+            remember(header, topBarSettleSpec) { MainNavigationScrollState(header, topBarSettleSpec) }
         }
     }
     val topMenus = remember(mainState.session?.sessionId) { mutableStateMapOf<MainDestination, Boolean>() }
@@ -439,11 +453,11 @@ fun HomeTimelineScreen(
         if (mainState.requiresLogin) onLoggedOut()
     }
     LaunchedEffect(mainState.errorMessage) {
-        mainState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
+        mainState.errorMessage?.let { snackbarHostState.showTwoSecondSnackbar(it) }
     }
     LaunchedEffect(state.errorMessage, state.statuses.isNotEmpty()) {
         if (state.statuses.isNotEmpty()) {
-            state.errorMessage?.let { snackbarHostState.showSnackbar(it) }
+            state.errorMessage?.let { snackbarHostState.showTwoSecondSnackbar(it) }
         }
     }
     LaunchedEffect(homeAtTop, state.pendingNewStatusIds, state.selectedFeed, mainState.session?.sessionId) {
@@ -473,7 +487,7 @@ fun HomeTimelineScreen(
     }
     LaunchedEffect(actionsState.actionMessage) {
         actionsState.actionMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it)
             actionsViewModel.consumeActionMessage()
         }
     }
@@ -531,6 +545,10 @@ fun HomeTimelineScreen(
         mainState.preferences.bottomTabBarStyle,
         navigationHidden,
     )
+    val homeScrolled = !state.isInitialLoading && state.statuses.isNotEmpty() && rememberIsScrolled(timelineListState)
+    val notificationsScrolled = rememberIsScrolled(notificationListStates[notificationFilter.ordinal])
+    val profileScrolled = rememberIsScrolled(profileHeaderListState) || rememberIsScrolled(profileListState)
+    val notificationsTopBarColor = appTopBarContainerColor(scrolled = notificationsScrolled)
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -547,17 +565,23 @@ fun HomeTimelineScreen(
                     sessions = mainState.sessions,
                     onAccountSelected = mainViewModel::switchAccount,
                     onSettings = onSettings,
+                    scrolled = homeScrolled,
                     scrollBehavior = scrollBehaviors[MainDestination.Home.ordinal],
                     onMenuVisibilityChanged = { topMenus[MainDestination.Home] = it },
                     modifier = Modifier.onSizeChanged { topBarHeights[MainDestination.Home] = it.height },
                 )
             } else if (destination != MainDestination.Explore) {
+                val topBarScrolled = when (destination) {
+                    MainDestination.Notifications -> notificationsScrolled
+                    MainDestination.Profile -> profileScrolled
+                    MainDestination.Home, MainDestination.Explore -> false
+                }
                 TopAppBar(
                     expandedHeight = AppTopBarHeight,
                     modifier = Modifier.testTag("main_top_bar_${destination.name.lowercase()}")
                         .onSizeChanged { topBarHeights[destination] = it.height },
                     scrollBehavior = scrollBehaviors[destination.ordinal],
-                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
+                    colors = appTopBarColors(scrolled = topBarScrolled),
                     title = { Text(destination.label, style = MainTopBarTitleStyle) },
                     actions = {
                         if (destination == MainDestination.Notifications) NotificationDisplaySettings(
@@ -605,13 +629,22 @@ fun HomeTimelineScreen(
         },
         snackbarHost = {},
     ) { padding ->
+        val density = LocalDensity.current
         val measuredPadding = PaddingValues(
             start = padding.calculateStartPadding(layoutDirection),
-            top = with(LocalDensity.current) { topInsetPx.toDp() },
+            top = with(density) { topInsetPx.toDp() },
             end = padding.calculateEndPadding(layoutDirection),
             bottom = padding.calculateBottomPadding() + MainNavigationContentGap,
         )
         SideEffect { savedPagePadding[destination] = measuredPadding }
+        val fabPadding = remember(padding, currentTopBarState, density) {
+            object : PaddingValues by padding {
+                override fun calculateTopPadding(): Dp = with(density) {
+                    // Restore the pixels removed by the collapsing bar so saved FAB positions stay fixed.
+                    padding.calculateTopPadding() - currentTopBarState.heightOffset.roundToInt().toDp()
+                }
+            }
+        }
         Box(Modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
@@ -666,7 +699,7 @@ fun HomeTimelineScreen(
                     onVotePoll = actionsViewModel::votePoll,
                     onMoreClick = openStatusMenu,
                     onUnavailableAction = { label ->
-                        scope.launch { snackbarHostState.showSnackbar("${label}は現在利用できません") }
+                        scope.launch { snackbarHostState.showTwoSecondSnackbar("${label}は現在利用できません") }
                     },
                     preferences = mainState.preferences,
                 )
@@ -718,6 +751,7 @@ fun HomeTimelineScreen(
                     drawBehindBottomBar = true,
                     topContentPadding = expandedTopBarHeight,
                     headerCollapseOffset = { topBarStates[page].heightOffset.roundToInt() },
+                    tabRowContainerColor = notificationsTopBarColor,
                     allDisplayRows = allNotificationRows,
                     padding = pagePadding,
                     onRefresh = notificationsViewModel::refreshNotifications,
@@ -781,8 +815,8 @@ fun HomeTimelineScreen(
         DraggableComposeFab(
             store = fabPositionStore,
             onCompose = { onCompose(null) },
-            visible = destination == MainDestination.Home,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            visible = isHomeVisible,
+            modifier = Modifier.fillMaxSize().padding(if (isHomeVisible) fabPadding else padding),
         )
         }
     }
@@ -870,7 +904,7 @@ fun HomeTimelineScreen(
 }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 internal fun TimelineTopBar(
     selectedFeed: TimelineFeed,
     onFeedSelected: (TimelineFeed) -> Unit,
@@ -881,6 +915,7 @@ internal fun TimelineTopBar(
     onAccountSelected: (String) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    scrolled: Boolean = false,
     hasUnreadAnnouncements: Boolean = false,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     onMenuVisibilityChanged: (Boolean) -> Unit = {},
@@ -893,24 +928,49 @@ internal fun TimelineTopBar(
     DisposableEffect(Unit) {
         onDispose { onMenuVisibilityChanged(false) }
     }
+    val motionScheme = MaterialTheme.motionScheme
+    val pillContainerColor by animateColorAsState(
+        targetValue = if (scrolled) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "feed_selector_container",
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (feedMenuOpen) 180f else 0f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "feed_selector_chevron",
+    )
 
     TopAppBar(
         expandedHeight = AppTopBarHeight,
-        modifier = modifier.testTag("home_top_bar").graphicsLayer {
-            // Fade the shadow with the toolbar so it does not remain under the status bar.
-            shadowElevation = AppTopBarShadowElevation.toPx() * (1f - (scrollBehavior?.state?.collapsedFraction ?: 0f))
-        },
+        modifier = modifier.testTag("home_top_bar"),
         scrollBehavior = scrollBehavior,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+        colors = appTopBarColors(scrolled = scrolled),
         windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         title = {
             Box {
-                Row(
-                    modifier = Modifier.testTag("feed_selector").clickable { feedMenuOpen = true },
-                    verticalAlignment = Alignment.CenterVertically,
+                Button(
+                    onClick = { feedMenuOpen = true },
+                    modifier = Modifier.testTag("feed_selector"),
+                    shapes = ButtonDefaults.shapes(
+                        shape = CircleShape,
+                        pressedShape = RoundedCornerShape(10.dp),
+                    ),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = pillContainerColor,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                        focusedElevation = 0.dp,
+                        hoveredElevation = 0.dp,
+                    ),
+                    contentPadding = PaddingValues(start = 16.dp, end = 10.dp, top = 0.dp, bottom = 0.dp),
                 ) {
                     Text(
                         when (selectedFeed) {
@@ -918,9 +978,24 @@ internal fun TimelineTopBar(
                             TimelineFeed.Local -> "ローカル"
                             TimelineFeed.Federated -> "連合"
                         },
-                        style = MainTopBarTitleStyle,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 20.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            lineHeightStyle = LineHeightStyle(
+                                alignment = LineHeightStyle.Alignment.Center,
+                                trim = LineHeightStyle.Trim.Both,
+                            ),
+                        ),
+                        maxLines = 1,
                     )
-                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = "フィードを切り替える")
+                    Icon(
+                        Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = "フィードを切り替える",
+                        modifier = Modifier.size(20.dp).graphicsLayer {
+                            rotationZ = chevronRotation
+                        },
+                    )
                 }
                 AppDropdownMenu(expanded = feedMenuOpen, onDismissRequest = { feedMenuOpen = false }) {
                     TimelineFeed.entries.forEach { feed ->
@@ -941,7 +1016,7 @@ internal fun TimelineTopBar(
             }
         },
         actions = {
-            IconButton(onClick = { accountDialogOpen = true }) {
+            AppTopBarIconButton(onClick = { accountDialogOpen = true }) {
                 io.github.ponpokoo.mastodonclient.feature.common.ProfileImage(
                     model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(activeSession),
                     identity = listOf(activeSession?.sessionId, activeSession?.instanceUrl,
@@ -953,7 +1028,7 @@ internal fun TimelineTopBar(
                     contentScale = ContentScale.Crop,
                 )
             }
-            IconButton(onClick = onAnnouncements) {
+            AppTopBarIconButton(onClick = onAnnouncements) {
                 BadgedBox(badge = {
                     if (hasUnreadAnnouncements) Badge(Modifier.testTag("server_announcements_unread"))
                 }) {
@@ -965,7 +1040,7 @@ internal fun TimelineTopBar(
                     )
                 }
             }
-            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = "設定") }
+            AppTopBarIconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = "設定") }
         },
     )
 

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
+import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 
 
 
@@ -170,7 +171,7 @@ internal fun StatusMenuDialog(
 @Composable
 internal fun ConfirmStatusActionDialog(action: StatusConfirmationAction, status: TimelineStatus, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val (title, message) = when (action) {
-        StatusConfirmationAction.Delete -> "投稿を削除" to "この投稿を削除します。この操作は元に戻せません。"
+        StatusConfirmationAction.Delete -> "投稿を削除" to "この投稿を削除しますか？この操作は元に戻せません。"
         StatusConfirmationAction.Unfollow -> "フォロー解除" to "${status.author.displayName}さんのフォローを解除しますか？"
         StatusConfirmationAction.Unmute -> "ミュート解除" to "${status.author.displayName}さんのミュートを解除しますか？"
         StatusConfirmationAction.Unblock -> "ブロック解除" to "${status.author.displayName}さんのブロックを解除しますか？"
@@ -182,16 +183,17 @@ internal fun ConfirmStatusActionDialog(action: StatusConfirmationAction, status:
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = { onConfirm(); onDismiss() },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(when (action) {
-                StatusConfirmationAction.Delete -> "投稿を削除"
-                StatusConfirmationAction.Unfollow -> "フォロー解除"
-                StatusConfirmationAction.Mute -> "ミュートする"
-                StatusConfirmationAction.Unmute -> "ミュートを解除"
-                StatusConfirmationAction.Block -> "ブロックする"
-                StatusConfirmationAction.Unblock -> "ブロックを解除"
-            }) }
+            DestructiveConfirmButton(
+                text = when (action) {
+                    StatusConfirmationAction.Delete -> "削除"
+                    StatusConfirmationAction.Unfollow -> "解除する"
+                    StatusConfirmationAction.Mute -> "ミュートする"
+                    StatusConfirmationAction.Unmute -> "解除する"
+                    StatusConfirmationAction.Block -> "ブロックする"
+                    StatusConfirmationAction.Unblock -> "解除する"
+                },
+                onClick = { onConfirm(); onDismiss() },
+            )
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
     )

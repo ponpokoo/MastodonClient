@@ -12,10 +12,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -40,7 +40,7 @@ internal fun NotificationDisplaySettings(
     LaunchedEffect(expanded) { onMenuVisibilityChanged(expanded) }
     DisposableEffect(Unit) { onDispose { onMenuVisibilityChanged(false) } }
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.testTag("notification_display_settings")) {
+        AppTopBarIconButton(onClick = { expanded = true }, modifier = Modifier.testTag("notification_display_settings")) {
             Icon(Icons.Outlined.Tune, contentDescription = "通知メニュー")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

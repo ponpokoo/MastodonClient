@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.dp
 
 private val AppPullToRefreshThreshold = 56.dp
@@ -58,6 +61,7 @@ fun AppPullToRefreshBox(
             val trackColor = indicatorColor.copy(alpha = 0.22f)
             val strokePx = with(LocalDensity.current) { 2.5.dp.toPx() }
             val stroke = remember(strokePx) { Stroke(width = strokePx, cap = StrokeCap.Round) }
+            val visualIndicator = Modifier.size(28.dp).clearAndSetSemantics {}
             PullToRefreshDefaults.IndicatorBox(
                 state = state,
                 isRefreshing = isRefreshing,
@@ -69,6 +73,16 @@ fun AppPullToRefreshBox(
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize()
+                        .clearAndSetSemantics {
+                            if (isRefreshing) {
+                                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                            } else {
+                                val progress = state.distanceFraction.coerceIn(0f, 1f)
+                                if (progress > 0f) {
+                                    progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                                }
+                            }
+                        }
                         .background(containerColor, CircleShape)
                         .border(0.5.dp, borderColor, CircleShape),
                     contentAlignment = Alignment.Center,
@@ -76,7 +90,7 @@ fun AppPullToRefreshBox(
                     Crossfade(targetState = isRefreshing, label = "pullToRefreshIndicator") { refreshing ->
                         if (refreshing) {
                             CircularWavyProgressIndicator(
-                                modifier = Modifier.size(28.dp),
+                                modifier = visualIndicator,
                                 color = indicatorColor,
                                 trackColor = trackColor,
                                 stroke = stroke,
@@ -86,7 +100,7 @@ fun AppPullToRefreshBox(
                         } else {
                             CircularWavyProgressIndicator(
                                 progress = { state.distanceFraction.coerceIn(0f, 1f) },
-                                modifier = Modifier.size(28.dp).graphicsLayer {
+                                modifier = visualIndicator.graphicsLayer {
                                     rotationZ = state.distanceFraction * 120f
                                 },
                                 color = indicatorColor,

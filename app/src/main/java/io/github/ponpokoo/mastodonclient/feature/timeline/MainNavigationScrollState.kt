@@ -1,9 +1,10 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Offset
@@ -14,12 +15,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private val HeaderSettleEasing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
-
 /** The header observes input without consuming the list's distance or velocity. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Stable
-internal class MainNavigationScrollState(private val header: TopAppBarState) {
+internal class MainNavigationScrollState(
+    private val header: TopAppBarState,
+    private val settleSpec: AnimationSpec<Float> = MotionScheme.standard().fastSpatialSpec(),
+) {
     val hiddenFraction: Float get() = header.collapsedFraction
 
     private var settleJob: Job? = null
@@ -38,7 +40,7 @@ internal class MainNavigationScrollState(private val header: TopAppBarState) {
             animate(
                 initialValue = hiddenFraction,
                 targetValue = 0f,
-                animationSpec = tween(160, easing = HeaderSettleEasing),
+                animationSpec = settleSpec,
             ) { value, _ -> header.heightOffset = header.heightOffsetLimit * value }
         }
     }
@@ -57,7 +59,7 @@ internal class MainNavigationScrollState(private val header: TopAppBarState) {
             animate(
                 initialValue = hiddenFraction,
                 targetValue = target,
-                animationSpec = tween(160, easing = HeaderSettleEasing),
+                animationSpec = settleSpec,
             ) { value, _ -> header.heightOffset = header.heightOffsetLimit * value }
         }
     }

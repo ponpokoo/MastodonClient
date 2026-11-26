@@ -39,6 +39,7 @@ class StatusFollowMenuDeviceTest {
         override suspend fun completeAuthorization(callbackUrl: String) = Result.success(session)
     }
     private var errorColor = Color.Unspecified
+    private var onErrorColor = Color.Unspecified
 
     private inner class Repository : TimelineRepository {
         var relationship = AccountRelationship()
@@ -84,8 +85,8 @@ class StatusFollowMenuDeviceTest {
             rule.runOnIdle { assertEquals(listOf("original-author" to true), repository.follows) }
             openMenu()
             rule.onNodeWithText("フォロー解除").performClick()
-            assertRedUnfollow()
-            rule.onNode(hasText("フォロー解除") and hasClickAction()).performClick()
+            assertTextColor("解除する", onErrorColor)
+            rule.onNode(hasText("解除する") and hasClickAction()).performClick()
             rule.waitUntil(5_000) { model.moderationMenuState.value.relationship?.following == false }
             openMenu()
             rule.onNodeWithText("フォロー").assertIsEnabled()
@@ -186,6 +187,7 @@ class StatusFollowMenuDeviceTest {
             rule.setContent {
                 MastodonClientTheme(themeMode = theme.value) {
                     errorColor = MaterialTheme.colorScheme.error
+                    onErrorColor = MaterialTheme.colorScheme.onError
                     StatusDetailScreen(model, AppPreferences(), {}, {}, { _, _ -> }, {}, {}, {}, { _, _ -> }, {})
                 }
             }
@@ -196,12 +198,14 @@ class StatusFollowMenuDeviceTest {
 
     private fun openMenu() = rule.onNodeWithContentDescription("投稿メニュー").performClick()
 
-    private fun assertRedUnfollow() {
+    private fun assertRedUnfollow() = assertTextColor("フォロー解除", errorColor)
+
+    private fun assertTextColor(label: String, expectedColor: Color) {
         val results = mutableListOf<TextLayoutResult>()
-        rule.onNode(hasText("フォロー解除") and hasAnyAncestor(hasClickAction()) and
+        rule.onNode(hasText(label) and hasAnyAncestor(hasClickAction()) and
             SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-        assertEquals(errorColor, results.single().layoutInput.style.color)
+        assertEquals(expectedColor, results.single().layoutInput.style.color)
     }
 
     private fun snapshot(name: String) {

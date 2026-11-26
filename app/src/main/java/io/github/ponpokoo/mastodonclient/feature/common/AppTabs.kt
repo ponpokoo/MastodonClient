@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -33,6 +34,7 @@ private val LocalSelectedTabTextWidth = staticCompositionLocalOf<((Float) -> Uni
 internal fun AppTabRow(
     selectedTabIndex: Int,
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     divider: @Composable () -> Unit = { HorizontalDivider() },
     tabs: @Composable () -> Unit,
 ) {
@@ -42,6 +44,7 @@ internal fun AppTabRow(
     SecondaryTabRow(
         selectedTabIndex = selectedTabIndex,
         modifier = modifier,
+        containerColor = containerColor,
         indicator = {
             TabRowDefaults.PrimaryIndicator(
                 modifier = Modifier.tabIndicatorOffset(selectedTabIndex).wrapContentSize(Alignment.BottomCenter),
