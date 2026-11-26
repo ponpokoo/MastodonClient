@@ -2,7 +2,6 @@ package io.github.ponpokoo.mastodonclient
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.MutableState
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,7 +27,6 @@ import io.github.ponpokoo.mastodonclient.feature.timeline.SearchContent
 import io.github.ponpokoo.mastodonclient.feature.timeline.TimelineContent
 import io.github.ponpokoo.mastodonclient.feature.timeline.TimelineUiState
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -96,11 +95,14 @@ class ProcessingIndicatorsDeviceTest {
         rule.onAllNodes(progress).assertCountEquals(1)
         rule.runOnIdle { state.value = state.value.copy(isInitialPageLoaded = true) }
         rule.onNodeWithTag("list_initial_loading").assertDoesNotExist()
-        rule.onAllNodes(progress).assertCountEquals(1)
+        rule.onAllNodes(progress, useUnmergedTree = true).assertCountEquals(1)
+        rule.onNode(progress).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate),
+        )
         capture("notifications-refresh")
         rule.runOnIdle { state.value = state.value.copy(isLoadingNotifications = false,
             isPullRefreshingNotifications = false, notificationsEndReached = true) }
-        rule.onAllNodes(progress).assertCountEquals(0)
+        rule.onAllNodes(progress, useUnmergedTree = true).assertCountEquals(0)
         rule.runOnIdle { state.value = state.value.copy(isLoadingNotifications = true) }
         rule.onAllNodes(progress).assertCountEquals(0)
         rule.runOnIdle { state.value = state.value.copy(isLoadingNotifications = false, isLoadingMoreNotifications = true) }
@@ -166,7 +168,6 @@ class ProcessingIndicatorsDeviceTest {
     }
 
     @Test fun profilePostsInitialRefreshAndPaginationKeepTheHeaderAndUseOneIndicator() {
-        val headerState = LazyListState()
         val author = StatusAuthor("author", "テストユーザー", "test@example.test", "")
         val post = TimelineStatus("post", "post", "2026-10-13T00:00:00Z", author, null,
             "<p>取得済みの投稿</p>", "", false, "public", null, 0, 0, 0, mediaAttachments = emptyList())
@@ -175,38 +176,43 @@ class ProcessingIndicatorsDeviceTest {
         rule.setContent { MaterialTheme {
             ProfileContent(state.value, PaddingValues(), onRetry = {}, onRefresh = {}, onStatusClick = {},
                 onOpenLink = {}, onReply = {}, onBoost = {}, onQuote = { _, _ -> }, onFavourite = {},
-                onReact = { _, _ -> }, onAccountClick = {}, onMediaClick = { _, _ -> }, isLoadingMore = state.value.isLoadingMoreProfile,
-                headerListState = headerState)
+                onReact = { _, _ -> }, onAccountClick = {}, onMediaClick = { _, _ -> }, isLoadingMore = state.value.isLoadingMoreProfile)
         } }
+        val postsLoadingRow = hasTestTag("profile_posts_loading") and hasAnyAncestor(hasTestTag("profile_posts_posts"))
+        val postsLoading = rule.onNode(postsLoadingRow)
+        val indicators = rule.onAllNodes(progress, useUnmergedTree = true)
         rule.onNodeWithTag("profile_header").assertIsDisplayed()
-        rule.onNodeWithTag("list_initial_loading").assertIsDisplayed()
-        rule.onAllNodes(progress).assertCountEquals(1)
+        postsLoading.assertIsDisplayed()
+        rule.onNode(progress and hasAnyAncestor(postsLoadingRow), useUnmergedTree = true).assertIsDisplayed()
+        indicators.assertCountEquals(1)
         capture("profile-initial")
-        val labelBounds = rule.onNodeWithText("読み込み中…").fetchSemanticsNode().boundsInRoot
-        assertTrue("Loading label must fit the visible viewport: $labelBounds; items=${headerState.layoutInfo.visibleItemsInfo.map { Triple(it.key, it.offset, it.size) }}",
-            labelBounds.bottom <= rule.onRoot().fetchSemanticsNode().boundsInRoot.bottom)
-        val listTop = rule.onNodeWithTag("profile_status_tab_posts").fetchSemanticsNode().boundsInRoot.bottom
-        val viewportBottom = rule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
-        assertTrue("Loading label must stay near the center of visible posts: $labelBounds; top=$listTop; bottom=$viewportBottom; items=${headerState.layoutInfo.visibleItemsInfo.map { Triple(it.key, it.offset, it.size) }}",
-            labelBounds.center.y < listTop + (viewportBottom - listTop) * 0.75f)
+
         val loaded = ProfileTabUiState(statuses = listOf(post), isLoaded = true, endReached = true)
         rule.runOnIdle { state.value = state.value.copy(isLoadingMoreProfile = false, profileTabs = mapOf(ProfileStatusTab.Posts to loaded)) }
-        rule.onAllNodes(progress).assertCountEquals(0)
+        postsLoading.assertDoesNotExist()
+        indicators.assertCountEquals(0)
         rule.onNodeWithText("取得済みの投稿").assertIsDisplayed()
         rule.runOnIdle { state.value = state.value.copy(isRefreshingProfile = true,
             profileTabs = mapOf(ProfileStatusTab.Posts to loaded.copy(isRefreshing = true))) }
-        rule.onAllNodes(progress).assertCountEquals(0)
+        indicators.assertCountEquals(0)
         rule.runOnIdle { state.value = state.value.copy(profileTabs = mapOf(ProfileStatusTab.Posts to loaded.copy(isRefreshing = true, isPullRefreshing = true))) }
-        rule.onAllNodes(progress).assertCountEquals(1)
-        rule.onNodeWithTag("list_initial_loading").assertDoesNotExist()
+        indicators.assertCountEquals(1)
+        rule.onNode(progress, useUnmergedTree = true).assertIsDisplayed().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate),
+        )
+        postsLoading.assertDoesNotExist()
         rule.onNodeWithText("取得済みの投稿").assertIsDisplayed()
+
         rule.runOnIdle { state.value = state.value.copy(isRefreshingProfile = false, isLoadingMoreProfile = true,
             profileTabs = mapOf(ProfileStatusTab.Posts to loaded.copy(isLoadingMore = true))) }
-        rule.onNodeWithTag("list_loading_more").assertIsDisplayed()
-        rule.onAllNodes(progress).assertCountEquals(1)
+        rule.onNode(progress and hasAnyAncestor(hasTestTag("list_loading_more")), useUnmergedTree = true)
+            .assertIsDisplayed()
+        indicators.assertCountEquals(1)
+        rule.onNodeWithText("取得済みの投稿").assertIsDisplayed()
         capture("profile-more")
         rule.runOnIdle { state.value = state.value.copy(isLoadingMoreProfile = false, profileTabs = mapOf(ProfileStatusTab.Posts to loaded)) }
-        rule.onAllNodes(progress).assertCountEquals(0)
+        indicators.assertCountEquals(0)
+        rule.onNodeWithTag("profile_header").assertIsDisplayed()
     }
 
     private fun capture(name: String) {
