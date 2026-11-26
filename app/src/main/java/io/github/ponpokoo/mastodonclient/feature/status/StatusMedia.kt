@@ -444,7 +444,6 @@ internal fun StatusLinkPreview(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(heroRatio)
-                            .heightIn(max = 210.dp)
                             .background(colors.surfaceContainerHigh),
                     ) {
                         AsyncImage(

@@ -499,6 +499,7 @@ internal fun StatusCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusActionRow(
     status: TimelineStatus,
@@ -513,7 +514,7 @@ private fun StatusActionRow(
     preferences: TimelineDisplayPreferences = TimelineDisplayPreferences(),
 ) {
     var boostMenuExpanded by remember(status.statusId) { mutableStateOf(false) }
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -669,9 +670,9 @@ private fun StatusActionButton(
     val motionScheme = MaterialTheme.motionScheme
     val pillCorner by animateDpAsState(
         targetValue = when {
-            interactionEnabled && pressed -> 8.dp
-            interactionEnabled && active -> 12.dp
-            else -> 16.dp
+            interactionEnabled && pressed -> 7.dp
+            interactionEnabled && active -> 10.dp
+            else -> 14.dp
         },
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "statusActionCorner",
@@ -730,15 +731,15 @@ private fun StatusActionButton(
                     scaleX = pillScale
                     scaleY = pillScale
                 }
-                .heightIn(min = iconSize + 10.dp)
+                .heightIn(min = iconSize + 6.dp)
                 .background(color = pillColor, shape = RoundedCornerShape(pillCorner))
-                .padding(horizontal = if (displayedCount != null) 8.dp else 6.dp, vertical = 4.dp),
+                .padding(horizontal = if (displayedCount != null) 6.dp else 4.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ButtonIcon()
             if (displayedCount != null) {
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(3.dp))
                 Text(
                     compactCount(displayedCount),
                     style = MaterialTheme.typography.labelMedium.copy(

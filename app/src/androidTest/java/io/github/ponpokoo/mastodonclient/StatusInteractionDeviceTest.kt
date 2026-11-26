@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.longClick
@@ -33,6 +34,8 @@ import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import io.github.ponpokoo.mastodonclient.feature.status.StatusCard
 import io.github.ponpokoo.mastodonclient.feature.status.StatusActions
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
+import io.github.ponpokoo.mastodonclient.core.preferences.ActionIconSize
+import io.github.ponpokoo.mastodonclient.core.preferences.TimelineDisplayPreferences
 import io.github.ponpokoo.mastodonclient.feature.status.toStatusDisplayPreferences
 import io.github.ponpokoo.mastodonclient.feature.status.StatusDisplayPreferences
 import io.github.ponpokoo.mastodonclient.feature.status.LocalFavouriteListOpener
@@ -192,9 +195,9 @@ class StatusInteractionDeviceTest {
     }
 
     @Test
-    fun pressingActionCountHighlightsOnlyTheIconAndCancelClearsIt() {
+    fun pressingActionCountHighlightsTheWholeButtonAndCancelClearsIt() {
         val theme = mutableStateOf(ThemeMode.Light)
-        val iconSize = mutableStateOf(io.github.ponpokoo.mastodonclient.core.preferences.ActionIconSize.Small)
+        val iconSize = mutableStateOf(ActionIconSize.Small)
         val favourites = AtomicInteger()
         showContent {
             MastodonClientTheme(themeMode = theme.value) {
@@ -207,7 +210,7 @@ class StatusInteractionDeviceTest {
                         ),
                         onUnavailableAction = {},
                         preferences = StatusDisplayPreferences(
-                            timelineDisplay = io.github.ponpokoo.mastodonclient.core.preferences.TimelineDisplayPreferences(
+                            timelineDisplay = TimelineDisplayPreferences(
                                 actionIconSize = iconSize.value,
                             ),
                         ),
@@ -217,7 +220,7 @@ class StatusInteractionDeviceTest {
         }
 
         val appearances = listOf(ThemeMode.Light, ThemeMode.Dark).flatMap { mode ->
-            io.github.ponpokoo.mastodonclient.core.preferences.ActionIconSize.entries.map { mode to it }
+            ActionIconSize.entries.map { mode to it }
         }
         for ((index, appearance) in appearances.withIndex()) {
             val (mode, size) = appearance
@@ -228,49 +231,79 @@ class StatusInteractionDeviceTest {
             val countBefore = count.captureToImage().toPixelMap()
             composeRule.mainClock.autoAdvance = false
             try {
-                // The count remains part of the button, but must not receive its highlight.
                 count.performTouchInput { down(center) }
-                composeRule.mainClock.advanceTimeByFrame()
+                composeRule.mainClock.advanceTimeBy(350)
                 val image = action.captureToImage()
-                val pressed = image.toPixelMap()
-                val changed = (0 until before.width).flatMap { x ->
-                    (0 until before.height).filter { y -> before[x, y] != pressed[x, y] }.map { y -> x to y }
-                }
-                assertTrue("Pressing the count must highlight the icon in $mode", changed.isNotEmpty())
-                val left = changed.minOf { it.first }
-                val right = changed.maxOf { it.first }
-                val top = changed.minOf { it.second }
-                val bottom = changed.maxOf { it.second }
-                assertTrue("Highlight must stay circular in $mode",
-                    kotlin.math.abs((right - left) - (bottom - top)) <= 2)
-                for (x in listOf(left, right)) {
-                    for (y in listOf(top, bottom)) {
-                        assertEquals("Circle corners must stay clear in $mode", before[x, y], pressed[x, y])
-                    }
-                }
                 val countPressed = count.captureToImage().toPixelMap()
-                assertTrue("Count must stay outside the highlight in $mode",
-                    (0 until countBefore.width).all { x ->
-                        (0 until countBefore.height).all { y -> countBefore[x, y] == countPressed[x, y] }
-                    })
+                assertTrue(
+                    "The count must receive press feedback in $mode / $size",
+                    countBefore.width != countPressed.width || countBefore.height != countPressed.height ||
+                        (0 until countBefore.width).any { x ->
+                            (0 until countBefore.height).any { y -> countBefore[x, y] != countPressed[x, y] }
+                        },
+                )
                 File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
                     "status-action-pressed-${mode.name.lowercase()}-${size.name.lowercase()}.png").outputStream().use {
                     image.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                 }
                 count.performTouchInput { cancel() }
-                composeRule.mainClock.advanceTimeByFrame()
-                val canceled = action.captureToImage().toPixelMap()
-                assertTrue("Cancel must clear the highlight in $mode",
-                    (0 until before.width).all { x ->
-                        (0 until before.height).all { y -> before[x, y] == canceled[x, y] }
-                    })
-                composeRule.runOnIdle { assertEquals(index, favourites.get()) }
             } finally {
                 composeRule.mainClock.autoAdvance = true
             }
+            val canceled = action.captureToImage().toPixelMap()
+            assertTrue("Cancel must clear the highlight in $mode / $size",
+                (0 until before.width).all { x ->
+                    (0 until before.height).all { y -> before[x, y] == canceled[x, y] }
+                })
+            composeRule.runOnIdle { assertEquals(index, favourites.get()) }
             count.performTouchInput { click() }
             composeRule.runOnIdle { assertEquals(index + 1, favourites.get()) }
         }
+    }
+
+    @Test
+    fun narrowStatusWrapsActionsWithCountsAndKeepsEveryTargetReachable() {
+        var shareRequests = 0
+        showContent {
+            MastodonClientTheme {
+                Box(Modifier.width(320.dp)) {
+                    StatusCard(
+                        status = status().copy(url = null, repliesCount = 123, boostsCount = 456, favouritesCount = 789),
+                        onStatusClick = null,
+                        actions = StatusActions(
+                            onReply = {},
+                            onBoost = {},
+                            onFavourite = {},
+                            onBookmark = {},
+                            onReact = { _, _ -> },
+                        ),
+                        onUnavailableAction = { if (it == "共有") shareRequests++ },
+                        preferences = StatusDisplayPreferences(
+                            timelineDisplay = TimelineDisplayPreferences(actionIconSize = ActionIconSize.Large),
+                        ),
+                    )
+                }
+            }
+        }
+
+        val labels = listOf("返信", "ブースト", "お気に入り", "リアクション", "ブックマーク", "共有")
+        val bounds = labels.map { label ->
+            composeRule.onNodeWithContentDescription(label).assertIsDisplayed()
+                .assertHasClickAction().getUnclippedBoundsInRoot()
+        }
+        assertTrue("The last action must wrap to a lower row", bounds.last().top > bounds.first().top)
+        for ((previous, next) in bounds.zipWithNext()) {
+            assertTrue("Actions must retain their order when wrapping",
+                next.top > previous.top || (next.top == previous.top && next.left >= previous.right))
+        }
+        for (target in bounds) {
+            // Layout bounds can round by a fraction of a dp when converted from pixels.
+            val width = target.right - target.left
+            val height = target.bottom - target.top
+            assertTrue("Each action must retain its touch area", width >= 47.5.dp && height >= 47.5.dp)
+        }
+        composeRule.onNodeWithContentDescription("共有").performTouchInput { click(center) }
+        composeRule.runOnIdle { assertEquals(1, shareRequests) }
     }
 
     @Test

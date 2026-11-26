@@ -202,7 +202,7 @@ internal fun MediaSlider(value: Float, onValueChange: (Float) -> Unit, modifier:
                     stopSize = 0.dp,
                     amplitude = { progress -> if (wavyActive && progress > 0.02f) 1f else 0f },
                     wavelength = 24.dp,
-                    waveSpeed = 18.dp,
+                    waveSpeed = if (wavyActive) 18.dp else 0.dp,
                 )
             } else {
                 // Lower the visible seek line inside its 48 dp touch area, without overlapping footer buttons.
