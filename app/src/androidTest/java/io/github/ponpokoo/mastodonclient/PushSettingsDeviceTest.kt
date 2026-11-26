@@ -3,12 +3,15 @@ package io.github.ponpokoo.mastodonclient
 import android.Manifest
 import android.os.Build
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
 import io.github.ponpokoo.mastodonclient.domain.repository.*
 import io.github.ponpokoo.mastodonclient.feature.settings.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Rule
@@ -27,11 +30,12 @@ class PushSettingsDeviceTest {
             states.value = mapOf(sessionId to PushControlState(enabled, if (enabled) PushControlStatus.NEEDS_AUTH else PushControlStatus.OFF))
         }
     }
-    private inner class Auth : AuthRepository {
+    private inner class Auth(private val gate: CompletableDeferred<Unit>? = null) : AuthRepository {
         var requested: String? = null
         override suspend fun createAuthorizationUrl(instanceUrl: String): Result<String> = error("Not used")
         override suspend fun createPushAuthorizationUrl(sessionId: String): Result<String> {
             requested = sessionId
+            gate?.await()
             return Result.success("https://instance.example/oauth/authorize")
         }
         override suspend fun completeAuthorization(callbackUrl: String): Result<AccountSession> = error("Not used")
@@ -59,5 +63,20 @@ class PushSettingsDeviceTest {
         compose.onNodeWithTag("push_switch_one").assertIsOff()
         compose.onNodeWithText("再認証する").assertDoesNotExist()
         compose.runOnIdle { assertEquals(2, control.changes) }
+    }
+    @Test fun busyReauthorizationShowsWavyProgressIndicatorUntilFinished() {
+        val gate = CompletableDeferred<Unit>()
+        val control = Control(PushControlStatus.NEEDS_AUTH)
+        val model = PushSettingsViewModel(control, Auth(gate))
+        compose.setContent { MaterialTheme { PushNotificationSettings(model, listOf(account)) } }
+        compose.onNodeWithText("再認証する").performClick()
+        compose.waitUntil(3_000) { model.busy.value }
+        compose.onNodeWithText("処理中…").assertIsDisplayed()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
+            .assertIsDisplayed()
+        compose.onNodeWithTag("push_switch_one").assertIsNotEnabled()
+        gate.complete(Unit)
+        compose.waitUntil(3_000) { !model.busy.value }
+        compose.onNodeWithText("処理中…").assertDoesNotExist()
     }
 }

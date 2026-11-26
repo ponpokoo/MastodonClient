@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
 import io.github.ponpokoo.mastodonclient.domain.repository.*
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 
 @Composable
 internal fun PushNotificationSettings(viewModel: PushSettingsViewModel, sessions: List<AccountSession>) {
@@ -28,7 +29,7 @@ internal fun PushNotificationSettings(viewModel: PushSettingsViewModel, sessions
         Text("プッシュ通知", style = MaterialTheme.typography.titleMedium)
         Text("アプリを表示していない間も通知を受信します。ストリーミングがオフでも動作します。", style = MaterialTheme.typography.bodySmall)
         if (busy) Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            AppLoadingIndicator(size = 28.dp, strokeWidth = 2.5.dp, wavelength = 10.dp)
             Spacer(Modifier.width(8.dp))
             Text("処理中…", style = MaterialTheme.typography.bodySmall)
         }
