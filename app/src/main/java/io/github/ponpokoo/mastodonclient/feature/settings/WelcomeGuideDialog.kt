@@ -46,10 +46,12 @@ internal const val USAGE_GUIDE_URL = "https://ponpokoo.github.io/nagisa-policy/g
 internal data class AppUpdateNotice(val versionCode: Int, val highlights: List<String>)
 
 internal val appUpdateNotice = AppUpdateNotice(
-    versionCode = 39,
+    versionCode = 40,
     highlights = listOf(
-        "フローティングおよびLiquid Glassの下部タブバーを、よりスリムなカプセル型に改善しました。タブを切り替えると選択中のハイライトが滑らかにスライドします。",
-        "メディア読み込みや設定の反映、投稿表示などの内部処理を効率化しました。",
+        "Material 3 Expressive のデザインとモーションをアプリ全体へ適用しました。上部バーや読み込み・プル更新の波形インジケーター、投稿カード、投稿画面、確認ダイアログなどの見やすさと操作感を刷新しています。",
+        "プロフィール画面のデザインを刷新しました。",
+        "フォローリクエストの承認・拒否、および送ったフォローリクエストの送信取り消しに対応しました。",
+        "プロフィールで投稿操作を行った後も固定投稿と表示順を維持するよう修正し、アプリ内の通知メッセージ表示時間を2秒に統一しました。",
     ),
 )
 
