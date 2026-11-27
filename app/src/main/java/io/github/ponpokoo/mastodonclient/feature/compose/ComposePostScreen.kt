@@ -439,8 +439,7 @@ fun ComposePostScreen(
                                 }
                             }
                         }
-                        val submitEnabled = (state.text.isNotBlank() || state.attachments.isNotEmpty()) &&
-                            !state.isPosting && !state.isSavingDraft && !state.isImportingMedia && !state.isLoading
+                        val submitEnabled = state.canSubmit
                         val submitInteractionSource = remember { MutableInteractionSource() }
                         val submitPressed by submitInteractionSource.collectIsPressedAsState()
                         val submitContainer by animateColorAsState(
@@ -488,8 +487,13 @@ fun ComposePostScreen(
             if (state.replyToId != null) {
                 ComposeReferencePreview(
                     status = state.replyToStatus,
-                    title = state.replyToStatus?.author?.let { "${it.displayName}  @${it.accountName} への返信" }
-                        ?: "返信先の投稿",
+                    title = if (state.replyTargetFailed) {
+                        "取得失敗"
+                    } else {
+                        state.replyToStatus?.author?.let { "${it.displayName}  @${it.accountName} への返信" }
+                            ?: "返信先の投稿"
+                    },
+                    isError = state.replyTargetFailed,
                     removeLabel = "返信を解除",
                     avatarShape = avatarShape,
                     enabled = !state.isPosting && !state.isSavingDraft,
@@ -697,7 +701,7 @@ fun ComposePostScreen(
                     BasicTextField(
                         value = textFieldValue,
                         onValueChange = { value ->
-                            if (value.text.length <= state.configuration.maxCharacters) {
+                            if (state.acceptsTextLength(value.text.length)) {
                                 textFieldValue = value
                                 viewModel.onTextChanged(value.text)
                             }
@@ -1179,6 +1183,7 @@ private fun ComposeReferencePreview(
     avatarShape: androidx.compose.ui.graphics.Shape,
     enabled: Boolean,
     onRemove: () -> Unit,
+    isError: Boolean = false,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -1195,8 +1200,13 @@ private fun ComposeReferencePreview(
                 )
                 Spacer(Modifier.width(10.dp))
             }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.weight(1f).then(if (status == null) Modifier.align(Alignment.CenterVertically) else Modifier)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isError) MaterialTheme.colorScheme.error else Color.Unspecified,
+                )
                 status?.let {
                     val previewText = remember(it.contentHtml) {
                         HtmlCompat.fromHtml(it.contentHtml, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()

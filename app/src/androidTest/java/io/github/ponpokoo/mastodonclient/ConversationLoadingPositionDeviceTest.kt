@@ -440,8 +440,10 @@ class ConversationLoadingPositionDeviceTest {
     @Test fun failedRefreshKeepsCachedReplyVisibleAndAllowsAnotherRefresh() {
         val response = show(cached = true)
         val before = targetTop()
+        rule.onNodeWithContentDescription("会話を更新中").assertIsDisplayed()
         rule.runOnIdle { response.trySend(Result.failure(IllegalStateException("offline"))) }
         rule.onNodeWithText("会話を更新できませんでした").assertIsDisplayed()
+        rule.onNodeWithContentDescription("会話を更新中").assertDoesNotExist()
         assertEquals(before, targetTop(), 3f)
         rule.onNodeWithContentDescription("会話を更新").performClick()
         complete(response)

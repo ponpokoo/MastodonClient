@@ -68,6 +68,8 @@ data class ComposePostUiState(
     val drafts: List<ComposeDraft> = emptyList(),
     val replyToStatus: TimelineStatus? = null,
     val replyToId: String? = null,
+    val replyTargetFailed: Boolean = false,
+    val needsInitialReplyMentions: Boolean = false,
     val quoteToStatus: TimelineStatus? = null,
     val quoteStatusId: String? = null,
     val quotingNative: Boolean = false,
@@ -85,6 +87,15 @@ data class ComposePostUiState(
     val actionMessage: String? = null,
 ) {
     val canClose: Boolean get() = !isPosting && !isSavingDraft && !posted
+
+    internal val canSubmit: Boolean get() = selectedSession != null &&
+        !isLoading && !isPosting && !isSavingDraft && !isImportingMedia && !posted &&
+        (replyToId == null || replyToStatus != null) &&
+        text.length <= configuration.maxCharacters &&
+        (text.isNotBlank() || attachments.isNotEmpty())
+
+    internal fun acceptsTextLength(length: Int): Boolean =
+        length <= configuration.maxCharacters || length <= text.length
 }
 
 class ComposePostViewModel(
@@ -102,7 +113,10 @@ class ComposePostViewModel(
     private val initialSharedMediaUris: List<String> = emptyList(),
     private val logMediaFailure: (String) -> Unit = { android.util.Log.w("MediaUpload", it) },
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(ComposePostUiState(replyToId = initialReplyToId))
+    private val _uiState = MutableStateFlow(ComposePostUiState(
+        replyToId = initialReplyToId,
+        needsInitialReplyMentions = initialReplyToId != null,
+    ))
     val uiState: StateFlow<ComposePostUiState> = _uiState.asStateFlow()
     private var idempotencyKey = UUID.randomUUID().toString()
     private var submittedRequest: Pair<AccountSession, CreateStatusRequest>? = null
@@ -120,7 +134,6 @@ class ComposePostViewModel(
         mentionJob = null
     }
     private var activeReplyToId: String? = initialReplyToId
-    private var visibilitySelectionGeneration = 0
     private enum class ReferenceKind { Reply, Quote }
     private val targetJobs = mutableMapOf<ReferenceKind, Job>()
     private val targetGenerations = mutableMapOf<ReferenceKind, Int>()
@@ -243,9 +256,9 @@ class ComposePostViewModel(
 
     fun onTextChanged(text: String) {
         val state = _uiState.value
-        if (state.isSavingDraft || state.isPosting || text.length > state.configuration.maxCharacters) return
+        if (state.isSavingDraft || state.isPosting || !state.acceptsTextLength(text.length)) return
         val author = state.replyToStatus?.author
-        if (author != null && containsMention(state.text, author) && !containsMention(text, author)) {
+        if (author != null && containsMention(state.text, author.accountName) && !containsMention(text, author.accountName)) {
             clearReply()
         }
         activeQuoteStatusUrl?.takeIf { !activeNativeQuote }?.let { url ->
@@ -279,8 +292,8 @@ class ComposePostViewModel(
         }
     }
 
-    private fun containsMention(text: String, author: StatusAuthor): Boolean =
-        Regex("(?<![\\p{L}\\p{N}_@])@${Regex.escape(author.accountName)}(?![\\p{L}\\p{N}_@]|\\.[\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+    private fun containsMention(text: String, accountName: String): Boolean =
+        Regex("(?<![\\p{L}\\p{N}_@])@${Regex.escape(accountName)}(?![\\p{L}\\p{N}_@]|\\.[\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
             .containsMatchIn(text)
 
     private fun containsQuoteUrl(text: String, url: String): Boolean = url.isNotBlank() &&
@@ -299,6 +312,7 @@ class ComposePostViewModel(
             ReferenceKind.Reply -> {
                 activeReplyToId = null
                 _uiState.update { it.copy(replyToId = null, replyToStatus = null,
+                    replyTargetFailed = false, needsInitialReplyMentions = false,
                     isVisibilityInitialized = it.selectedSession != null, errorMessage = null) }
             }
             ReferenceKind.Quote -> {
@@ -322,7 +336,6 @@ class ComposePostViewModel(
 
     fun setVisibility(value: PostVisibility) {
         if (_uiState.value.isSavingDraft) return
-        visibilitySelectionGeneration++
         change { it.copy(visibility = value, isVisibilityInitialized = true) }
     }
     fun setSensitive(value: Boolean) = change { it.copy(sensitive = value) }
@@ -618,7 +631,7 @@ class ComposePostViewModel(
                 ) }
             }
         }
-        loadReplyTarget(session, initializeReply = false)
+        loadReplyTarget(session)
         loadQuoteTarget(session)
         scheduleAttachments()
     }
@@ -691,12 +704,8 @@ class ComposePostViewModel(
 
     fun post(skipAltReminder: Boolean = false) {
         val state = _uiState.value
-        if (state.isSavingDraft || state.isPosting || state.posted || state.isImportingMedia || state.isLoading || state.selectedSession == null) return
-        if (activeReplyToId != null && state.replyToStatus == null) {
-            _uiState.update { it.copy(errorMessage = "返信先の読み込みが完了してから投稿してください") }
-            return
-        }
-        if (state.text.isBlank() && state.attachments.isEmpty()) return
+        val session = state.selectedSession ?: return
+        if (!state.canSubmit) return
         if (attachmentValidationErrors().isNotEmpty() || pendingSharedMedia != null) {
             scheduleAttachments()
             _uiState.update { it.copy(errorMessage = "添付できないファイルがあります。設定の再取得または添付の削除を行ってください") }
@@ -721,7 +730,6 @@ class ComposePostViewModel(
         }
         _uiState.update { it.copy(isPosting = true, errorMessage = null) }
         postingJob = viewModelScope.launch {
-            val session = state.selectedSession
             scheduleAttachments()
             mediaTransfer.await(state.attachments.map { it.uri })
             if (_uiState.value.selectedSession?.hasSameCredentials(session) != true ||
@@ -888,16 +896,16 @@ class ComposePostViewModel(
         if (draft != null) {
             activeReplyToId = draft.replyToId
             _uiState.update { it.withDraft(draft).copy(replyToId = activeReplyToId) }
+        } else if (activeReplyToId == null) {
+            _uiState.update { it.copy(isVisibilityInitialized = true) }
         }
-        // Defaults and restored input are local. A fresh reply also needs its target's visibility.
-        _uiState.update { it.copy(isVisibilityInitialized = draft != null || activeReplyToId == null) }
         // Restore existing input first, then copy shared files before any network waits.
         if (sharedMediaUris.isNotEmpty()) {
             _uiState.update { it.copy(isImportingMedia = true) }
             try { pendingSharedMedia = stageMedia(sharedMediaUris) }
             finally { _uiState.update { it.copy(isImportingMedia = false) } }
         }
-        loadReplyTarget(session, initializeReply = draft == null && _uiState.value.text.isBlank())
+        loadReplyTarget(session)
         loadCustomEmojis(session)
         val configuration = timelineRepository.getComposerConfiguration(session).getOrDefault(ComposerConfiguration())
         currentCoroutineContext().ensureActive()
@@ -988,6 +996,8 @@ class ComposePostViewModel(
         pollMultiple = pollMultiple,
         pollHideTotals = pollHideTotals,
         updatedAtEpochMillis = System.currentTimeMillis(),
+        isVisibilityInitialized = isVisibilityInitialized,
+        needsInitialReplyMentions = needsInitialReplyMentions,
     )
 
     private fun draftKey(sessionId: String): String {
@@ -1007,19 +1017,21 @@ class ComposePostViewModel(
         }
     }
 
-    private fun loadReplyTarget(session: AccountSession, initializeReply: Boolean) {
+    private fun loadReplyTarget(session: AccountSession) {
         val originalText = _uiState.value.text
-        val visibilityGeneration = visibilitySelectionGeneration
         loadTarget(session, ReferenceKind.Reply) { status ->
-            if (containsMention(originalText, status.author) && !containsMention(_uiState.value.text, status.author)) {
+            val author = status.author.accountName
+            if (containsMention(originalText, author) && !containsMention(_uiState.value.text, author)) {
                 clearReply()
             } else {
                 _uiState.update { state -> state.copy(
                     replyToId = activeReplyToId,
                     replyToStatus = status,
-                    text = if (initializeReply && state.text == originalText) replyMentionText(status, session.accountId) else state.text,
-                    // Restored input and an explicit selection take precedence over a late target.
-                    visibility = if (initializeReply && status.visibility == "direct" && visibilityGeneration == visibilitySelectionGeneration)
+                    replyTargetFailed = false,
+                    text = if (state.needsInitialReplyMentions)
+                        missingReplyMentions(status, session.accountId, state.text) + state.text else state.text,
+                    needsInitialReplyMentions = false,
+                    visibility = if (!state.isVisibilityInitialized && status.visibility == "direct")
                         PostVisibility.Direct else state.visibility,
                     isVisibilityInitialized = true,
                 ) }
@@ -1027,12 +1039,13 @@ class ComposePostViewModel(
         }
     }
 
-    private fun replyMentionText(status: TimelineStatus, ownAccountId: String): String =
+    private fun missingReplyMentions(status: TimelineStatus, ownAccountId: String, text: String): String =
         (listOf(status.author.id to status.author.accountName) + status.mentions.map { it.accountId to it.accountName })
             .asSequence()
             .filter { (id, name) -> id != ownAccountId && name.isNotBlank() }
             .distinctBy { it.first }
             .distinctBy { it.second.lowercase() }
+            .filterNot { (_, name) -> containsMention(text, name) }
             .joinToString("") { (_, name) -> "@$name " }
 
     private fun cancelTargetLoad(kind: ReferenceKind): Int {
@@ -1051,7 +1064,7 @@ class ComposePostViewModel(
         val generation = cancelTargetLoad(kind)
         val statusId = targetId(kind) ?: return
         fun isCurrent() = generation == targetGenerations[kind] && targetId(kind) == statusId &&
-            _uiState.value.selectedSession?.sessionId == session.sessionId
+            _uiState.value.selectedSession?.hasSameCredentials(session) == true
         timelineRepository.getCachedStatus(session, statusId)?.let {
             if (isCurrent()) apply(it)
             return
@@ -1063,9 +1076,12 @@ class ComposePostViewModel(
             if (!isCurrent()) return@launch
             result.onSuccess(apply).onFailure { error ->
                 if (error is CancellationException) throw error
-                val fallback = if (kind == ReferenceKind.Reply) "返信先を取得できませんでした" else "引用元を取得できませんでした"
-                _uiState.update { it.copy(errorMessage = error.message ?: fallback,
-                    isVisibilityInitialized = it.isVisibilityInitialized || kind == ReferenceKind.Reply) }
+                _uiState.update {
+                    when (kind) {
+                        ReferenceKind.Reply -> it.copy(replyTargetFailed = true)
+                        ReferenceKind.Quote -> it.copy(errorMessage = error.message ?: "引用元を取得できませんでした")
+                    }
+                }
             }
         }
     }
@@ -1073,8 +1089,11 @@ class ComposePostViewModel(
     private fun ComposePostUiState.withDraft(draft: ComposeDraft) = copy(
         text = draft.text,
         spoilerText = draft.spoilerText,
-        visibility = draft.visibility,
-        isVisibilityInitialized = true,
+        visibility = if (draft.isVisibilityInitialized || draft.replyToId == null) draft.visibility
+            else withFreshDefaults(selectedSession, preferences).visibility,
+        isVisibilityInitialized = draft.isVisibilityInitialized || draft.replyToId == null,
+        replyTargetFailed = false,
+        needsInitialReplyMentions = draft.replyToId != null && draft.needsInitialReplyMentions,
         sensitive = draft.sensitive,
         language = draft.language,
         quotePolicy = draft.quotePolicy,

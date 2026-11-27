@@ -139,6 +139,8 @@ data class ComposeDraft(
     val pollMultiple: Boolean = false,
     val pollHideTotals: Boolean = false,
     val updatedAtEpochMillis: Long = System.currentTimeMillis(),
+    val isVisibilityInitialized: Boolean = true,
+    val needsInitialReplyMentions: Boolean = false,
 )
 
 class UserPreferencesStore(

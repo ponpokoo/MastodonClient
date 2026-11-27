@@ -73,6 +73,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -213,7 +215,16 @@ fun StatusDetailScreen(
                     },
                     actions = {
                         if (status != null) AppTopBarIconButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "会話を更新")
+                            if (state.isLoading) {
+                                AppLoadingIndicator(
+                                    modifier = Modifier.semantics { contentDescription = "会話を更新中" },
+                                    size = 22.dp,
+                                    strokeWidth = 2.dp,
+                                    wavelength = 8.dp,
+                                )
+                            } else {
+                                Icon(Icons.Outlined.Refresh, contentDescription = "会話を更新")
+                            }
                         }
                     },
                 )

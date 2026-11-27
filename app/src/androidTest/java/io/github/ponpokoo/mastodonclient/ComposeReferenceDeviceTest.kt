@@ -81,6 +81,35 @@ class ComposeReferenceDeviceTest {
         }
     }
 
+    @Test fun failedReplyShowsOnlyTheFailureInTheCardAndKeepsInput() {
+        val pending = CompletableDeferred<Result<TimelineStatus>>()
+        try {
+            show(reply = true, pending = pending)
+            val input = rule.onNodeWithTag("compose_text")
+            val submit = rule.onNodeWithTag("compose_submit")
+            input.performTextReplacement("返信の本文")
+            rule.onNodeWithText("返信先の投稿").assertIsDisplayed()
+            submit.assertIsNotEnabled()
+
+            rule.runOnIdle { pending.complete(Result.failure(IllegalStateException("offline fixture"))) }
+            rule.onNodeWithText("取得失敗").assertIsDisplayed()
+            rule.onNodeWithText("返信先の投稿").assertDoesNotExist()
+            rule.onNodeWithText("offline fixture").assertDoesNotExist()
+            rule.onAllNodesWithText("再取得", substring = true).assertCountEquals(0)
+            rule.onAllNodesWithText("再試行", substring = true).assertCountEquals(0)
+            submit.assertIsNotEnabled()
+            input.assertTextContains("返信の本文")
+
+            rule.onNodeWithContentDescription("返信を解除").performClick()
+            rule.onNodeWithText("取得失敗").assertDoesNotExist()
+            submit.assertIsEnabled()
+            input.assertTextContains("返信の本文")
+        } finally {
+            pending.complete(Result.success(target))
+            rule.runOnIdle { model.viewModelScope.cancel() }
+        }
+    }
+
     @Test fun nativeQuoteCloseButtonWorksBeforePreviewArrivesAndEnablesPoll() {
         val pending = CompletableDeferred<Result<TimelineStatus>>()
         try {

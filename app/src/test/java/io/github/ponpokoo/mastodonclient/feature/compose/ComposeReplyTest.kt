@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import androidx.lifecycle.viewModelScope
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -14,6 +15,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.*
@@ -141,7 +143,7 @@ class ComposeReplyTest : ScreenViewModelTestBase() {
         assertEquals("parent", posts.single().replyToId)
     }
 
-    @Test fun lateDirectTargetDoesNotOverwriteExplicitVisibilityOrEditedText() = runTest(dispatcher) {
+    @Test fun lateDirectTargetKeepsExplicitVisibilityAndAddsOnlyMissingRecipients() = runTest(dispatcher) {
         for (editText in listOf(false, true)) {
             val target = CompletableDeferred<Result<TimelineStatus>>()
             val repository = object : ScreenRepositoryFake() {
@@ -151,13 +153,118 @@ class ComposeReplyTest : ScreenViewModelTestBase() {
             runCurrent()
             // Selecting the same value as the default is still an explicit choice.
             vm.setVisibility(PostVisibility.Public)
-            if (editText) vm.onTextChanged("@alice@example.org my text")
+            if (editText) vm.onTextChanged("@ALICE@example.org my text")
             target.complete(Result.success(groupParent.copy(visibility = "direct")))
             advanceUntilIdle()
             assertEquals(PostVisibility.Public, vm.uiState.value.visibility)
-            assertEquals(if (editText) "@alice@example.org my text" else "@alice@example.org @bob@other.example ", vm.uiState.value.text)
+            assertEquals(if (editText) "@bob@other.example @ALICE@example.org my text" else "@alice@example.org @bob@other.example ", vm.uiState.value.text)
             assertEquals("parent", vm.uiState.value.replyToId)
         }
+    }
+
+    @Test fun lateAndCachedTargetsSendTheSameReplyAndRecipients() = runTest(dispatcher) {
+        val parent = groupParent.copy(visibility = "direct")
+        val posts = mutableListOf<CreateStatusRequest>()
+        for (cached in listOf(false, true)) {
+            val target = CompletableDeferred<Result<TimelineStatus>>()
+            val repository = object : ScreenRepositoryFake() {
+                override fun getCachedStatus(session: AccountSession, statusId: String) = parent.takeIf { cached }
+                override suspend fun getTimelineStatus(session: AccountSession, timelineId: String) = target.await()
+                override suspend fun createStatus(session: AccountSession, request: CreateStatusRequest, idempotencyKey: String): Result<TimelineStatus> {
+                    posts += request
+                    return Result.success(testStatus())
+                }
+            }
+            val vm = model(repository, UserPreferencesStore(MemoryPreferences()))
+            runCurrent()
+            vm.onTextChanged(vm.uiState.value.text + "hello")
+            if (!cached) assertNull(vm.uiState.value.replyToStatus)
+            target.complete(Result.success(parent))
+            advanceUntilIdle()
+            vm.post()
+            advanceUntilIdle()
+        }
+        assertEquals(2, posts.size)
+        assertEquals(posts[0], posts[1])
+        assertEquals("parent", posts[0].replyToId)
+        assertEquals("direct", posts[0].visibility)
+        assertEquals("@alice@example.org @bob@other.example hello", posts[0].text)
+    }
+
+    @Test fun closingBeforeTheTargetLoadsRestoresUnfinishedReplyInitialization() = runTest(dispatcher) {
+        val target = CompletableDeferred<Result<TimelineStatus>>()
+        val posts = mutableListOf<CreateStatusRequest>()
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getTimelineStatus(session: AccountSession, timelineId: String) = target.await()
+            override suspend fun createStatus(session: AccountSession, request: CreateStatusRequest, idempotencyKey: String): Result<TimelineStatus> {
+                posts += request
+                return Result.success(testStatus())
+            }
+        }
+        val preferences = UserPreferencesStore(MemoryPreferences())
+        val vm = model(repository, preferences)
+        runCurrent()
+        vm.onTextChanged("buffered")
+        assertTrue(vm.retainInputThen { vm.viewModelScope.cancel() })
+
+        val reopened = model(repository, preferences)
+        runCurrent()
+        assertEquals("buffered", reopened.uiState.value.text)
+        assertFalse(reopened.uiState.value.isVisibilityInitialized)
+        reopened.post()
+        assertTrue(posts.isEmpty())
+        target.complete(Result.success(groupParent.copy(visibility = "direct")))
+        advanceUntilIdle()
+        assertEquals(PostVisibility.Direct, reopened.uiState.value.visibility)
+        reopened.post()
+        advanceUntilIdle()
+        assertEquals("direct", posts.single().visibility)
+        assertEquals("parent", posts.single().replyToId)
+        assertEquals("@alice@example.org @bob@other.example buffered", posts.single().text)
+    }
+
+    @Test fun savedDraftCanKeepAnExplicitVisibilityWhileRecipientsAreStillPending() = runTest(dispatcher) {
+        val target = CompletableDeferred<Result<TimelineStatus>>()
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getTimelineStatus(session: AccountSession, timelineId: String) = target.await()
+        }
+        val preferences = UserPreferencesStore(MemoryPreferences())
+        val vm = model(repository, preferences)
+        runCurrent()
+        vm.onTextChanged("saved")
+        vm.setVisibility(PostVisibility.Unlisted)
+        vm.saveDraft()
+        advanceUntilIdle()
+        val draft = preferences.drafts.first().single()
+        vm.restoreDraft(draft)
+        runCurrent()
+        assertEquals(PostVisibility.Unlisted, vm.uiState.value.visibility)
+        target.complete(Result.success(groupParent.copy(visibility = "direct")))
+        advanceUntilIdle()
+        assertEquals(PostVisibility.Unlisted, vm.uiState.value.visibility)
+        assertEquals("@alice@example.org @bob@other.example saved", vm.uiState.value.text)
+    }
+
+    @Test fun autoMentionsPreserveOverLimitInputAndAllowShorteningItBeforePosting() = runTest(dispatcher) {
+        val target = CompletableDeferred<Result<TimelineStatus>>()
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getTimelineStatus(session: AccountSession, timelineId: String) = target.await()
+            override suspend fun getComposerConfiguration(session: AccountSession) =
+                Result.success(ComposerConfiguration(maxCharacters = 30))
+        }
+        val vm = model(repository, UserPreferencesStore(MemoryPreferences()))
+        runCurrent()
+        vm.onTextChanged("Please keep the whole reply")
+        target.complete(Result.success(parent))
+        advanceUntilIdle()
+        val text = "@alice@example.org Please keep the whole reply"
+        assertEquals(text, vm.uiState.value.text)
+        assertFalse(vm.uiState.value.canSubmit)
+        vm.onTextChanged(text.dropLast(1))
+        assertEquals(text.dropLast(1), vm.uiState.value.text)
+        vm.onTextChanged("@alice@example.org Short")
+        assertTrue(vm.uiState.value.canSubmit)
+        assertEquals("parent", vm.uiState.value.replyToId)
     }
 
     @Test fun restoredReplyDraftKeepsSavedVisibilityAndRecipientsEvenWithEmptyText() = runTest(dispatcher) {
@@ -369,7 +476,7 @@ class ComposeReplyTest : ScreenViewModelTestBase() {
         assertEquals(PostVisibility.Public, vm.uiState.value.visibility)
     }
 
-    @Test fun failedReplyFetchReleasesVisibilityControlAndKeepsError() = runTest(dispatcher) {
+    @Test fun failedReplyFetchBlocksSendingUntilTheReferenceIsRemoved() = runTest(dispatcher) {
         val target = CompletableDeferred<Result<TimelineStatus>>()
         val repository = object : ScreenRepositoryFake() {
             override suspend fun getTimelineStatus(session: AccountSession, timelineId: String) = target.await()
@@ -377,12 +484,19 @@ class ComposeReplyTest : ScreenViewModelTestBase() {
         val vm = model(repository, UserPreferencesStore(MemoryPreferences()))
         runCurrent()
         assertFalse(vm.uiState.value.isVisibilityInitialized)
+        vm.onTextChanged("keep this reply")
+        assertFalse(vm.uiState.value.canSubmit)
         target.complete(Result.failure(IllegalStateException("offline")))
         advanceUntilIdle()
-        assertTrue(vm.uiState.value.isVisibilityInitialized)
-        assertEquals("offline", vm.uiState.value.errorMessage)
+        assertTrue(vm.uiState.value.replyTargetFailed)
+        assertFalse(vm.uiState.value.isVisibilityInitialized)
+        assertFalse(vm.uiState.value.canSubmit)
         assertEquals("parent", vm.uiState.value.replyToId)
-        vm.setVisibility(PostVisibility.Unlisted)
-        assertEquals(PostVisibility.Unlisted, vm.uiState.value.visibility)
+        vm.post()
+        assertNull(vm.uiState.value.errorMessage)
+        vm.clearReply()
+        assertFalse(vm.uiState.value.replyTargetFailed)
+        assertTrue(vm.uiState.value.canSubmit)
+        assertEquals("keep this reply", vm.uiState.value.text)
     }
 }
