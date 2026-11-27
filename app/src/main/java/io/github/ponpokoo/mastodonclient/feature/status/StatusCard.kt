@@ -363,6 +363,7 @@ internal fun StatusCard(
                     Spacer(Modifier.height(8.dp))
                     StatusLinkPreview(
                         card = card,
+                        hasMediaAttachments = status.mediaAttachments.isNotEmpty(),
                         thumbnailSize = displayPreferences.thumbnailSize,
                         onClick = { onOpenLink(card.url) },
                     )

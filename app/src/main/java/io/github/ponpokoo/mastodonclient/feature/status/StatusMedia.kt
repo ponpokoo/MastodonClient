@@ -396,20 +396,15 @@ private fun MediaHideButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
 @OptIn(ExperimentalFoundationApi::class)
 internal fun StatusLinkPreview(
     card: PreviewCard,
+    hasMediaAttachments: Boolean,
     thumbnailSize: ThumbnailSize = ThumbnailSize.Standard,
     onClick: () -> Unit,
 ) {
     var menuVisible by remember(card.url) { mutableStateOf(false) }
     val menuAnchor = remember { arrayOf(IntOffset.Zero) }
-    val imageUrl = card.imageUrl
-    var loadedAspectRatio by remember(imageUrl) { mutableStateOf<Float?>(null) }
-    var imageFailed by remember(imageUrl) { mutableStateOf(false) }
-    val effectiveRatio = loadedAspectRatio ?: card.aspectRatio
-    val hasImage = !imageUrl.isNullOrBlank() && !imageFailed
-    val useHeroLayout = hasImage &&
-        thumbnailSize == ThumbnailSize.Standard &&
-        effectiveRatio != null &&
-        effectiveRatio >= 1.25f
+    val imageUrl = card.imageUrl?.takeIf { it.isNotBlank() }
+    // Keep the image frame independent of decoding and load failures.
+    val heroRatio = card.aspectRatio?.takeIf { it.isFinite() && it >= 1.25f }?.coerceAtMost(2.5f)
 
     val host = remember(card.url) { extractPreviewHost(card.url) }
     val byline = card.byline.trim()
@@ -437,28 +432,35 @@ internal fun StatusLinkPreview(
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         when {
-            useHeroLayout -> {
-                val heroRatio = effectiveRatio.coerceIn(1.25f, 2.5f)
+            imageUrl != null && hasMediaAttachments -> {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PreviewCardTextColumn(
+                        card = card,
+                        metaLabel = metaLabel,
+                        isVideo = isVideo,
+                        modifier = Modifier.weight(1f),
+                        showDescription = false,
+                    )
+                    PreviewCardThumbnail(
+                        imageUrl = imageUrl,
+                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
+                        showPlayIcon = isVideo,
+                    )
+                }
+            }
+
+            imageUrl != null && thumbnailSize == ThumbnailSize.Standard && heroRatio != null -> {
                 Column(Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(heroRatio)
-                            .background(colors.surfaceContainerHigh),
+                            .aspectRatio(heroRatio),
                     ) {
-                        AsyncImage(
-                            model = imageUrl,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize().testTag("preview_card_image"),
-                            contentScale = ContentScale.Crop,
-                            onSuccess = {
-                                val image = it.result.image
-                                if (image.width > 0 && image.height > 0) {
-                                    loadedAspectRatio = image.width.toFloat() / image.height
-                                }
-                            },
-                            onError = { imageFailed = true },
-                        )
+                        PreviewCardThumbnail(imageUrl, Modifier.fillMaxSize())
                         if (pillLabel.isNotBlank()) {
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
@@ -521,49 +523,20 @@ internal fun StatusLinkPreview(
                 }
             }
 
-            hasImage -> {
+            imageUrl != null -> {
                 val thumbWidth = if (thumbnailSize == ThumbnailSize.Compact) 80.dp else 104.dp
                 val minThumbHeight = if (thumbnailSize == ThumbnailSize.Compact) 76.dp else 96.dp
                 Row(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 ) {
-                    Box(
+                    PreviewCardThumbnail(
+                        imageUrl = imageUrl,
                         modifier = Modifier
                             .width(thumbWidth)
                             .fillMaxHeight()
-                            .heightIn(min = minThumbHeight)
-                            .background(colors.surfaceContainerHigh),
-                    ) {
-                        AsyncImage(
-                            model = imageUrl,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize().testTag("preview_card_image"),
-                            contentScale = ContentScale.Crop,
-                            onSuccess = {
-                                val image = it.result.image
-                                if (image.width > 0 && image.height > 0) {
-                                    loadedAspectRatio = image.width.toFloat() / image.height
-                                }
-                            },
-                            onError = { imageFailed = true },
-                        )
-                        if (isVideo) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .size(30.dp)
-                                    .background(Color(0xFF18181E).copy(alpha = 0.65f), CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.PlayCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = Color.White,
-                                )
-                            }
-                        }
-                    }
+                            .heightIn(min = minThumbHeight),
+                        showPlayIcon = isVideo,
+                    )
                     Box(Modifier.fillMaxHeight().width(1.dp).background(dividerColor))
                     PreviewCardTextColumn(
                         card = card,
@@ -615,12 +588,54 @@ internal fun StatusLinkPreview(
 }
 
 @Composable
+private fun PreviewCardThumbnail(
+    imageUrl: String,
+    modifier: Modifier,
+    showPlayIcon: Boolean = false,
+) {
+    var imageFailed by remember(imageUrl) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.background(colors.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().testTag("preview_card_image"),
+            contentScale = ContentScale.Crop,
+            onLoading = { imageFailed = false },
+            onError = { imageFailed = true },
+        )
+        if (showPlayIcon) {
+            Box(
+                modifier = Modifier.size(30.dp)
+                    .background(Color(0xFF18181E).copy(alpha = 0.65f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.PlayCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = Color.White,
+                )
+            }
+        } else if (imageFailed) {
+            Icon(
+                imageVector = Icons.Outlined.Link,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = colors.primary,
+            )
+        }
+    }
+}
+
+@Composable
 private fun PreviewCardTextColumn(
     card: PreviewCard,
     metaLabel: String,
     isVideo: Boolean,
     modifier: Modifier = Modifier,
     showLeadingIcon: Boolean = true,
+    showDescription: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
@@ -664,7 +679,7 @@ private fun PreviewCardTextColumn(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        if (card.description.isNotBlank()) {
+        if (showDescription && card.description.isNotBlank()) {
             Text(
                 text = card.description,
                 style = MaterialTheme.typography.bodySmall,

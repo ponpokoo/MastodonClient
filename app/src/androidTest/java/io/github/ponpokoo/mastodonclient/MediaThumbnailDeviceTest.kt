@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -33,6 +34,10 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.intercept.Interceptor
 import io.github.ponpokoo.mastodonclient.core.preferences.ThumbnailSize
 import io.github.ponpokoo.mastodonclient.core.preferences.ThemeMode
 import io.github.ponpokoo.mastodonclient.core.preferences.TimelineDisplayPreferences
@@ -48,6 +53,7 @@ import io.github.ponpokoo.mastodonclient.ui.theme.MastodonClientTheme
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -455,37 +461,121 @@ class MediaThumbnailDeviceTest {
     }
 
     @Test
-    fun urlThumbnailUsesDecodedDimensionsAndStillOpensTheUrl() {
-        val portrait = image(120, 600)
-        val landscape = image(600, 120)
-        val card = mutableStateOf(PreviewCard("https://example.com", "Preview", "Summary", "link", "",
-            portrait, aspectRatio = null))
+    fun urlPreviewSwitchesWithAttachmentsInTimelineAndDetail() {
+        val thumbnail = image(320, 160)
+        val preview = PreviewCard("https://example.com/article", "Preview", "Summary", "link", "Publisher",
+            thumbnail, aspectRatio = 2f)
+        val post = mutableStateOf(status().copy(previewCard = preview))
+        val detail = mutableStateOf(false)
         val opened = AtomicReference<String>()
+        val postClicks = AtomicInteger()
         rule.setContent {
             MaterialTheme {
-                Box(Modifier.width(360.dp)) {
-                    StatusCard(status().copy(previewCard = card.value), onStatusClick = null,
-                        onUnavailableAction = {}, onOpenLink = opened::set)
+                Column(Modifier.width(360.dp).verticalScroll(rememberScrollState())) {
+                    StatusCard(post.value, onStatusClick = { postClicks.incrementAndGet() },
+                        onUnavailableAction = {}, onOpenLink = opened::set,
+                        fullWidthContent = detail.value, collapseLongContent = !detail.value)
                 }
             }
         }
         val cardNode = rule.onNodeWithTag("preview_card")
-        val node = rule.onNodeWithTag("preview_card_image", useUnmergedTree = true)
-        rule.waitUntil(10_000) {
-            val cardBounds = cardNode.fetchSemanticsNode().boundsInRoot
-            val imageBounds = node.fetchSemanticsNode().boundsInRoot
-            imageBounds.width > 0f && imageBounds.width < cardBounds.width * 0.6f
+        val imageNode = rule.onNodeWithTag("preview_card_image", useUnmergedTree = true)
+        val title = rule.onNodeWithText(preview.title, useUnmergedTree = true)
+        val summary = rule.onNodeWithText(preview.description, useUnmergedTree = true)
+        val hero = cardNode.fetchSemanticsNode().boundsInRoot
+        assertEquals(hero.width, imageNode.fetchSemanticsNode().boundsInRoot.width, 1f)
+        summary.assertExists()
+
+        for (fullWidth in listOf(false, true)) {
+            for (type in listOf("image", "video", "gifv", "audio")) {
+                rule.runOnIdle {
+                    detail.value = fullWidth
+                    post.value = post.value.copy(mediaAttachments = listOf(
+                        attachment(thumbnail).copy(type = type, aspectRatio = 2f),
+                    ))
+                }
+                cardNode.performScrollTo()
+                val imageBounds = imageNode.fetchSemanticsNode().boundsInRoot
+                assertTrue(title.fetchSemanticsNode().boundsInRoot.right <= imageBounds.left)
+                assertEquals(imageBounds.width, imageBounds.height, 1f)
+                assertTrue(cardNode.fetchSemanticsNode().boundsInRoot.height < hero.height)
+                rule.onNodeWithText("Publisher · example.com", useUnmergedTree = true).assertExists()
+                summary.assertDoesNotExist()
+            }
         }
-        rule.runOnIdle { card.value = card.value.copy(imageUrl = landscape, aspectRatio = 0.2f) }
-        rule.waitUntil(10_000) {
-            val cardBounds = cardNode.fetchSemanticsNode().boundsInRoot
-            val imageBounds = node.fetchSemanticsNode().boundsInRoot
-            imageBounds.width >= cardBounds.width - 4f
+
+        imageNode.performTouchInput { click() }
+        assertEquals(preview.url, opened.getAndSet(null))
+        title.performTouchInput { click() }
+        assertEquals(preview.url, opened.get())
+        assertEquals(0, postClicks.get())
+
+        rule.runOnIdle { post.value = post.value.copy(previewCard = preview.copy(imageUrl = null)) }
+        imageNode.assertDoesNotExist()
+        summary.assertExists()
+    }
+
+    @Test
+    @OptIn(DelicateCoilApi::class)
+    fun urlThumbnailKeepsItsFrameWhenDecodingSucceedsOrFails() {
+        val thumbnail = image(320, 160)
+        val missingThumbnail = "$thumbnail-missing"
+        val startLoad = CompletableDeferred<Unit>()
+        val startFailedLoad = CompletableDeferred<Unit>()
+        val failedLoad = CompletableDeferred<Unit>()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val previousLoader = SingletonImageLoader.get(context)
+        val loader = ImageLoader.Builder(context).components {
+            add(Interceptor { chain ->
+                when (chain.request.data) {
+                    thumbnail -> startLoad.await()
+                    missingThumbnail -> startFailedLoad.await()
+                }
+                chain.proceed().also {
+                    if (chain.request.data == missingThumbnail) failedLoad.complete(Unit)
+                }
+            })
+        }.build()
+        val preview = mutableStateOf(PreviewCard("https://example.com", "Preview", "Summary", "link", "",
+            thumbnail, aspectRatio = null))
+        val compact = mutableStateOf(false)
+        try {
+            SingletonImageLoader.setUnsafe(loader)
+            rule.setContent {
+                MaterialTheme {
+                    val attachments = if (compact.value) listOf(MediaAttachment(
+                        "attached", "image", null, null, null, aspectRatio = 2f,
+                    )) else emptyList()
+                    StatusCard(status(attachments).copy(previewCard = preview.value), onStatusClick = null,
+                        onUnavailableAction = {})
+                }
+            }
+            val cardNode = rule.onNodeWithTag("preview_card")
+            val imageNode = rule.onNodeWithTag("preview_card_image", useUnmergedTree = true)
+            val pendingBounds = cardNode.getUnclippedBoundsInRoot()
+            val pendingImageBounds = imageNode.getUnclippedBoundsInRoot()
+            startLoad.complete(Unit)
+            rule.waitUntil(10_000) {
+                val pixels = imageNode.captureToImage().toPixelMap()
+                pixels[pixels.width / 2, pixels.height / 2] == Color.Blue
+            }
+            assertEquals(pendingBounds, cardNode.getUnclippedBoundsInRoot())
+            assertEquals(pendingImageBounds, imageNode.getUnclippedBoundsInRoot())
+
+            rule.runOnIdle {
+                compact.value = true
+                preview.value = preview.value.copy(imageUrl = missingThumbnail, aspectRatio = 2f)
+            }
+            val failedBounds = cardNode.getUnclippedBoundsInRoot()
+            val failedImageBounds = imageNode.getUnclippedBoundsInRoot()
+            startFailedLoad.complete(Unit)
+            rule.waitUntil(10_000) { failedLoad.isCompleted }
+            assertEquals(failedBounds, cardNode.getUnclippedBoundsInRoot())
+            assertEquals(failedImageBounds, imageNode.getUnclippedBoundsInRoot())
+        } finally {
+            SingletonImageLoader.setUnsafe(previousLoader)
+            loader.shutdown()
         }
-        waitForRatio(node, 2.5f)
-        // The image remains part of the clickable URL card.
-        node.performClick()
-        assertEquals(card.value.url, opened.get())
     }
 
     @Test
