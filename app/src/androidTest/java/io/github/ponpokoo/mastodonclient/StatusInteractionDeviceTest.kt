@@ -460,6 +460,43 @@ class StatusInteractionDeviceTest {
     }
 
     @Test
+    fun contentWarningUsesCompactSingleRowForShortTextAndStacksLongText() {
+        val spoiler = mutableStateOf("映画の結末")
+        showContent {
+            MaterialTheme {
+                Box(Modifier.width(360.dp)) {
+                    StatusCard(
+                        status = status().copy(
+                            spoilerText = spoiler.value,
+                            contentHtml = "<p>本文</p>",
+                        ),
+                        onStatusClick = null,
+                        onUnavailableAction = {},
+                    )
+                }
+            }
+        }
+
+        val shortBadge = composeRule.onNodeWithText("CW", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val shortText = composeRule.onNodeWithText("映画の結末", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val shortToggle = composeRule.onNodeWithText("内容を表示", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(shortText.left >= shortBadge.right)
+        assertTrue(shortText.right <= shortToggle.left)
+        assertTrue(shortText.top < shortToggle.bottom && shortText.bottom > shortToggle.top)
+
+        val longWarning = "これは長めの内容警告テキストで二段レイアウトに切り替わります"
+        composeRule.runOnIdle { spoiler.value = longWarning }
+        val longBadge = composeRule.onNodeWithText("CW", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val longText = composeRule.onNodeWithText(longWarning, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val longToggle = composeRule.onNodeWithText("内容を表示", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(longText.top >= longBadge.bottom)
+        assertTrue(longText.top >= longToggle.bottom)
+
+        composeRule.onNodeWithText("内容を表示").performClick()
+        composeRule.onNodeWithText("本文").assertExists()
+    }
+
+    @Test
     fun reactionsWrapOntoMultipleRows() {
         showContent {
             MaterialTheme {

@@ -11,6 +11,11 @@ import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
 import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsUiState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -48,6 +53,7 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -475,6 +481,7 @@ private fun NotificationHeader(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NotificationStatusQuote(
     status: TimelineStatus,
@@ -538,10 +545,50 @@ private fun NotificationStatusQuote(
                     fontSize = preferences.fontSize.spValue(),
                     lineHeight = preferences.lineHeightSp().sp,
                 ),
+                nested = true,
             )
             if (!visible) return@Column
+            val quoteBody: @Composable () -> Unit = {
+                CustomEmojiText(
+                    text = plainContent,
+                    emojis = status.customEmojis,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = preferences.fontSize.spValue(),
+                        lineHeight = preferences.lineHeightSp().sp,
+                    ),
+                )
+                if (status.mediaAttachments.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.padding(top = 6.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Image,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                "添付 ${status.mediaAttachments.size}件",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
             if (status.spoilerText.isNotBlank()) {
-                ContentWarning(expanded = cwRevealed, onToggle = { cwOverride = !cwRevealed }) {
+                ContentWarning(
+                    expanded = cwRevealed,
+                    onToggle = { cwOverride = !cwRevealed },
+                    nested = true,
+                ) {
                     CustomEmojiText(
                         text = status.spoilerText,
                         emojis = status.customEmojis,
@@ -552,40 +599,24 @@ private fun NotificationStatusQuote(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                if (!cwRevealed) return@Column
-            }
-            CustomEmojiText(
-                text = plainContent,
-                emojis = status.customEmojis,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = preferences.fontSize.spValue(),
-                    lineHeight = preferences.lineHeightSp().sp,
-                ),
-            )
-            if (status.mediaAttachments.isNotEmpty()) {
-                Surface(
-                    modifier = Modifier.padding(top = 6.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                val motionScheme = MaterialTheme.motionScheme
+                AnimatedVisibility(
+                    visible = cwRevealed,
+                    enter = expandVertically(
+                        animationSpec = motionScheme.fastSpatialSpec(),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
+                    exit = shrinkVertically(
+                        animationSpec = motionScheme.fastSpatialSpec(),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Image,
-                            contentDescription = null,
-                            modifier = Modifier.size(13.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "添付 ${status.mediaAttachments.size}件",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Column(Modifier.fillMaxWidth()) {
+                        quoteBody()
                     }
                 }
+            } else {
+                quoteBody()
             }
         }
     }

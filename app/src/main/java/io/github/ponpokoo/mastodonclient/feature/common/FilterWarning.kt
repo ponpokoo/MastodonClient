@@ -16,6 +16,7 @@ internal fun FilterWarning(
     onToggle: () -> Unit,
     media: Boolean = false,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    nested: Boolean = false,
 ) {
     ContentWarning(
         expanded = expanded,
@@ -24,6 +25,7 @@ internal fun FilterWarning(
         toggleModifier = Modifier.testTag("filter_reveal"),
         showLabel = if (media) "メディアを表示" else "内容を表示",
         hideLabel = if (media) "メディアを隠す" else "内容を隠す",
+        nested = nested,
     ) {
         Text(
             "フィルター：" + filters.joinToString("、") { it.title.ifBlank { "名前なし" } },

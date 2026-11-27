@@ -2,9 +2,14 @@ package io.github.ponpokoo.mastodonclient.feature.status
 
 import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
@@ -113,7 +118,7 @@ internal val LocalReactionListOpener = staticCompositionLocalOf<((String, EmojiR
 internal val LocalFavouriteListOpener = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
 @Composable
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 internal fun StatusCard(
     status: TimelineStatus,
     onStatusClick: ((String) -> Unit)?,
@@ -309,47 +314,45 @@ internal fun StatusCard(
                     )
                 }
             }
-            if (contentExpanded && status.contentHtml.isNotBlank()) {
-                val body: @Composable (Int, ((TextLayoutResult) -> Unit)?) -> Unit = { maxLines, onLayout ->
-                    StatusContentText(
-                        contentHtml = status.contentHtml,
-                        customEmojis = status.customEmojis,
-                        modifier = Modifier.padding(top = if (status.spoilerText.isBlank()) 4.dp else 0.dp),
-                        emojiHeight = 24.dp,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = displayPreferences.fontSize.spValue(),
-                            lineHeight = displayPreferences.lineHeightSp().sp,
-                        ),
-                        onLinkClick = { link ->
-                            val accountId = status.mentionedAccountIdFor(link)
-                            if (accountId != null && onAuthorClick != null) onAuthorClick(accountId)
-                            else onOpenLink(link)
-                        },
-                        onNonLinkClick = onStatusClick?.let { { it(status.statusId) } },
-                        maxLines = maxLines,
-                        onTextLayout = onLayout,
-                        enableSelection = enableBodySelection,
-                    )
-                }
-                if (collapseLongContent && status.spoilerText.isBlank()) {
-                    key(reading.transientSessionKey, status.filterScope, status.timelineId, status.statusId, status.contentHtml) {
-                        CollapsibleStatusBody(
-                            accountKey = reading.transientSessionKey,
-                            filterScope = status.filterScope,
-                            timelineId = status.timelineId,
-                            statusId = status.statusId,
+            val bodyContent: @Composable () -> Unit = {
+                if (status.contentHtml.isNotBlank()) {
+                    val body: @Composable (Int, ((TextLayoutResult) -> Unit)?) -> Unit = { maxLines, onLayout ->
+                        StatusContentText(
                             contentHtml = status.contentHtml,
-                        ) { maxLines, onLayout -> body(maxLines, onLayout) }
+                            customEmojis = status.customEmojis,
+                            modifier = Modifier.padding(top = if (status.spoilerText.isBlank()) 4.dp else 0.dp),
+                            emojiHeight = 24.dp,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = displayPreferences.fontSize.spValue(),
+                                lineHeight = displayPreferences.lineHeightSp().sp,
+                            ),
+                            onLinkClick = { link ->
+                                val accountId = status.mentionedAccountIdFor(link)
+                                if (accountId != null && onAuthorClick != null) onAuthorClick(accountId)
+                                else onOpenLink(link)
+                            },
+                            onNonLinkClick = onStatusClick?.let { { it(status.statusId) } },
+                            maxLines = maxLines,
+                            onTextLayout = onLayout,
+                            enableSelection = enableBodySelection,
+                        )
                     }
-                } else body(Int.MAX_VALUE, null)
-            }
-            if (contentExpanded) {
+                    if (collapseLongContent && status.spoilerText.isBlank()) {
+                        key(reading.transientSessionKey, status.filterScope, status.timelineId, status.statusId, status.contentHtml) {
+                            CollapsibleStatusBody(
+                                accountKey = reading.transientSessionKey,
+                                filterScope = status.filterScope,
+                                timelineId = status.timelineId,
+                                statusId = status.statusId,
+                                contentHtml = status.contentHtml,
+                            ) { maxLines, onLayout -> body(maxLines, onLayout) }
+                        }
+                    } else body(Int.MAX_VALUE, null)
+                }
                 status.poll?.let { poll ->
                     Spacer(Modifier.height(8.dp))
                     PollCard(poll, onVote = onVotePoll, voting = isVotingPoll)
                 }
-            }
-            if (contentExpanded) {
                 StatusMediaSection(
                     status = status,
                     state = mediaState,
@@ -357,8 +360,6 @@ internal fun StatusCard(
                     onMediaClick = onMediaClick,
                     useTimelineImagePreviews = useTimelineImagePreviews,
                 )
-            }
-            if (contentExpanded) {
                 status.previewCard?.let { card ->
                     Spacer(Modifier.height(8.dp))
                     StatusLinkPreview(
@@ -368,6 +369,26 @@ internal fun StatusCard(
                         onClick = { onOpenLink(card.url) },
                     )
                 }
+            }
+            if (status.spoilerText.isNotBlank()) {
+                val motionScheme = MaterialTheme.motionScheme
+                AnimatedVisibility(
+                    visible = contentExpanded,
+                    enter = expandVertically(
+                        animationSpec = motionScheme.fastSpatialSpec(),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
+                    exit = shrinkVertically(
+                        animationSpec = motionScheme.fastSpatialSpec(),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        bodyContent()
+                    }
+                }
+            } else {
+                bodyContent()
             }
             if (displayPreferences.showReactions && status.reactions.isNotEmpty()) {
                 val imageUrls = remember(status.reactions) {

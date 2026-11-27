@@ -1,9 +1,13 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,23 +16,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -89,7 +97,23 @@ internal fun StartupGuide(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 updateNotice.highlights.forEach { highlight ->
-                    Text(highlight, style = MaterialTheme.typography.bodyLarge)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 8.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                        Text(
+                            highlight,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -115,6 +139,7 @@ private fun WelcomeGuideDialog(
     onTheme: () -> Unit,
     onUsageGuide: () -> Unit,
 ) {
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     GuideDialog(
         title = "Nagisaへようこそ",
         dialogTag = "welcome_guide",
@@ -122,25 +147,46 @@ private fun WelcomeGuideDialog(
         dismissTag = "welcome_start",
         onDismiss = onDismiss,
     ) {
-        Text("Push通知は設定からオンにしてください", style = MaterialTheme.typography.bodyLarge)
-        GuideLink("通知を設定する", "welcome_notifications", onNotifications)
+        Text(
+            "Push通知は設定からオンにしてください",
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(Modifier.height(2.dp))
         Text(
             "アカウント・サーバーごとに対応が異なります。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(16.dp))
-        Text("文字サイズやテーマを調整できます", style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(4.dp))
+        GuideLink("通知を設定する", "welcome_notifications", onNotifications)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = dividerColor)
+
+        Text(
+            "文字サイズやテーマを調整できます",
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GuideLink("文字サイズ", "welcome_text_size", onTextSize)
             GuideLink("テーマ", "welcome_theme", onTheme)
         }
-        Spacer(Modifier.height(12.dp))
-        Text("使い方のQ＆Aは以下のサイトで確認できます", style = MaterialTheme.typography.bodyLarge)
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = dividerColor)
+
+        Text(
+            "使い方のQ＆Aは以下のサイトで確認できます",
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(Modifier.height(4.dp))
         GuideLink("使い方を見る", "welcome_usage", onUsageGuide, external = true)
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GuideDialog(
     title: String,
@@ -156,25 +202,38 @@ private fun GuideDialog(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier.fillMaxWidth().testTag(dialogTag),
         ) {
-            Column(Modifier.padding(24.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(20.dp))
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(16.dp))
                 // Keep the completion action reachable on small screens and with large system fonts.
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     content()
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp).testTag(dismissTag),
+                    shapes = ButtonDefaults.shapes(
+                        shape = CircleShape,
+                        pressedShape = RoundedCornerShape(12.dp),
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag(dismissTag),
                 ) {
-                    Text(dismissLabel)
+                    Text(
+                        dismissLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GuideLink(
     label: String,
@@ -183,13 +242,27 @@ private fun GuideLink(
     modifier: Modifier = Modifier,
     external: Boolean = false,
 ) {
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).testTag(tag)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.width(4.dp))
-        Icon(
-            if (external) Icons.AutoMirrored.Outlined.OpenInNew else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = if (external) "サイトを開く" else null,
-            modifier = Modifier.size(18.dp),
-        )
+    FilledTonalButton(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(
+            shape = CircleShape,
+            pressedShape = RoundedCornerShape(10.dp),
+        ),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+        modifier = modifier.heightIn(min = 36.dp).testTag(tag),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        if (external) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                Icons.AutoMirrored.Outlined.OpenInNew,
+                contentDescription = "サイトを開く",
+                modifier = Modifier.size(15.dp),
+            )
+        }
     }
 }

@@ -486,17 +486,22 @@ class MediaThumbnailDeviceTest {
         assertEquals(hero.width, imageNode.fetchSemanticsNode().boundsInRoot.width, 1f)
         summary.assertExists()
 
+        rule.runOnIdle { post.value = post.value.copy(previewCard = preview.copy(aspectRatio = 1f)) }
+        assertTrue(imageNode.fetchSemanticsNode().boundsInRoot.right <= title.fetchSemanticsNode().boundsInRoot.left)
+        summary.assertExists()
+
         for (fullWidth in listOf(false, true)) {
             for (type in listOf("image", "video", "gifv", "audio")) {
                 rule.runOnIdle {
                     detail.value = fullWidth
-                    post.value = post.value.copy(mediaAttachments = listOf(
-                        attachment(thumbnail).copy(type = type, aspectRatio = 2f),
-                    ))
+                    post.value = post.value.copy(
+                        previewCard = preview,
+                        mediaAttachments = listOf(attachment(thumbnail).copy(type = type, aspectRatio = 2f)),
+                    )
                 }
                 cardNode.performScrollTo()
                 val imageBounds = imageNode.fetchSemanticsNode().boundsInRoot
-                assertTrue(title.fetchSemanticsNode().boundsInRoot.right <= imageBounds.left)
+                assertTrue(imageBounds.right <= title.fetchSemanticsNode().boundsInRoot.left)
                 assertEquals(imageBounds.width, imageBounds.height, 1f)
                 assertTrue(cardNode.fetchSemanticsNode().boundsInRoot.height < hero.height)
                 rule.onNodeWithText("Publisher · example.com", useUnmergedTree = true).assertExists()
