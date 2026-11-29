@@ -71,6 +71,7 @@ import io.github.ponpokoo.mastodonclient.feature.detail.StatusAccountsDialog
 import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostScreen
 import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostViewModel
 import io.github.ponpokoo.mastodonclient.feature.compose.IncomingShareBus
+import io.github.ponpokoo.mastodonclient.feature.web.PostLinkViewModel
 import io.github.ponpokoo.mastodonclient.feature.web.WebLinkLauncher
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
@@ -294,6 +295,17 @@ fun AppNavigation(
     var detailSeed by remember(mainSessionModel) { mutableStateOf<Pair<String, StatusDetailSeed>?>(null) }
     val navigationJson = remember { Json { ignoreUnknownKeys = true; explicitNulls = false } }
     val openLinksInApp by preferences.openLinksInApp.collectAsStateWithLifecycle(initialValue = true)
+    val postLinks = timelineEntry?.let { entry ->
+        viewModel<PostLinkViewModel>(viewModelStoreOwner = entry, factory = ScreenViewModelFactory {
+            PostLinkViewModel(timelineRepository, requireNotNull(mainSessionModel).browsing)
+        })
+    }
+    androidx.compose.runtime.DisposableEffect(postLinks, currentBackStackEntry?.id) {
+        onDispose { postLinks?.cancelLookup() }
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        postLinks?.cancelLookup()
+    }
     val appPreferences by preferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
     val incomingShare by IncomingShareBus.share.collectAsStateWithLifecycle()
     val composerModels = remember { mutableMapOf<String, ComposePostViewModel>() }
@@ -315,6 +327,7 @@ fun AppNavigation(
             val tagIndex = uri.pathSegments.indexOf("tags")
             val hashtag = uri.pathSegments.getOrNull(tagIndex + 1)
             if (uri.isYouTubeUrl()) {
+                postLinks?.cancelLookup()
                 val openYoutube = Intent(Intent.ACTION_VIEW, uri)
                     .setPackage("com.google.android.youtube")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -326,11 +339,19 @@ fun AppNavigation(
                     )
                 }
             } else if (tagIndex >= 0 && !hashtag.isNullOrBlank()) {
+                postLinks?.cancelLookup()
                 navController.openHashtag(hashtag)
             } else {
-                if (!webLinkLauncher.open(uri, inApp = openLinksInApp)) {
-                    Toast.makeText(browserContext, "リンクを開けるブラウザーが見つかりません", Toast.LENGTH_SHORT).show()
+                val sourceEntryId = navController.currentBackStackEntry?.id
+                val openResolvedLink: (String?) -> Unit = result@{ statusId ->
+                    if (navController.currentBackStackEntry?.id != sourceEntryId) return@result
+                    if (statusId != null) {
+                        navController.navigate(Route.StatusDetail(statusId))
+                    } else if (!webLinkLauncher.open(uri, inApp = openLinksInApp, preferNonBrowser = true)) {
+                        Toast.makeText(browserContext, "リンクを開けるブラウザーが見つかりません", Toast.LENGTH_SHORT).show()
+                    }
                 }
+                if (postLinks != null) postLinks.resolve(url, openResolvedLink) else openResolvedLink(null)
             }
         }
     }

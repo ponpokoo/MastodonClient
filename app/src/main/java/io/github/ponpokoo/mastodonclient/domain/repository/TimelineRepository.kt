@@ -196,6 +196,9 @@ interface TimelineRepository : ServerAccountSettingsRepository {
     ): Result<SearchPage> =
         Result.failure(UnsupportedOperationException("検索は未対応です"))
 
+    /** Resolves a post URL to its ID on the selected account's server. */
+    suspend fun resolveStatusUrl(session: AccountSession, url: String): Result<String?> = Result.success(null)
+
     fun observeUserStream(session: AccountSession): Flow<TimelineStreamEvent> = emptyFlow()
 
     suspend fun getStatusDetail(session: AccountSession, statusId: String): Result<StatusDetail> =

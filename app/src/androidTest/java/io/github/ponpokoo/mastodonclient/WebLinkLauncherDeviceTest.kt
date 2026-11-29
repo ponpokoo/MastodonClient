@@ -4,15 +4,50 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.filters.SdkSuppress
 import io.github.ponpokoo.mastodonclient.feature.web.WebLinkLauncher
 import org.junit.Assert.*
 import org.junit.Test
 
 class WebLinkLauncherDeviceTest {
+    @Test
+    @SdkSuppress(minSdkVersion = 30)
+    fun postLinksOpenInTheAndroidAppBeforeLookingUpCustomTabs() {
+        for (url in listOf("https://x.com/fixture/status/123", "https://twitter.com/fixture/status/123")) {
+            val context = RecordingContext()
+            val launcher = WebLinkLauncher(context) { error("App handled the link") }
+            assertTrue(launcher.open(url.toUri(), inApp = true, preferNonBrowser = true))
+            val intent = context.intents.single()
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals(url, intent.dataString)
+            assertTrue(intent.hasCategory(Intent.CATEGORY_BROWSABLE))
+            assertTrue(intent.flags and Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER != 0)
+            assertNull(intent.`package`)
+        }
+    }
+
+    @Test
+    fun postLinksUseBrowserPreferencesWhenTheAndroidAppIsUnavailable() {
+        val url = "https://example.org/notes/article?from=post#text"
+        for (inApp in listOf(true, false)) {
+            val context = RecordingContext { intent ->
+                if (intent.flags and Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER != 0) throw ActivityNotFoundException()
+            }
+            val launcher = WebLinkLauncher(context) { "test.browser" }
+            assertTrue(launcher.open(url.toUri(), inApp, preferNonBrowser = true))
+            assertEquals(if (Build.VERSION.SDK_INT >= 30) 2 else 1, context.intents.size)
+            assertTrue(context.intents.all { it.dataString == url })
+            val browser = context.intents.last()
+            assertEquals(inApp, browser.hasExtra(CustomTabsIntent.EXTRA_SESSION))
+            assertEquals(0, browser.flags and Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER)
+        }
+    }
+
     @Test
     fun explicitBrowserActionRestrictsResolutionAndPreservesTheOriginalUrl() {
         val context = RecordingContext()

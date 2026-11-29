@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
@@ -24,8 +25,15 @@ internal class WebLinkLauncher(
         }
     }
 
-    fun open(uri: Uri, inApp: Boolean): Boolean {
+    fun open(uri: Uri, inApp: Boolean, preferNonBrowser: Boolean = false): Boolean {
         if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.host.isNullOrBlank()) return false
+
+        if (preferNonBrowser && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+                .addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER)
+            if (tryStart { context.startActivity(intent) }) return true
+        }
 
         if (inApp) {
             val browserPackage = customTabsPackage()

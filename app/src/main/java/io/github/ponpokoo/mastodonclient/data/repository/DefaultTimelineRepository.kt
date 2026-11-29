@@ -747,6 +747,17 @@ class DefaultTimelineRepository(
         session: AccountSession, query: String, target: SearchTarget, offset: Int, limit: Int,
     ): Result<SearchPage> = loadSearchPage(apiClientFactory, { cacheStatus(session, it) }, session, query, target, offset, limit)
 
+    override suspend fun resolveStatusUrl(session: AccountSession, url: String): Result<String?> = requestResult {
+        val status = apiClientFactory.createForSearch(session.instanceUrl, session.accessToken)
+            .search(url, type = "statuses", resolve = true)
+            .statuses.singleOrNull()?.takeIf { it.id.isNotBlank() }
+        currentCoroutineContext().ensureActive()
+        status?.let {
+            cacheStatus(session, it.toDomain())
+            it.id
+        }
+    }
+
     override suspend fun getExplore(session: AccountSession, feed: ExploreFeed, cursor: String?, limit: Int): Result<ExplorePage> =
         loadExplorePage(apiClientFactory, { cacheStatus(session, it) }, session, feed, cursor, limit)
 
