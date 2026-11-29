@@ -74,7 +74,7 @@ class WelcomeGuideDeviceTest {
         rule.onNodeWithTag("update_notice").assertDoesNotExist()
     }
 
-    private val currentNotice = AppUpdateNotice(BuildConfig.VERSION_CODE, listOf(R.string.update_notice_v40_material_design))
+    private val currentNotice = AppUpdateNotice(BuildConfig.VERSION_CODE, listOf(R.string.update_notice_v41_english_localization))
 
     @Test fun upgradeShowsOnlyTheCurrentNoticeUntilDismissed() {
         runBlocking { store.completeWelcomeGuide(BuildConfig.VERSION_CODE - 2) }
