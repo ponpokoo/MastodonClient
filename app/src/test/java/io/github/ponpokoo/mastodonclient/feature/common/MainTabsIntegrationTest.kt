@@ -209,7 +209,7 @@ class MainTabsIntegrationTest : ScreenViewModelTestBase() {
         advanceUntilIdle()
         assertFalse(timeline.uiState.value.statuses.single().favourited)
         assertEquals(0L, timeline.uiState.value.statuses.single().favouritesCount)
-        assertEquals("network failed", actions.uiState.value.actionMessage)
+        assertEquals(UiMessage.Raw("network failed"), actions.uiState.value.actionMessage)
     }
 
     @Test fun statusActionsUpdateAllTabsAndKeepBoostIdentity() = runTest(dispatcher) {

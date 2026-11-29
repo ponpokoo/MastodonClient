@@ -10,7 +10,7 @@ class AppMaintenanceDataSource(context: Context) {
     private val appContext = context.applicationContext
     @Suppress("DEPRECATION")
     private val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-    val versionName: String = packageInfo.versionName ?: "不明"
+    val versionName: String? = packageInfo.versionName
     val versionCode: Long = PackageInfoCompat.getLongVersionCode(packageInfo)
 
     suspend fun clearImageCache() = withContext(Dispatchers.IO) {

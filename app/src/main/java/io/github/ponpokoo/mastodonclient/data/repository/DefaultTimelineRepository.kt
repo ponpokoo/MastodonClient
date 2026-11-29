@@ -1,5 +1,11 @@
 package io.github.ponpokoo.mastodonclient.data.repository
 
+import io.github.ponpokoo.mastodonclient.domain.model.UnsupportedTimelineOperation
+import io.github.ponpokoo.mastodonclient.domain.model.TimelineOperationFailure
+import io.github.ponpokoo.mastodonclient.domain.model.TimelineOperationConflict
+import io.github.ponpokoo.mastodonclient.domain.model.InvalidTimelineOperation
+import io.github.ponpokoo.mastodonclient.domain.model.HomeTimelineLoadFailure
+import io.github.ponpokoo.mastodonclient.domain.model.HomeTimelineLoadException
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -147,10 +153,10 @@ class DefaultTimelineRepository(
         val api = apiClientFactory.create(session.instanceUrl, session.accessToken)
         val response = if (kind == io.github.ponpokoo.mastodonclient.domain.model.ModerationListKind.Mutes) api.getMutes(maxId) else api.getBlocks(maxId)
         if (!response.isSuccessful) throw HttpException(response)
-        val accounts = requireNotNull(response.body()) { "一覧の応答が空です" }
+        val accounts = response.body() ?: throw InvalidTimelineOperation(TimelineOperationFailure.EmptyAccountList)
         val relationships = if (accounts.isEmpty()) emptyMap() else api.getRelationships(accounts.map { it.id }).associateBy { it.id }
         io.github.ponpokoo.mastodonclient.domain.model.ModerationAccountsPage(accounts.map { account ->
-            val relation = requireNotNull(relationships[account.id]) { "関係状態を取得できませんでした" }.toDomain()
+            val relation = (relationships[account.id] ?: throw InvalidTimelineOperation(TimelineOperationFailure.MissingRelationship)).toDomain()
             io.github.ponpokoo.mastodonclient.domain.model.ModerationAccount(rememberModerationAuthor(session, account.toDomain()), relation, account.muteExpiresAt)
         }, nextAccountListCursor(response.headers()["Link"]))
     }
@@ -441,7 +447,7 @@ class DefaultTimelineRepository(
             apiClientFactory.create(session.instanceUrl, session.accessToken)
                 .addAccountsToList(listId, listOf(accountId))
         } catch (error: HttpException) {
-            if (error.code() == 422) throw IllegalStateException("このリストには追加済みです", error)
+            if (error.code() == 422) throw TimelineOperationConflict(TimelineOperationFailure.AlreadyInList, error)
             throw error
         }
         Unit
@@ -475,7 +481,7 @@ class DefaultTimelineRepository(
         maxId: String?,
     ) = runCatching {
         if (kind == SavedTimelineKind.Reactions && !capabilitiesRepository.get(session.instanceUrl).supportsReactionHistory) {
-            throw UnsupportedOperationException("このサーバーはリアクションした投稿の一覧に対応していません")
+            throw UnsupportedTimelineOperation(TimelineOperationFailure.ReactionHistoryUnsupported)
         }
         val api = apiClientFactory.create(session.instanceUrl, session.accessToken)
         val response: List<StatusDto>
@@ -814,8 +820,8 @@ class DefaultTimelineRepository(
             .create(session.instanceUrl, session.accessToken)
             .getHomeTimeline(maxId = maxId, limit = limit)
         if (!response.isSuccessful) throw retrofit2.HttpException(response)
-        if (response.code() == 206) throw java.io.IOException("ホームを準備中です。しばらくしてから再試行してください。")
-        val body = response.body() ?: throw java.io.IOException("ホームを取得できませんでした。")
+        if (response.code() == 206) throw HomeTimelineLoadException(HomeTimelineLoadFailure.Preparing)
+        val body = response.body() ?: throw HomeTimelineLoadException(HomeTimelineLoadFailure.EmptyResponse)
         currentCoroutineContext().ensureActive()
         val statuses = body.map { cacheStatus(session, it.toDomain(), readVersion) }
         TimelinePage(
@@ -914,7 +920,7 @@ class DefaultTimelineRepository(
     override suspend fun getEmojiReactionedBy(session: AccountSession, statusId: String, reactionName: String,
         maxId: String?) = runCatching {
         if (!capabilitiesRepository.get(session.instanceUrl).supportsReactionAccounts) {
-            throw UnsupportedOperationException("このサーバーのリアクションしたアカウント一覧には対応していません")
+            throw UnsupportedTimelineOperation(TimelineOperationFailure.ReactionAccountsUnsupported)
         }
         val response = apiClientFactory.create(session.instanceUrl, session.accessToken)
             .getEmojiReactionedBy(statusId, maxId)
@@ -940,7 +946,7 @@ class DefaultTimelineRepository(
         pollId: String,
         choices: Set<Int>,
     ) = requestResult {
-        require(choices.isNotEmpty()) { "投票する選択肢を選んでください" }
+        if (choices.isEmpty()) throw InvalidTimelineOperation(TimelineOperationFailure.EmptyPollSelection)
         val api = apiClientFactory.create(session.instanceUrl, session.accessToken)
         val poll = api.votePoll(pollId, choices.sorted())
         val cached = statusCache[cacheKey(session, statusId)] ?: api.getStatus(statusId).toDomain()
@@ -1106,7 +1112,7 @@ class DefaultTimelineRepository(
     ): Result<TimelineStatus> {
         val capabilities = getServerCapabilities(session).getOrElse { return Result.failure(it) }
         if (!capabilities.supportsReactionActions) {
-            return Result.failure(UnsupportedOperationException("このサーバーのリアクション操作には対応していません"))
+            return Result.failure(UnsupportedTimelineOperation(TimelineOperationFailure.ReactionUnsupported))
         }
         val result = requestStatusUpdate(session, StatusActionField.Reaction) {
             if (emoji == null) removeFedibirdReaction(statusId)

@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.feature.timeline.TimelineUiState
 import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsUiState
@@ -107,10 +108,10 @@ internal fun ExploreUiState.withModeration(m: AccountModerationState, s: Account
 internal fun StatusDetailUiState.withModeration(m: AccountModerationState, s: AccountSession, textCache: ModerationTextCache? = null): StatusDetailUiState {
     val current = detail ?: return this
     if (m.hides(s, current.status)) return copy(detail = null, isLoading = false,
-        errorMessage = "ミュートまたはブロック中のアカウントの投稿です")
+        errorMessage = messageResource(R.string.post_hidden_account))
     if (current.status.matchesWordMute(m.wordMutes[s.sessionId].orEmpty(), textCache)) return copy(detail = null, isLoading = false,
-        errorMessage = "ワードミュートに一致する投稿です")
+        errorMessage = messageResource(R.string.post_hidden_word))
     val status = current.status.present(m, s, "thread")
-    if (m.applyServerFilters && status.filterDisplay.hidden) return copy(detail = null, isLoading = false, errorMessage = "フィルターで非表示の投稿です")
+    if (m.applyServerFilters && status.filterDisplay.hidden) return copy(detail = null, isLoading = false, errorMessage = messageResource(R.string.post_hidden_filter))
     return copy(detail = current.copy(status = status, ancestors = current.ancestors.visible(m, s, textCache, "thread"), descendants = current.descendants.visible(m, s, textCache, "thread")))
 }

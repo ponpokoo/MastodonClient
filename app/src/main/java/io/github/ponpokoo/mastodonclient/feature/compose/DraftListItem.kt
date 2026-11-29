@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -18,10 +21,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.core.preferences.ComposeDraft
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
+import io.github.ponpokoo.mastodonclient.feature.common.currentDisplayLocale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -35,18 +38,22 @@ internal fun DraftListItem(
     var menuOpen by remember(draft.key) { mutableStateOf(false) }
     val accountId = session?.let {
         "@${it.username}@${java.net.URI(it.instanceUrl).host}"
-    } ?: "アカウント情報を取得できません"
+    } ?: stringResource(R.string.compose_draft_account_unavailable)
     val attachments = draft.attachmentUris.groupingBy { uri ->
         when (draft.attachmentMimeTypes[uri]?.substringBefore('/')) {
-            "image" -> "画像"
-            "video" -> "動画"
-            "audio" -> "音声"
-            else -> "ファイル"
+            "image" -> R.plurals.compose_draft_image_count
+            "video" -> R.plurals.compose_draft_video_count
+            "audio" -> R.plurals.compose_draft_audio_count
+            else -> R.plurals.compose_draft_file_count
         }
-    }.eachCount().map { (type, count) -> "$type ${count}${if (type == "画像") "枚" else "件"}" }
-    val details = attachments + if (draft.pollOptions.isNotEmpty()) listOf("投票") else emptyList()
+    }.eachCount().map { (countRes, count) -> pluralStringResource(countRes, count, count) }
+    val details = attachments + if (draft.pollOptions.isNotEmpty()) listOf(stringResource(R.string.compose_draft_has_poll)) else emptyList()
     val savedAt = Instant.ofEpochMilli(draft.updatedAtEpochMillis).atZone(ZoneId.systemDefault())
-    val pattern = if (savedAt.year == java.time.Year.now().value) "M月d日 HH:mm" else "yyyy年M月d日 HH:mm"
+    val pattern = stringResource(if (savedAt.year == java.time.Year.now().value) {
+        R.string.compose_draft_date_current_year
+    } else {
+        R.string.compose_draft_date_previous_year
+    })
     Column(
         Modifier.fillMaxWidth().combinedClickable(enabled = enabled, onClick = onRestore, onLongClick = onDelete)
             .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
@@ -61,23 +68,29 @@ internal fun DraftListItem(
             Text(accountId, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             Box {
                 IconButton(onClick = { menuOpen = true }, enabled = enabled) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "下書きのメニュー")
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.compose_draft_menu))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("削除") }, onClick = { menuOpen = false; onDelete() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { menuOpen = false; onDelete() })
                 }
             }
         }
         Text(
             draft.text.ifBlank { draft.spoilerText.ifBlank {
-                details.joinToString("・").ifBlank { "本文なし" } + "の下書き"
+                stringResource(
+                    R.string.compose_draft_summary,
+                    details.joinToString(stringResource(R.string.compose_draft_summary_separator))
+                        .ifBlank { stringResource(R.string.compose_draft_no_text) },
+                )
             } },
             Modifier.padding(top = 4.dp, bottom = 10.dp, end = 8.dp),
             style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
         FlowRow(Modifier.fillMaxWidth().padding(end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(savedAt.format(DateTimeFormatter.ofPattern(pattern, Locale.JAPAN)),
+            val displayLocale = currentDisplayLocale()
+            val formatter = remember(pattern, displayLocale) { DateTimeFormatter.ofPattern(pattern, displayLocale) }
+            Text(savedAt.format(formatter),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (details.isNotEmpty()) Text(details.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

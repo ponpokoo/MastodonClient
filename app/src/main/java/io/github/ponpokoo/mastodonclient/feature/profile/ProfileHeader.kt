@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -75,6 +79,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
 import io.github.ponpokoo.mastodonclient.feature.common.ProfileImage
 import io.github.ponpokoo.mastodonclient.feature.common.StatusContentText
 import io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel
+import io.github.ponpokoo.mastodonclient.feature.common.currentDisplayLocale
 import io.github.ponpokoo.mastodonclient.feature.common.profileHeaderModel
 import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.feature.media.MediaSourceGroup
@@ -89,7 +94,6 @@ import java.net.URI
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private val HeaderBannerHeight = 140.dp
 private val AvatarRingPadding = 2.dp
@@ -113,7 +117,7 @@ internal fun ProfileHeaderSection(
     instanceUrl: String?,
     followActionInProgress: Boolean,
     moderationReady: Boolean,
-    moderationError: String?,
+    moderationError: UiMessage?,
     isProfileMuted: Boolean,
     isProfileBlocked: Boolean,
     onHeaderClick: () -> Unit,
@@ -217,7 +221,7 @@ private fun ProfileHeroHeader(
     instanceUrl: String?,
     followActionInProgress: Boolean,
     moderationReady: Boolean,
-    moderationError: String?,
+    moderationError: UiMessage?,
     isProfileMuted: Boolean,
     isProfileBlocked: Boolean,
     onHeaderClick: () -> Unit,
@@ -246,8 +250,8 @@ private fun ProfileHeroHeader(
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Reserve the same space before and after the relationship arrives.
-        val actionLabels = if (profile.isOwnProfile) listOf("プロフィールを編集")
-            else listOf("確認中", "フォロー", "フォロー中", "リクエスト", "リクエスト中")
+        val actionLabels = if (profile.isOwnProfile) listOf(stringResource(R.string.profile_edit_title))
+            else listOf(stringResource(R.string.account_follow_checking), stringResource(R.string.account_follow), stringResource(R.string.account_following), stringResource(R.string.account_follow_request), stringResource(R.string.account_follow_requested))
         val actionMeasurer = rememberTextMeasurer()
         val actionDensity = LocalDensity.current
         val actionStyle = MaterialTheme.typography.labelLarge
@@ -292,7 +296,7 @@ private fun ProfileHeroHeader(
                 ) else profile.headerUrl,
                 identity = listOf(state.imageSessionKey, instanceUrl, profile.author.id, "header"),
                 retainPreviousImage = profile.isOwnProfile,
-                contentDescription = "ヘッダー画像",
+                contentDescription = stringResource(R.string.profile_header_image),
                 modifier = Modifier.fillMaxWidth().height(HeaderBannerHeight)
                     .mediaTransitionThumbnail(headerMedia, mediaSourceGroup, cornerRadiusDp = 0f)
                     .clickable { mediaSourceGroup.prepare(headerMedia); onHeaderClick() }
@@ -312,7 +316,7 @@ private fun ProfileHeroHeader(
                     model = accountAvatarModel(profile.author.avatarUrl),
                     identity = listOf(state.imageSessionKey, instanceUrl, profile.author.id, "avatar"),
                     retainPreviousImage = profile.isOwnProfile,
-                    contentDescription = "プロフィール画像",
+                    contentDescription = stringResource(R.string.profile_avatar_image),
                     modifier = Modifier.fillMaxSize()
                         .mediaTransitionThumbnail(
                             avatarMedia,
@@ -367,7 +371,7 @@ private fun ProfileHeroHeader(
                         ) {
                             Icon(
                                 Icons.Outlined.MoreVert,
-                                contentDescription = "プロフィールのその他メニュー",
+                                contentDescription = stringResource(R.string.profile_more_menu),
                             )
                         }
                         ProfileDropdownMenu(
@@ -376,33 +380,33 @@ private fun ProfileHeroHeader(
                             actions = buildList {
                                 if (profile.isOwnProfile) {
                                     onShareProfile?.let { action ->
-                                        add(ProfileMenuAction("共有") { profileMenuExpanded = false; action() })
+                                        add(ProfileMenuAction(stringResource(R.string.action_share)) { profileMenuExpanded = false; action() })
                                     }
                                     webLinks?.profile?.takeIf(String::isNotBlank)?.let { url ->
-                                        add(ProfileMenuAction("ブラウザーで開く") { profileMenuExpanded = false; onOpenLink(url) })
+                                        add(ProfileMenuAction(stringResource(R.string.action_open_in_browser)) { profileMenuExpanded = false; onOpenLink(url) })
                                     }
-                                    add(ProfileMenuAction("リスト", startsGroup = true) { profileMenuExpanded = false; onOpenLists() })
-                                    add(ProfileMenuAction("お気に入り") { profileMenuExpanded = false; onOpenFavourites() })
-                                    add(ProfileMenuAction("ブックマーク") { profileMenuExpanded = false; onOpenBookmarks() })
+                                    add(ProfileMenuAction(stringResource(R.string.profile_lists_title), startsGroup = true) { profileMenuExpanded = false; onOpenLists() })
+                                    add(ProfileMenuAction(stringResource(R.string.post_favourite)) { profileMenuExpanded = false; onOpenFavourites() })
+                                    add(ProfileMenuAction(stringResource(R.string.post_bookmark)) { profileMenuExpanded = false; onOpenBookmarks() })
                                     if (state.supportsReactionHistory) {
-                                        add(ProfileMenuAction("リアクションした投稿") { profileMenuExpanded = false; onOpenReactions() })
+                                        add(ProfileMenuAction(stringResource(R.string.profile_reacted_posts)) { profileMenuExpanded = false; onOpenReactions() })
                                     }
                                     webLinks?.settings?.let { url ->
-                                        add(ProfileMenuAction("マストドンの設定", startsGroup = true) { profileMenuExpanded = false; onOpenLink(url) })
+                                        add(ProfileMenuAction(stringResource(R.string.profile_server_preferences), startsGroup = true) { profileMenuExpanded = false; onOpenLink(url) })
                                     }
                                 } else {
                                     onShareProfile?.let { action ->
-                                        add(ProfileMenuAction("共有") { profileMenuExpanded = false; action() })
+                                        add(ProfileMenuAction(stringResource(R.string.action_share)) { profileMenuExpanded = false; action() })
                                     }
                                     webLinks?.profile?.takeIf(String::isNotBlank)?.let { url ->
-                                        add(ProfileMenuAction("ブラウザーで開く") { profileMenuExpanded = false; onOpenLink(url) })
+                                        add(ProfileMenuAction(stringResource(R.string.action_open_in_browser)) { profileMenuExpanded = false; onOpenLink(url) })
                                     }
                                     onAddProfileToList?.let { action ->
-                                        add(ProfileMenuAction("リストに追加") { profileMenuExpanded = false; action() })
+                                        add(ProfileMenuAction(stringResource(R.string.post_add_to_list)) { profileMenuExpanded = false; action() })
                                     }
                                     onMuteProfile?.let { action ->
                                         add(ProfileMenuAction(
-                                            if (isProfileMuted) "ミュートを解除" else "ミュート",
+                                            if (isProfileMuted) stringResource(R.string.account_unmute) else stringResource(R.string.account_mute),
                                             enabled = moderationReady,
                                             destructive = true,
                                             startsGroup = true,
@@ -410,7 +414,7 @@ private fun ProfileHeroHeader(
                                     }
                                     onBlockProfile?.let { action ->
                                         add(ProfileMenuAction(
-                                            if (isProfileBlocked) "ブロックを解除" else "ブロック",
+                                            if (isProfileBlocked) stringResource(R.string.account_unblock) else stringResource(R.string.account_block),
                                             enabled = moderationReady,
                                             destructive = true,
                                             startsGroup = onMuteProfile == null,
@@ -418,18 +422,18 @@ private fun ProfileHeroHeader(
                                     }
                                     onReportProfile?.let { action ->
                                         add(ProfileMenuAction(
-                                            "報告",
+                                            stringResource(R.string.action_report),
                                             destructive = true,
                                             startsGroup = onMuteProfile == null && onBlockProfile == null,
                                         ) { profileMenuExpanded = false; action() })
                                     }
                                     moderationError?.let { error ->
-                                        add(ProfileMenuAction("$error・再試行", destructive = true, onClick = onRetryModeration))
+                                        add(ProfileMenuAction(stringResource(R.string.profile_moderation_retry, error.resolve()), destructive = true, onClick = onRetryModeration))
                                     }
                                 }
                                 webLinks?.about?.let { url ->
                                     add(ProfileMenuAction(
-                                        "このサーバーについて",
+                                        stringResource(R.string.profile_about_server),
                                         startsGroup = !profile.isOwnProfile || webLinks.settings == null,
                                     ) { profileMenuExpanded = false; onOpenLink(url) })
                                 }
@@ -461,7 +465,7 @@ private fun ProfileIdentitySection(
                 CircleShape,
             )
             .padding(horizontal = badgeHorizontalPadding, vertical = 2.dp)
-        val badgeWidth = measurer.measure("フォローされています", badgeStyle).size.width +
+        val badgeWidth = measurer.measure(stringResource(R.string.profile_follows_you), badgeStyle).size.width +
             with(density) { badgeHorizontalPadding.roundToPx() * 2 }
         val handleWidth = measurer.measure(handle, handleStyle).size.width
         val extraWidth = with(density) { (if (profile.locked) 28.dp else 8.dp).roundToPx() }
@@ -479,7 +483,7 @@ private fun ProfileIdentitySection(
                 )
                 if (followed && !badgeById) {
                     Text(
-                        "フォローされています",
+                        stringResource(R.string.profile_follows_you),
                         badgeModifier,
                         style = badgeStyle,
                         color = MaterialTheme.colorScheme.onProfileFollowedByContainer,
@@ -500,14 +504,14 @@ private fun ProfileIdentitySection(
                 if (profile.locked) {
                     Icon(
                         Icons.Outlined.Lock,
-                        contentDescription = "非公開アカウント",
+                        contentDescription = stringResource(R.string.account_locked),
                         modifier = Modifier.padding(start = 4.dp).size(15.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (followed && badgeById) {
                     Text(
-                        "フォローされています",
+                        stringResource(R.string.profile_follows_you),
                         badgeModifier,
                         style = badgeStyle,
                         color = MaterialTheme.colorScheme.onProfileFollowedByContainer,
@@ -527,7 +531,7 @@ private fun ProfileIdentitySection(
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = "登録日 ${formatProfileDate(profile.createdAt)}",
+                    text = stringResource(R.string.profile_joined_date, formatProfileDate(profile.createdAt)),
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -545,9 +549,10 @@ private fun ProfileStatsGroup(
     onFollowing: () -> Unit,
     onFollowers: () -> Unit,
 ) {
-    val postsText = remember(statusesCount) { NumberFormat.getIntegerInstance(Locale.JAPAN).format(statusesCount) }
-    val followingText = remember(followingCount) { NumberFormat.getIntegerInstance(Locale.JAPAN).format(followingCount) }
-    val followersText = remember(followersCount) { NumberFormat.getIntegerInstance(Locale.JAPAN).format(followersCount) }
+    val displayLocale = currentDisplayLocale()
+    val postsText = remember(statusesCount, displayLocale) { NumberFormat.getIntegerInstance(displayLocale).format(statusesCount) }
+    val followingText = remember(followingCount, displayLocale) { NumberFormat.getIntegerInstance(displayLocale).format(followingCount) }
+    val followersText = remember(followersCount, displayLocale) { NumberFormat.getIntegerInstance(displayLocale).format(followersCount) }
     val countStyle = MaterialTheme.typography.titleMedium.copy(
         fontSize = 17.sp,
         lineHeight = 22.sp,
@@ -570,9 +575,9 @@ private fun ProfileStatsGroup(
             return maxOf(countWidth, labelWidth) + itemPaddingPx
         }
         val fitsThreeColumns =
-            itemMinWidthPx(postsText, "投稿", interactive = false) <= columnWidthPx &&
-                itemMinWidthPx(followingText, "フォロー", interactive = true) <= columnWidthPx &&
-                itemMinWidthPx(followersText, "フォロワー", interactive = true) <= columnWidthPx
+            itemMinWidthPx(postsText, stringResource(R.string.profile_stats_posts), interactive = false) <= columnWidthPx &&
+                itemMinWidthPx(followingText, stringResource(R.string.profile_stats_following), interactive = true) <= columnWidthPx &&
+                itemMinWidthPx(followersText, stringResource(R.string.profile_stats_followers), interactive = true) <= columnWidthPx
 
         if (fitsThreeColumns) {
             Row(
@@ -580,7 +585,7 @@ private fun ProfileStatsGroup(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ProfileStatItem(
-                    label = "投稿",
+                    label = stringResource(R.string.profile_stats_posts),
                     formattedCount = postsText,
                     countStyle = countStyle,
                     labelStyle = labelStyle,
@@ -595,7 +600,7 @@ private fun ProfileStatsGroup(
                         .background(MaterialTheme.colorScheme.outlineVariant),
                 )
                 ProfileStatItem(
-                    label = "フォロー",
+                    label = stringResource(R.string.profile_stats_following),
                     formattedCount = followingText,
                     countStyle = countStyle,
                     labelStyle = labelStyle,
@@ -610,7 +615,7 @@ private fun ProfileStatsGroup(
                         .background(MaterialTheme.colorScheme.outlineVariant),
                 )
                 ProfileStatItem(
-                    label = "フォロワー",
+                    label = stringResource(R.string.profile_stats_followers),
                     formattedCount = followersText,
                     countStyle = countStyle,
                     labelStyle = labelStyle,
@@ -626,7 +631,7 @@ private fun ProfileStatsGroup(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ProfileStatItem(
-                    label = "投稿",
+                    label = stringResource(R.string.profile_stats_posts),
                     formattedCount = postsText,
                     countStyle = countStyle,
                     labelStyle = labelStyle,
@@ -635,7 +640,7 @@ private fun ProfileStatsGroup(
                     onClick = null,
                 )
                 ProfileStatItem(
-                    label = "フォロー",
+                    label = stringResource(R.string.profile_stats_following),
                     formattedCount = followingText,
                     countStyle = countStyle,
                     labelStyle = labelStyle,
@@ -644,7 +649,7 @@ private fun ProfileStatsGroup(
                     onClick = onFollowing,
                 )
                 ProfileStatItem(
-                    label = "フォロワー",
+                    label = stringResource(R.string.profile_stats_followers),
                     formattedCount = followersText,
                     countStyle = countStyle,
                     labelStyle = labelStyle,
@@ -771,12 +776,12 @@ private fun ProfileFeaturedTags(
         }
         if (state.featuredTagsError != null) {
             Text(
-                state.featuredTagsError,
+                state.featuredTagsError.resolve(),
                 modifier = Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
-            TextButton(onClick = onRetry) { Text("再試行") }
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
     }
 }
@@ -903,7 +908,7 @@ private fun ProfileFieldsSection(
                         ) {
                             Icon(
                                 Icons.Outlined.Check,
-                                contentDescription = "リンク確認済み",
+                                contentDescription = stringResource(R.string.profile_link_verified),
                                 modifier = Modifier.size(15.dp),
                                 tint = MaterialTheme.colorScheme.onProfileVerifiedContainer,
                             )
@@ -938,9 +943,12 @@ private fun profileAccountHandle(accountName: String, profileUrl: String): Strin
     return if (host.isBlank()) "@$accountName" else "@$accountName@$host"
 }
 
+@Composable
 private fun formatProfileDate(createdAt: String?): String {
+    val pattern = stringResource(R.string.profile_joined_date_pattern)
+    val displayLocale = currentDisplayLocale()
     if (createdAt.isNullOrBlank()) return "—"
     return runCatching {
-        LocalDate.parse(createdAt.take(10)).format(DateTimeFormatter.ofPattern("yyyy/M/d", Locale.JAPAN))
+        LocalDate.parse(createdAt.take(10)).format(DateTimeFormatter.ofPattern(pattern, displayLocale))
     }.getOrDefault(createdAt.take(10))
 }

@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import androidx.annotation.StringRes
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.ProfileEditRequest
 import io.github.ponpokoo.mastodonclient.domain.repository.ProfileImageCrop
 import io.github.ponpokoo.mastodonclient.domain.repository.ProfileImageRepository
@@ -21,7 +23,7 @@ data class PendingProfileImageCrop(
     val slot: ProfileImageSlot,
     val path: String,
     val isProcessing: Boolean = false,
-    val error: String? = null,
+    @StringRes val error: Int? = null,
 )
 
 data class ProfileImageEditState(
@@ -30,8 +32,8 @@ data class ProfileImageEditState(
     val headerPath: String? = null,
     val importing: Set<ProfileImageSlot> = emptySet(),
     val isSaving: Boolean = false,
-    val error: String? = null,
-    val saveError: String? = null,
+    @StringRes val error: Int? = null,
+    @StringRes val saveError: Int? = null,
     val pendingCrop: PendingProfileImageCrop? = null,
 )
 
@@ -84,7 +86,7 @@ internal class ProfileImageEditor(
                 throw error
             } catch (_: Exception) {
                 if (edit == editGeneration && generation == generations[slot]) {
-                    mutableState.update { it.copy(error = "画像を取り込めませんでした。選択し直してください") }
+                    mutableState.update { it.copy(error = R.string.profile_image_import_failed) }
                 }
             } finally {
                 if (!adopted && imported != null) withContext(NonCancellable) { source.deleteImages(listOf(imported)) }
@@ -124,7 +126,7 @@ internal class ProfileImageEditor(
             } catch (_: Exception) {
                 currentCoroutineContext().ensureActive()
                 mutableState.update {
-                    it.copy(pendingCrop = pending.copy(error = "画像を切り出せませんでした。もう一度お試しください"))
+                    it.copy(pendingCrop = pending.copy(error = R.string.profile_image_crop_failed))
                 }
             } finally {
                 output?.let { withContext(NonCancellable) { source.deleteImages(listOf(it)) } }
@@ -160,7 +162,7 @@ internal class ProfileImageEditor(
         if (save.generation == editGeneration) {
             if (success) mutableState.value = ProfileImageEditState()
             else mutableState.update {
-                it.copy(isSaving = false, saveError = "プロフィールを更新できませんでした。再試行できます")
+                it.copy(isSaving = false, saveError = R.string.profile_image_save_failed)
             }
         } else mutableState.update { it.copy(isSaving = savingPaths.isNotEmpty()) }
     }

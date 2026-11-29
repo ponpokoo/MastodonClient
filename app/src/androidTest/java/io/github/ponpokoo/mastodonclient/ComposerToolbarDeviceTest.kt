@@ -17,6 +17,7 @@ import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostScreen
 import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostViewModel
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -53,26 +54,27 @@ class ComposerToolbarDeviceTest {
         try {
             rule.setContent { MaterialTheme { ComposePostScreen(model, onClose = {}, onPosted = {}) } }
             rule.waitUntil(5_000) { !model.uiState.value.isLoading }
+            val jaOptionLabel = "${Locale.forLanguageTag("ja").getDisplayLanguage(appDisplayLocale())} (ja)"
             rule.onNodeWithText("引用許可").assertDoesNotExist()
-            rule.onNodeWithContentDescription("投稿の言語：デフォルト").performScrollTo().performClick()
-            rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("日本語 (ja)"))
-            rule.onNodeWithText("日本語 (ja)").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_language_description, appString(R.string.compose_default_language))).performScrollTo().performClick()
+            rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(jaOptionLabel))
+            rule.onNodeWithText(jaOptionLabel).performClick()
             rule.runOnIdle { assertEquals("ja", model.uiState.value.language) }
-            rule.onNodeWithContentDescription("投稿の言語：ja").performScrollTo().performClick()
-            rule.onNodeWithText("デフォルト").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_language_description, "ja")).performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.compose_default_language)).performClick()
             rule.runOnIdle { assertNull(model.uiState.value.language) }
 
             rule.onNodeWithTag("compose_text").performTextInput("前後")
             rule.onNodeWithTag("compose_text").performTextInputSelection(TextRange(1))
-            rule.onNodeWithContentDescription("ハッシュタグを挿入").performScrollTo().performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_insert_hashtag)).performScrollTo().performClick()
             rule.runOnIdle {
                 assertEquals("前#後", model.uiState.value.text)
                 assertEquals("followers", model.uiState.value.quotePolicy)
             }
-            rule.onNodeWithContentDescription("絵文字").performScrollTo().performClick()
-            rule.onNodeWithContentDescription("カテゴリ：表情").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_emoji_picker_title)).performScrollTo().performClick()
+            rule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_faces))).performClick()
             rule.onNodeWithText("😊").performTouchInput { longClick() }
-            rule.onNodeWithText("この絵文字を挿入").performClick()
+            rule.onNodeWithText(appString(R.string.compose_insert_emoji)).performClick()
             rule.onNodeWithTag("reaction_picker_sheet").assertDoesNotExist()
             rule.onNodeWithTag("compose_text").assertIsFocused()
             rule.runOnIdle { assertEquals("前#😊後", model.uiState.value.text) }

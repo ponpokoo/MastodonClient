@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.status
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.media.mediaTransitionThumbnail
 import android.content.Context
 import android.net.ConnectivityManager
@@ -142,7 +145,7 @@ internal fun StatusMediaSection(
                 { state.visibilityOverride = false }
             } else null,
             onRevealMedia = if (mediaRevealed) null else { { state.visibilityOverride = true } },
-            revealMediaLabel = if (status.sensitive) "閲覧注意のメディアを表示" else "メディアを表示",
+            revealMediaLabel = if (status.sensitive) stringResource(R.string.post_reveal_sensitive_media) else stringResource(R.string.filter_warning_show_media),
         )
     }
 }
@@ -159,7 +162,7 @@ private fun MediaGrid(
     useTimelineImagePreviews: Boolean = false,
     onHideMedia: (() -> Unit)? = null,
     onRevealMedia: (() -> Unit)? = null,
-    revealMediaLabel: String = "メディアを表示",
+    revealMediaLabel: String = stringResource(R.string.filter_warning_show_media),
 ) {
     val mediaSourceGroup = io.github.ponpokoo.mastodonclient.feature.media.rememberMediaSourceGroup()
     val sessionKey = LocalReadingSettings.current.transientSessionKey
@@ -289,7 +292,7 @@ private fun MediaGrid(
                                                 .testTag("media_attachment")
                                                 .then(
                                                     if (onMediaClick == null || viewerTarget.url == null) Modifier else {
-                                                        Modifier.clickable(onClickLabel = if (remainingCount > 0) "残り${remainingCount}枚を表示" else null) {
+                                                        Modifier.clickable(onClickLabel = if (remainingCount > 0) pluralStringResource(R.plurals.post_show_remaining_images, remainingCount, remainingCount) else null) {
                                                             mediaSourceGroup.prepare(viewerTarget)
                                                             // Older cached posts have no avatar context on attachments.
                                                             val viewerMedia = attachments.map { item ->
@@ -318,7 +321,7 @@ private fun MediaGrid(
                                             } else {
                                                 AsyncImage(
                                                     model = imageUrl,
-                                                    contentDescription = media.description ?: "添付メディア",
+                                                    contentDescription = media.description ?: stringResource(R.string.compose_attachment_media),
                                                     modifier = Modifier.fillMaxSize(),
                                                     contentScale = if (cropImageRow) ContentScale.Crop else ContentScale.Fit,
                                                     onSuccess = {
@@ -340,8 +343,8 @@ private fun MediaGrid(
                                             }
                                             if (!autoplay && imageFailed) {
                                                 Text(
-                                                    if (media.type in setOf("video", "gifv")) "動画が取得できませんでした"
-                                                    else "画像が取得できませんでした",
+                                                    if (media.type in setOf("video", "gifv")) stringResource(R.string.media_video_load_failed)
+                                                    else stringResource(R.string.media_image_load_failed),
                                                     modifier = Modifier.padding(8.dp),
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     style = MaterialTheme.typography.bodySmall,
@@ -356,7 +359,7 @@ private fun MediaGrid(
                                                     )
                                                     Icon(
                                                         Icons.Outlined.PlayCircle,
-                                                        contentDescription = "動画",
+                                                        contentDescription = stringResource(R.string.media_video),
                                                         modifier = Modifier.size(48.dp),
                                                         tint = Color.White,
                                                     )
@@ -367,7 +370,7 @@ private fun MediaGrid(
                                                     Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f)),
                                                     contentAlignment = Alignment.Center,
                                                 ) {
-                                                    Text("＋${remainingCount}枚", color = Color.White,
+                                                    Text(pluralStringResource(R.plurals.post_remaining_images_badge, remainingCount, remainingCount), color = Color.White,
                                                         style = MaterialTheme.typography.titleMedium,
                                                         fontWeight = FontWeight.Bold)
                                                 }
@@ -499,7 +502,7 @@ private fun MediaHideButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "非表示",
+                    text = stringResource(R.string.post_hide_media),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                 )

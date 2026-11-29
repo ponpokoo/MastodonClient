@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
@@ -52,24 +53,24 @@ class ProfileFeaturedTagsDeviceTest {
                     onFavourite = {}, onReact = { _, _ -> }, onAccountClick = {}, onMediaClick = { _, _ -> })
             }
         }
-        rule.onNodeWithText("投稿を読み込み中…").assertExists()
-        rule.onNodeWithText("取得に時間がかかっています").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.profile_posts_loading)).assertExists()
+        rule.onNodeWithText(appString(R.string.profile_posts_loading_slow)).assertDoesNotExist()
         rule.runOnIdle { state.value = state.value.copy(profileTabs = mapOf(ProfileStatusTab.Posts to
             ProfileTabUiState(isLoading = true, isSlowLoading = true))) }
-        rule.onNodeWithText("取得に時間がかかっています").assertExists()
-        rule.onNodeWithText("投稿を読み込み中…").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.profile_posts_loading_slow)).assertExists()
+        rule.onNodeWithText(appString(R.string.profile_posts_loading)).assertDoesNotExist()
         rule.runOnIdle { state.value = state.value.copy(profileTabs = mapOf(ProfileStatusTab.Posts to
-            ProfileTabUiState(error = "投稿を取得できませんでした"))) }
-        rule.onNodeWithText("取得に時間がかかっています").assertDoesNotExist()
-        rule.onNodeWithText("再試行").assertExists()
+            ProfileTabUiState(error = UiMessage.Raw("投稿を取得できませんでした")))) }
+        rule.onNodeWithText(appString(R.string.profile_posts_loading_slow)).assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.action_retry)).assertExists()
         rule.runOnIdle { state.value = state.value.copy(profile = profile.copy(pinnedStatuses = emptyList()),
             profileTabs = mapOf(ProfileStatusTab.Posts to ProfileTabUiState(statuses = profile.statuses,
                 isLoaded = true, isLoadingMore = true, isSlowLoading = true))) }
         rule.onNodeWithText("通常の投稿").assertExists()
-        rule.onNodeWithText("取得に時間がかかっています").assertExists()
+        rule.onNodeWithText(appString(R.string.profile_posts_loading_slow)).assertExists()
         rule.runOnIdle { state.value = state.value.copy(profileTabs = mapOf(ProfileStatusTab.Posts to
             ProfileTabUiState(statuses = profile.statuses, isLoaded = true, endReached = true))) }
-        rule.onNodeWithText("取得に時間がかかっています").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.profile_posts_loading_slow)).assertDoesNotExist()
         rule.onNodeWithText("通常の投稿").assertExists()
     }
 
@@ -102,7 +103,7 @@ class ProfileFeaturedTagsDeviceTest {
         assertTrue(chip.top > note.bottom && field.top > chip.bottom)
         rule.onNodeWithText("#写真 (350)").performClick()
         rule.runOnIdle { assertEquals("写真", state.value.selectedHashtag) }
-        rule.onNodeWithText("固定された投稿").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.post_pinned)).assertDoesNotExist()
         rule.onNodeWithText("通常の投稿").assertDoesNotExist()
         rule.onNodeWithText("タグ付きの投稿").assertExists()
         val image = rule.onRoot().captureToImage().asAndroidBitmap()
@@ -117,7 +118,7 @@ class ProfileFeaturedTagsDeviceTest {
         rule.runOnIdle { assertEquals("NowPlaying", state.value.selectedHashtag) }
         rule.onNodeWithText("#NowPlaying (0)").performClick()
         rule.runOnIdle { assertEquals(null, state.value.selectedHashtag) }
-        rule.onNodeWithText("固定された投稿").assertExists()
+        rule.onNodeWithText(appString(R.string.post_pinned)).assertExists()
     }
 
     @Test fun returningToProfilePreservesTheExistingUnfilteredScrollPosition() {

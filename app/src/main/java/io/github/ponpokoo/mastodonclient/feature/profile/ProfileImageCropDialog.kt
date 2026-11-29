@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -70,7 +72,7 @@ internal fun ProfileImageCropDialog(
         ),
     ) {
         Surface(Modifier.fillMaxSize()) {
-            val title = if (pending.slot == ProfileImageSlot.Avatar) "アイコンの切り出し" else "ヘッダーの切り出し"
+            val title = if (pending.slot == ProfileImageSlot.Avatar) stringResource(R.string.profile_crop_avatar) else stringResource(R.string.profile_crop_header)
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 val image = bitmap
                 if (image != null) {
@@ -78,7 +80,7 @@ internal fun ProfileImageCropDialog(
                 } else {
                     CropToolbar(title, onCancel, confirmEnabled = false, onConfirm = {})
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (loadFailed) Text("画像を開けませんでした", color = MaterialTheme.colorScheme.error)
+                        if (loadFailed) Text(stringResource(R.string.profile_crop_open_failed), color = MaterialTheme.colorScheme.error)
                         else AppLoadingIndicator()
                     }
                 }
@@ -143,21 +145,22 @@ private fun ColumnScope.CropControls(
         drawRect(shade, Offset(frame.right, frame.top), Size(size.width - frame.right, frame.height))
         drawRect(Color.White, frame.topLeft, frame.size, style = Stroke(1.dp.toPx()))
     }
+    val zoomLabel = stringResource(R.string.profile_crop_zoom)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-        pending.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        pending.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("拡大率", Modifier.weight(1f))
+            Text(zoomLabel, Modifier.weight(1f))
             TextButton(enabled = !pending.isProcessing && (zoom != 1f || pan != Offset.Zero), onClick = {
                 zoom = 1f
                 pan = Offset.Zero
-            }) { Text("リセット") }
+            }) { Text(stringResource(R.string.action_reset)) }
         }
         Slider(
             value = zoom,
             onValueChange = { setZoom(it, Offset.Zero) },
             valueRange = 1f..MAX_ZOOM,
             enabled = geometry.isReady && !pending.isProcessing,
-            modifier = Modifier.semantics { contentDescription = "拡大率" },
+            modifier = Modifier.semantics { contentDescription = zoomLabel },
         )
         if (pending.isProcessing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     }
@@ -167,14 +170,14 @@ private fun ColumnScope.CropControls(
 @Composable
 private fun CropToolbar(title: String, onCancel: () -> Unit, confirmEnabled: Boolean, onConfirm: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onCancel) { Text("キャンセル") }
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Button(
             onClick = onConfirm,
             enabled = confirmEnabled,
             shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        ) { Text("決定") }
+        ) { Text(stringResource(R.string.action_confirm)) }
     }
 }
 

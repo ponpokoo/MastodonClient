@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.feature.common.ModerationTextCache
 import androidx.lifecycle.viewModelScope
 import io.github.ponpokoo.mastodonclient.domain.model.*
@@ -18,10 +22,10 @@ data class ListAccountsUiState(
     val loading: Boolean = false,
     val loaded: Boolean = false,
     val nextMaxId: String? = null,
-    val error: String? = null,
+    val error: UiMessage? = null,
     val removingId: String? = null,
-    val actionError: String? = null,
-    val message: String? = null,
+    val actionError: UiMessage? = null,
+    val message: UiMessage? = null,
 )
 
 data class SavedTimelinesUiState(
@@ -33,7 +37,7 @@ data class SavedTimelinesUiState(
     val loadingMore: Boolean = false,
     val nextMaxId: String? = null,
     val endReached: Boolean = false,
-    val error: String? = null,
+    val error: UiMessage? = null,
     val appendFailed: Boolean = false,
     val sessionKey: String? = null,
     val listAccounts: ListAccountsUiState = ListAccountsUiState(),
@@ -72,7 +76,7 @@ class SavedTimelinesViewModel(
         mutableState.value = SavedTimelinesUiState(
             loading = snapshot.account != null,
             sessionKey = snapshot.account?.let { "${it.sessionId}:${snapshot.generation}" },
-            error = if (snapshot.account == null) "ログインが必要です" else null,
+            error = if (snapshot.account == null) messageResource(R.string.auth_login_required) else null,
         )
         if (snapshot.account != null) {
             requestPage(append = false, pull = false)
@@ -124,7 +128,7 @@ class SavedTimelinesViewModel(
                 } },
                 onFailure = { error ->
                     if (error is CancellationException) throw error
-                    updateListAccounts { it.copy(loading = false, error = "アカウントを取得できませんでした") }
+                    updateListAccounts { it.copy(loading = false, error = messageResource(R.string.list_accounts_load_failed)) }
                 },
             )
         }
@@ -144,13 +148,13 @@ class SavedTimelinesViewModel(
                 onSuccess = {
                     updateListAccounts {
                         it.copy(accounts = it.accounts.filterNot { account -> account.id == accountId },
-                            removingId = null, message = "リストから削除しました")
+                            removingId = null, message = messageResource(R.string.list_account_removed))
                     }
                     requestPage(append = false, pull = false)
                 },
                 onFailure = { error ->
                     if (error is CancellationException) throw error
-                    updateListAccounts { it.copy(removingId = null, actionError = "リストから削除できませんでした") }
+                    updateListAccounts { it.copy(removingId = null, actionError = messageResource(R.string.list_account_remove_failed)) }
                 },
             )
         }
@@ -198,7 +202,7 @@ class SavedTimelinesViewModel(
     private fun fail(error: Throwable, append: Boolean) {
         if (error is CancellationException) throw error
         mutableState.update { it.copy(loading = false, refreshing = false, loadingMore = false,
-            appendFailed = append, error = error.message ?: if (kind == null) "リストを取得できませんでした" else "投稿を取得できませんでした") }
+            appendFailed = append, error = error.messageOrResource(messageResource(if (kind == null) R.string.lists_load_failed else R.string.post_load_failed))) }
     }
 
     override fun onChange(change: BrowsingSession.Change) {

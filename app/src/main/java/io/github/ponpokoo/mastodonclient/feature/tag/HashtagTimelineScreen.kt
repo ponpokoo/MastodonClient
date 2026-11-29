@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.tag
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.media.mediaContentInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -45,6 +48,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
@@ -89,6 +93,7 @@ fun HashtagTimelineScreen(
     val actionsState by actionsViewModel.uiState.collectAsStateWithLifecycle()
     val moderationMenu by actionsViewModel.moderationMenuState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     var menuStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
     var confirmation by remember(state.sessionKey) { mutableStateOf<StatusConfirmation?>(null) }
     var reportStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
@@ -100,18 +105,19 @@ fun HashtagTimelineScreen(
     val snackbarHostState = remember(state.sessionKey) { SnackbarHostState() }
     LaunchedEffect(state.sessionKey, state.actionMessage) {
         state.actionMessage?.let {
-            snackbarHostState.showTwoSecondSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it.resolve(resources))
             viewModel.consumeActionMessage()
         }
     }
     LaunchedEffect(state.sessionKey, actionsState.actionMessage) {
         actionsState.actionMessage?.let {
-            snackbarHostState.showTwoSecondSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it.resolve(resources))
             actionsViewModel.consumeActionMessage()
         }
     }
+    val retryLabel = stringResource(R.string.action_retry)
     LaunchedEffect(state.sessionKey, state.subscriptionError) { state.subscriptionError?.let {
-        if (snackbarHostState.showTwoSecondSnackbar(it, actionLabel = "再試行") == SnackbarResult.ActionPerformed) viewModel.retrySubscription()
+        if (snackbarHostState.showTwoSecondSnackbar(it.resolve(resources), actionLabel = retryLabel) == SnackbarResult.ActionPerformed) viewModel.retrySubscription()
     } }
     LaunchedEffect(listState, state.statuses.size, state.nextMaxId, isResumed) {
         if (isResumed && state.nextMaxId != null && !state.endReached) {
@@ -147,9 +153,9 @@ fun HashtagTimelineScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(state.errorMessage ?: "投稿はありません", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(state.errorMessage?.resolve() ?: stringResource(R.string.tag_timeline_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.errorMessage != null) {
-                    TextButton(onClick = viewModel::refresh) { Text("再試行") }
+                    TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.action_retry)) }
                 }
             }
             else -> AppPullToRefreshBox(
@@ -200,7 +206,7 @@ fun HashtagTimelineScreen(
                     } else if (!state.endReached && state.nextMaxId != null) {
                         item(contentType = "load_more") {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                TextButton(onClick = viewModel::loadMore) { Text("さらに読み込む") }
+                                TextButton(onClick = viewModel::loadMore) { Text(stringResource(R.string.action_load_more)) }
                             }
                         }
                     }

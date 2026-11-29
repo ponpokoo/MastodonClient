@@ -68,29 +68,31 @@ class StatusFollowMenuDeviceTest {
     @Test fun followsOriginalAuthorAndUnfollowsOnlyAfterRedConfirmation() {
         val repository = Repository()
         withDetail(repository) { model, theme ->
+            val followLabel = appString(R.string.account_follow)
+            val unfollowConfirmLabel = appString(R.string.action_unset)
             openMenu()
-            rule.onNodeWithText("フォロー解除").assertDoesNotExist()
-            rule.onNodeWithText("フォロー").assertIsEnabled().performClick()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).assertDoesNotExist()
+            rule.onNodeWithText(followLabel).assertIsEnabled().performClick()
             rule.waitUntil(5_000) { model.moderationMenuState.value.relationship?.following == true }
             openMenu()
-            rule.onNodeWithText("フォロー").assertDoesNotExist()
+            rule.onNodeWithText(followLabel).assertDoesNotExist()
             assertRedUnfollow()
             snapshot("follow-menu-light.png")
             rule.runOnIdle { theme.value = ThemeMode.Dark }
             rule.waitForIdle()
             assertRedUnfollow()
             snapshot("follow-menu-dark.png")
-            rule.onNodeWithText("フォロー解除").performClick()
-            rule.onNodeWithText("キャンセル").performClick()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).performClick()
+            rule.onNodeWithText(appString(R.string.action_cancel)).performClick()
             rule.runOnIdle { assertEquals(listOf("original-author" to true), repository.follows) }
             openMenu()
-            rule.onNodeWithText("フォロー解除").performClick()
-            assertTextColor("解除する", onErrorColor)
-            rule.onNode(hasText("解除する") and hasClickAction()).performClick()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).performClick()
+            assertTextColor(unfollowConfirmLabel, onErrorColor)
+            rule.onNode(hasText(unfollowConfirmLabel) and hasClickAction()).performClick()
             rule.waitUntil(5_000) { model.moderationMenuState.value.relationship?.following == false }
             openMenu()
-            rule.onNodeWithText("フォロー").assertIsEnabled()
-            rule.onNodeWithText("フォロー解除").assertDoesNotExist()
+            rule.onNodeWithText(followLabel).assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).assertDoesNotExist()
             rule.runOnIdle {
                 assertEquals(listOf("original-author" to true, "original-author" to false), repository.follows)
                 assertEquals(1, repository.lookups)
@@ -106,11 +108,11 @@ class StatusFollowMenuDeviceTest {
             rule.waitUntil(5_000) { model.moderationMenuState.value.loading }
             rule.onNode(isDialog()).assertDoesNotExist()
             rule.runOnIdle { lookup.complete(Result.success(AccountRelationship(following = true, muting = true))) }
-            rule.onNodeWithText("フォロー解除").assertIsEnabled()
-            rule.onNodeWithText("ミュートを解除").assertIsEnabled()
-            rule.onNodeWithText("ブロック").assertIsEnabled()
-            rule.onNodeWithText("フォロー").assertDoesNotExist()
-            rule.onNodeWithText("ミュート").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.account_unmute)).assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.account_block)).assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.account_follow)).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.account_mute)).assertDoesNotExist()
         }
     }
 
@@ -132,8 +134,8 @@ class StatusFollowMenuDeviceTest {
         val repository = Repository().apply { ownPost = true; lookup = CompletableDeferred() }
         withDetail(repository) { _, _ ->
             openMenu()
-            rule.onNodeWithText("編集").assertIsEnabled()
-            rule.onNodeWithText("削除").assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.action_edit)).assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.action_delete)).assertIsEnabled()
             rule.runOnIdle { assertEquals(0, repository.lookups) }
         }
     }
@@ -145,35 +147,37 @@ class StatusFollowMenuDeviceTest {
             openMenu()
             rule.waitUntil(5_000) { model.moderationMenuState.value.loading }
             rule.onNode(isDialog()).assertDoesNotExist()
-            rule.onNodeWithText("フォロー").assertDoesNotExist()
-            rule.onNodeWithText("フォロー解除").assertDoesNotExist()
+            val followLabel = appString(R.string.account_follow)
+            rule.onNodeWithText(followLabel).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).assertDoesNotExist()
             rule.runOnIdle { lookup.complete(Result.failure(IllegalStateException("offline"))) }
             rule.waitUntil(5_000) { model.moderationMenuState.value.error != null }
-            rule.onNodeWithText("メニューを開けませんでした").assertExists()
-            rule.onNodeWithText("本文をコピー").assertDoesNotExist()
-            rule.onNodeWithText("フォロー").assertDoesNotExist()
-            rule.onNodeWithText("フォロー解除").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.post_menu_error)).assertExists()
+            rule.onNodeWithText(appString(R.string.post_copy_body)).assertDoesNotExist()
+            rule.onNodeWithText(followLabel).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).assertDoesNotExist()
             val retry = CompletableDeferred<Result<AccountRelationship>>()
             rule.runOnIdle { repository.lookup = retry; assertTrue(repository.follows.isEmpty()) }
-            rule.onNodeWithText("再試行").performClick()
+            rule.onNodeWithText(appString(R.string.action_retry)).performClick()
             rule.onNode(isDialog()).assertDoesNotExist()
             rule.runOnIdle { retry.complete(Result.success(AccountRelationship())) }
-            rule.onNodeWithText("フォロー").assertIsEnabled().performClick()
+            rule.onNodeWithText(followLabel).assertIsEnabled().performClick()
             rule.waitUntil(5_000) { repository.follows.size == 1 }
             rule.runOnIdle { assertEquals(listOf("original-author" to true), repository.follows) }
         }
     }
 
     @Test fun pendingFollowRequestCannotBeSentAgainOrShownAsUnfollow() {
+        val followLabel = appString(R.string.account_follow)
         val repository = Repository().apply { requiresApproval = true }
         withDetail(repository) { model, _ ->
             openMenu()
-            rule.onNodeWithText("フォロー").performClick()
+            rule.onNodeWithText(followLabel).performClick()
             rule.waitUntil(5_000) { model.moderationMenuState.value.relationship?.requested == true }
             openMenu()
-            rule.onNodeWithText("リクエスト中").assertIsNotEnabled()
-            rule.onNodeWithText("フォロー").assertDoesNotExist()
-            rule.onNodeWithText("フォロー解除").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.account_follow_requested)).assertIsNotEnabled()
+            rule.onNodeWithText(followLabel).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).assertDoesNotExist()
             rule.runOnIdle { assertEquals(listOf("original-author" to true), repository.follows) }
         }
     }
@@ -191,14 +195,14 @@ class StatusFollowMenuDeviceTest {
                     StatusDetailScreen(model, AppPreferences(), {}, {}, { _, _ -> }, {}, {}, {}, { _, _ -> }, {})
                 }
             }
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("投稿メニュー").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(appString(R.string.post_menu_title)).fetchSemanticsNodes().isNotEmpty() }
             verify(model, theme)
         } finally { rule.runOnIdle { store.clear() } }
     }
 
-    private fun openMenu() = rule.onNodeWithContentDescription("投稿メニュー").performClick()
+    private fun openMenu() = rule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
 
-    private fun assertRedUnfollow() = assertTextColor("フォロー解除", errorColor)
+    private fun assertRedUnfollow() = assertTextColor(appString(R.string.tag_unfollow_title), errorColor)
 
     private fun assertTextColor(label: String, expectedColor: Color) {
         val results = mutableListOf<TextLayoutResult>()

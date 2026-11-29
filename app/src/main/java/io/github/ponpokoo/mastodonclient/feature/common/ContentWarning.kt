@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,8 +49,8 @@ internal fun ContentWarning(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     toggleModifier: Modifier = Modifier,
-    showLabel: String = "内容を表示",
-    hideLabel: String = "内容を隠す",
+    showLabel: String = stringResource(R.string.content_warning_show),
+    hideLabel: String = stringResource(R.string.content_warning_hide),
     nested: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -97,6 +99,7 @@ internal fun ContentWarning(
     )
 
     val toggleShape = RoundedCornerShape(toggleCorner)
+    val expansionState = stringResource(if (expanded) R.string.content_warning_expanded else R.string.content_warning_collapsed)
 
     Surface(
         onClick = onToggle,
@@ -105,7 +108,7 @@ internal fun ContentWarning(
             .fillMaxWidth()
             .padding(top = 6.dp, bottom = 4.dp)
             .heightIn(min = 48.dp)
-            .semantics { stateDescription = if (expanded) "展開中" else "折りたたみ中" },
+            .semantics { stateDescription = expansionState },
         shape = RoundedCornerShape(cardCorner),
         color = cardContainerColor,
         contentColor = colors.onSurface,

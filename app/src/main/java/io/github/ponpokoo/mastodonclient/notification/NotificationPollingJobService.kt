@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.notification
 
+import androidx.annotation.StringRes
+import io.github.ponpokoo.mastodonclient.R
 import android.Manifest
 import android.app.job.JobParameters
 import android.app.job.JobService
@@ -105,18 +107,19 @@ class NotificationPollingJobService : JobService() {
 internal fun canShowPolledNotification(isForeground: Boolean, foregroundNotificationsEnabled: Boolean): Boolean =
     !isForeground || foregroundNotificationsEnabled
 
-internal fun notificationTitle(type: String, accountName: String): String {
+@StringRes
+internal fun notificationTitleRes(type: String): Int {
     val normalizedType = type.lowercase()
-    if ("reaction" in normalizedType) return "$accountName さんがリアクションしました"
+    if ("reaction" in normalizedType) return R.string.notification_title_reaction
     return when (normalizedType) {
-        "mention", "reply" -> "$accountName さんからメンション"
-        "reblog" -> "$accountName さんがブーストしました"
-        "favourite" -> "$accountName さんがお気に入りにしました"
-        "follow" -> "$accountName さんにフォローされました"
-        "follow_request" -> "$accountName さんからフォロー申請があります"
-        "poll" -> "アンケートが終了しました"
-        "update" -> "$accountName さんが投稿を編集しました"
-        "status" -> "$accountName さんが投稿しました"
-        else -> "$accountName さんから新しい通知があります"
+        "mention", "reply" -> R.string.notification_title_mention
+        "reblog" -> R.string.notification_title_boost
+        "favourite" -> R.string.notification_title_favourite
+        "follow" -> R.string.notification_title_follow
+        "follow_request" -> R.string.notification_title_follow_request
+        "poll" -> R.string.notification_title_poll
+        "update" -> R.string.notification_title_edit
+        "status" -> R.string.notification_title_post
+        else -> R.string.notification_title_unknown
     }
 }

@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
@@ -85,16 +87,16 @@ class AccountProfileViewModelTest : ScreenViewModelTestBase() {
         advanceUntilIdle()
         model.clearMessage()
         model.addProfileToList("friends"); advanceUntilIdle()
-        assertEquals("リストに追加しました", model.uiState.value.message)
+        assertEquals(UiMessage.Resource(R.string.list_added), model.uiState.value.message)
 
         result = Result.failure(IllegalStateException("このリストには追加済みです"))
         model.addProfileToList("friends"); advanceUntilIdle()
-        assertEquals("このリストには追加済みです", model.uiState.value.message)
+        assertEquals(UiMessage.Raw("このリストには追加済みです"), model.uiState.value.message)
 
         result = Result.success(Unit)
         model.addProfileToList("work"); advanceUntilIdle()
         assertNull(model.uiState.value.profileError)
-        assertEquals("リストに追加しました", model.uiState.value.message)
+        assertEquals(UiMessage.Resource(R.string.list_added), model.uiState.value.message)
         assertEquals(listOf("friends" to "author", "friends" to "author", "work" to "author"), calls)
     }
 
@@ -132,7 +134,7 @@ class AccountProfileViewModelTest : ScreenViewModelTestBase() {
                 null -> pending
                 else -> latest.getOrNull()
             }, model.uiState.value.relationship)
-            assertEquals(latest.exceptionOrNull()?.message, model.uiState.value.message)
+            assertEquals(latest.exceptionOrNull()?.message?.let { UiMessage.Raw(it) }, model.uiState.value.message)
             assertFalse(model.uiState.value.isMutating)
         }
     }

@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -20,10 +24,10 @@ data class AccountListUiState(
     val isLoadingMore: Boolean = false,
     val nextMaxId: String? = null,
     val endReached: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiMessage? = null,
     val relationships: Map<String, AccountRelationship> = emptyMap(),
     val mutatingAccountIds: Set<String> = emptySet(),
-    val relationshipError: String? = null,
+    val relationshipError: UiMessage? = null,
     val viewerAccountId: String? = null,
 )
 
@@ -59,7 +63,7 @@ class AccountListViewModel(
                 ) } },
                 onFailure = { error -> _uiState.update { state -> state.copy(
                     mutatingAccountIds = state.mutatingAccountIds - accountId,
-                    relationshipError = error.message ?: "フォロー状態を変更できませんでした",
+                    relationshipError = error.messageOrResource(messageResource(R.string.account_follow_change_failed)),
                 ) } },
             )
         }
@@ -74,7 +78,7 @@ class AccountListViewModel(
                     relationships = state.relationships + relationships, relationshipError = null,
                 ) } },
                 onFailure = { error -> _uiState.update { it.copy(
-                    relationshipError = error.message ?: "フォロー状態を取得できませんでした",
+                    relationshipError = error.messageOrResource(messageResource(R.string.account_follow_load_failed)),
                 ) } },
             )
         }
@@ -108,7 +112,7 @@ class AccountListViewModel(
     private fun load() = viewModelScope.launch {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         val current = authRepository.restoreSession() ?: run {
-            _uiState.value = AccountListUiState(isLoading = false, errorMessage = "ログインが必要です")
+            _uiState.value = AccountListUiState(isLoading = false, errorMessage = messageResource(R.string.auth_login_required))
             return@launch
         }
         session = current
@@ -125,7 +129,7 @@ class AccountListViewModel(
 
     private fun showError(error: Throwable) {
         _uiState.update {
-            it.copy(isLoading = false, isLoadingMore = false, errorMessage = error.message ?: "一覧を取得できませんでした")
+            it.copy(isLoading = false, isLoadingMore = false, errorMessage = error.messageOrResource(messageResource(R.string.accounts_list_load_failed)))
         }
     }
 

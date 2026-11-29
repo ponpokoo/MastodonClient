@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -44,12 +46,13 @@ internal val ConnectedTrailingProfileShape: Shape = RoundedCornerShape(
 internal val ConnectedTrailingPressedShape: Shape = PressedMorphShape
 internal val ProfileActionButtonContentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
 
+@Composable
 internal fun followActionLabel(relationship: AccountRelationship?, locked: Boolean): String = when {
-    relationship == null -> "確認中"
-    relationship.following -> "フォロー中"
-    relationship.requested -> "リクエスト中"
-    locked -> "リクエスト"
-    else -> "フォロー"
+    relationship == null -> stringResource(R.string.account_follow_checking)
+    relationship.following -> stringResource(R.string.account_following)
+    relationship.requested -> stringResource(R.string.account_follow_requested)
+    locked -> stringResource(R.string.account_follow_request)
+    else -> stringResource(R.string.account_follow)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -107,7 +110,7 @@ internal fun EditProfileButton(
         contentPadding = ProfileActionButtonContentPadding,
         modifier = modifier.testTag("edit_profile_action"),
     ) {
-        Text("プロフィールを編集")
+        Text(stringResource(R.string.profile_edit_title))
     }
 }
 

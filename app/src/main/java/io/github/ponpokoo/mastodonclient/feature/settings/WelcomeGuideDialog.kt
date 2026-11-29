@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,15 +53,15 @@ import kotlinx.coroutines.launch
 
 internal const val USAGE_GUIDE_URL = "https://ponpokoo.github.io/nagisa-policy/guide/index.html"
 
-internal data class AppUpdateNotice(val versionCode: Int, val highlights: List<String>)
+internal data class AppUpdateNotice(val versionCode: Int, val highlightResources: List<Int>)
 
 internal val appUpdateNotice = AppUpdateNotice(
     versionCode = 40,
-    highlights = listOf(
-        "Material 3 Expressive のデザインとモーションをアプリ全体へ適用しました。上部バーや読み込み・プル更新の波形インジケーター、投稿カード、CW・閲覧注意メディア、投稿画面、初回案内・ログイン画面、確認ダイアログなどの見やすさと操作感を刷新しています。",
-        "プロフィール画面のデザインを刷新しました。添付メディアがある投稿のURLカードもコンパクトに表示するよう改善しています。",
-        "フォローリクエストの承認・拒否、および送ったフォローリクエストの送信取り消しに対応しました。",
-        "プロフィールでの投稿操作後に固定投稿と表示順を維持するよう修正し、返信先の取得遅延による宛先・公開範囲のずれを防止しました。アプリ内の通知メッセージ表示時間も2秒に統一しています。",
+    highlightResources = listOf(
+        R.string.update_notice_v40_material_design,
+        R.string.update_notice_v40_profile_layout,
+        R.string.update_notice_v40_follow_requests,
+        R.string.update_notice_v40_interaction_fixes,
     ),
 )
 
@@ -89,14 +91,14 @@ internal fun StartupGuide(
         updateNotice.versionCode > saved.updateNoticeSeenThroughVersionCode
     ) {
         GuideDialog(
-            title = "${BuildConfig.VERSION_NAME} の更新内容",
+            title = stringResource(R.string.update_notice_title, BuildConfig.VERSION_NAME),
             dialogTag = "update_notice",
-            dismissLabel = "閉じる",
+            dismissLabel = stringResource(R.string.action_close),
             dismissTag = "update_notice_close",
             onDismiss = { scope.launch { store.dismissUpdateNotice(updateNotice.versionCode) } },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                updateNotice.highlights.forEach { highlight ->
+                updateNotice.highlightResources.forEach { highlightRes ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Top,
@@ -109,7 +111,7 @@ internal fun StartupGuide(
                                 .background(MaterialTheme.colorScheme.primary),
                         )
                         Text(
-                            highlight,
+                            stringResource(highlightRes),
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f),
                         )
@@ -126,7 +128,7 @@ internal fun rememberUsageGuideOpener(inApp: Boolean): () -> Unit {
     val launcher = remember(context) { WebLinkLauncher(context) }
     return {
         if (!launcher.open(USAGE_GUIDE_URL.toUri(), inApp = inApp)) {
-            Toast.makeText(context, "リンクを開けるブラウザーが見つかりません", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -141,48 +143,48 @@ private fun WelcomeGuideDialog(
 ) {
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     GuideDialog(
-        title = "Nagisaへようこそ",
+        title = stringResource(R.string.welcome_title),
         dialogTag = "welcome_guide",
-        dismissLabel = "はじめる",
+        dismissLabel = stringResource(R.string.welcome_start),
         dismissTag = "welcome_start",
         onDismiss = onDismiss,
     ) {
         Text(
-            "Push通知は設定からオンにしてください",
+            stringResource(R.string.welcome_push_title),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            "アカウント・サーバーごとに対応が異なります。",
+            stringResource(R.string.welcome_push_description),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
-        GuideLink("通知を設定する", "welcome_notifications", onNotifications)
+        GuideLink(stringResource(R.string.welcome_setup_notifications), "welcome_notifications", onNotifications)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = dividerColor)
 
         Text(
-            "文字サイズやテーマを調整できます",
+            stringResource(R.string.welcome_display_title),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
         )
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GuideLink("文字サイズ", "welcome_text_size", onTextSize)
-            GuideLink("テーマ", "welcome_theme", onTheme)
+            GuideLink(stringResource(R.string.welcome_text_size), "welcome_text_size", onTextSize)
+            GuideLink(stringResource(R.string.settings_appearance_theme), "welcome_theme", onTheme)
         }
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = dividerColor)
 
         Text(
-            "使い方のQ＆Aは以下のサイトで確認できます",
+            stringResource(R.string.welcome_usage_description),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
         )
         Spacer(Modifier.height(4.dp))
-        GuideLink("使い方を見る", "welcome_usage", onUsageGuide, external = true)
+        GuideLink(stringResource(R.string.welcome_open_usage), "welcome_usage", onUsageGuide, external = true)
     }
 }
 
@@ -260,7 +262,7 @@ private fun GuideLink(
             Spacer(Modifier.width(4.dp))
             Icon(
                 Icons.AutoMirrored.Outlined.OpenInNew,
-                contentDescription = "サイトを開く",
+                contentDescription = stringResource(R.string.action_open_site),
                 modifier = Modifier.size(15.dp),
             )
         }

@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.requiresAuthentication
 import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +19,7 @@ import kotlinx.coroutines.launch
 data class StatusActionsUiState(
     val lists: List<MastodonList> = emptyList(),
     val isLoadingLists: Boolean = false,
-    val actionMessage: String? = null,
+    val actionMessage: UiMessage? = null,
     val votingPollIds: Set<String> = emptySet(),
 )
 
@@ -78,12 +79,12 @@ class StatusActionsViewModel(
                     .forSession(snapshot).fold(
                         onSuccess = { updated ->
                             browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(updated, StatusActionField.Poll))
-                            _uiState.update { it.copy(actionMessage = "投票しました") }
+                            _uiState.update { it.copy(actionMessage = messageResource(R.string.poll_vote_recorded)) }
                         },
                         onFailure = { error ->
                             if (error.requiresAuthentication) _uiState.update {
-                                it.copy(actionMessage = "もう一度ログインして、必要な権限を許可してください。")
-                            } else showActionError(error, "投票できませんでした。もう一度お試しください")
+                                it.copy(actionMessage = messageResource(R.string.authentication_required))
+                            } else showActionError(error, messageResource(R.string.poll_vote_failed))
                         },
                     )
             } finally {
@@ -94,7 +95,7 @@ class StatusActionsViewModel(
 
     fun setPinned(status: TimelineStatus) = mutateStatus(
         field = StatusActionField.Pin,
-        successMessage = if (status.pinned) "プロフィールの固定を解除しました" else "プロフィールに固定しました",
+        successMessage = if (status.pinned) messageResource(R.string.post_unpinned_profile) else messageResource(R.string.post_pinned_profile),
     ) { timelineRepository.setPinned(it, status.statusId, !status.pinned) }
 
     fun deleteStatus(status: TimelineStatus) {
@@ -104,9 +105,9 @@ class StatusActionsViewModel(
             timelineRepository.deleteStatus(session, status.statusId).forSession(snapshot).fold(
                 onSuccess = {
                     browsing.publish(snapshot, BrowsingSession.Change.StatusDeleted(status.statusId))
-                    _uiState.update { it.copy(actionMessage = "投稿を削除しました") }
+                    _uiState.update { it.copy(actionMessage = messageResource(R.string.post_deleted)) }
                 },
-                onFailure = { showActionError(it, "投稿を削除できませんでした") },
+                onFailure = { showActionError(it, messageResource(R.string.post_delete_failed)) },
             )
         }
     }
@@ -122,8 +123,8 @@ class StatusActionsViewModel(
         val session = snapshot.account!!
         requestScope.launch {
             timelineRepository.reportStatus(session, status.author.id, status.statusId, comment).forSession(snapshot).fold(
-                onSuccess = { _uiState.update { it.copy(actionMessage = "報告を送信しました") } },
-                onFailure = { showActionError(it, "報告を送信できませんでした") },
+                onSuccess = { _uiState.update { it.copy(actionMessage = messageResource(R.string.report_sent)) } },
+                onFailure = { showActionError(it, messageResource(R.string.report_send_failed)) },
             )
         }
     }
@@ -136,7 +137,7 @@ class StatusActionsViewModel(
         requestScope.launch {
             timelineRepository.getLists(session).forSession(snapshot).fold(
                 onSuccess = { lists -> _uiState.update { it.copy(lists = lists, isLoadingLists = false) } },
-                onFailure = { _uiState.update { it.copy(isLoadingLists = false) }; showActionError(it, "リストを取得できませんでした") },
+                onFailure = { _uiState.update { it.copy(isLoadingLists = false) }; showActionError(it, messageResource(R.string.lists_load_failed)) },
             )
         }
     }
@@ -146,8 +147,8 @@ class StatusActionsViewModel(
         val session = snapshot.account!!
         requestScope.launch {
             timelineRepository.addAccountToList(session, listId, status.author.id).forSession(snapshot).fold(
-                onSuccess = { _uiState.update { it.copy(actionMessage = "リストに追加しました") } },
-                onFailure = { showActionError(it, "リストに追加できませんでした") },
+                onSuccess = { _uiState.update { it.copy(actionMessage = messageResource(R.string.list_added)) } },
+                onFailure = { showActionError(it, messageResource(R.string.list_add_failed)) },
             )
         }
     }
@@ -164,8 +165,8 @@ class StatusActionsViewModel(
             val pending = begin(snapshot.account!!, status) ?: return@launch
             statusActionManager.complete(pending) { snapshot == currentSnapshot() }.forSession(snapshot).onFailure { error ->
                 val message = if (error.requiresAuthentication) {
-                    "もう一度ログインして、必要な権限を許可してください。"
-                } else error.message ?: "投稿を更新できませんでした"
+                    messageResource(R.string.authentication_required)
+                } else error.messageOrResource(messageResource(R.string.post_update_failed))
                 _uiState.update { it.copy(actionMessage = message) }
             }
         }
@@ -173,7 +174,7 @@ class StatusActionsViewModel(
 
     private fun mutateStatus(
         field: StatusActionField,
-        successMessage: String? = null,
+        successMessage: UiMessage.Resource? = null,
         request: suspend (AccountSession) -> Result<TimelineStatus>,
     ) {
         val snapshot = currentSnapshot() ?: return
@@ -186,15 +187,15 @@ class StatusActionsViewModel(
                 }
                 .onFailure { error ->
                     val message = if (error.requiresAuthentication) {
-                        "もう一度ログインして、必要な権限を許可してください。"
-                    } else error.message ?: "投稿を更新できませんでした"
+                        messageResource(R.string.authentication_required)
+                    } else error.messageOrResource(messageResource(R.string.post_update_failed))
                     _uiState.update { it.copy(actionMessage = message) }
                 }
         }
     }
 
-    private fun showActionError(error: Throwable, fallback: String) {
-        _uiState.update { it.copy(actionMessage = error.message ?: fallback) }
+    private fun showActionError(error: Throwable, fallback: UiMessage.Resource) {
+        _uiState.update { it.copy(actionMessage = error.messageOrResource(fallback)) }
     }
 
 }

@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.notifications
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.feature.common.*
@@ -72,7 +74,7 @@ class NotificationsViewModelTest : ScreenViewModelTestBase() {
         response.complete(Result.failure(IllegalStateException("offline")))
         advanceUntilIdle()
         assertEquals(listOf("cached"), viewModel.uiState.value.notifications.map { it.id })
-        assertEquals("offline", viewModel.uiState.value.notificationsError)
+        assertEquals(UiMessage.Raw("offline"), viewModel.uiState.value.notificationsError)
         viewModel.onLatestNotificationsShown(setOf("cached"), true)
         advanceUntilIdle()
         assertTrue(repository.markers.isEmpty())
@@ -354,7 +356,7 @@ class NotificationsViewModelTest : ScreenViewModelTestBase() {
         }
         val viewModel = own(NotificationsViewModel(repository, BrowsingSession().apply { activate(testAccount) }))
         advanceUntilIdle()
-        assertEquals("offline", viewModel.uiState.value.notificationsError)
+        assertEquals(UiMessage.Raw("offline"), viewModel.uiState.value.notificationsError)
         assertEquals(1, requests)
 
         viewModel.onNotificationsHidden()

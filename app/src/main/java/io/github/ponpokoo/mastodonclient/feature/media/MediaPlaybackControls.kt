@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +38,8 @@ internal fun MediaPlaybackControls(playback: MediaPlayback, label: String, compa
         seekFraction?.let { playback.seekTo((it * playback.duration).toLong()) }
         seekFraction = null
     }
-    val seekModifier = Modifier.testTag("media_seek").semantics { contentDescription = "再生位置" }
+    val seekDescription = stringResource(R.string.media_playback_position)
+    val seekModifier = Modifier.testTag("media_seek").semantics { contentDescription = seekDescription }
     Column(Modifier.fillMaxWidth()) {
         if (!compact) {
             MediaSlider(value = seekValue, onValueChange = onSeekChange, onValueChangeFinished = onSeekFinished,
@@ -66,13 +69,14 @@ internal fun MediaPlaybackControls(playback: MediaPlayback, label: String, compa
     }
 }
 
+@Composable
 internal fun mediaPlaybackStatus(playback: MediaPlayback, label: String): String = when {
-    playback.url == null -> "${label}URLがありません"
-    playback.failed -> "${label}を再生できません。再試行してください"
-    playback.ended -> "再生終了"
-    playback.buffering && playback.requested -> "読み込み中"
-    playback.playing -> "再生中"
-    else -> "一時停止"
+    playback.url == null -> stringResource(R.string.media_playback_no_url, label)
+    playback.failed -> stringResource(R.string.media_playback_failed, label)
+    playback.ended -> stringResource(R.string.media_playback_ended)
+    playback.buffering && playback.requested -> stringResource(R.string.media_playback_buffering)
+    playback.playing -> stringResource(R.string.media_playing)
+    else -> stringResource(R.string.media_paused)
 }
 
 internal fun mediaTime(milliseconds: Long): String {

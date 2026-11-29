@@ -1,8 +1,11 @@
 package io.github.ponpokoo.mastodonclient.feature.login
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable
 import io.github.ponpokoo.mastodonclient.core.network.InstanceUrlNormalizer
 import io.github.ponpokoo.mastodonclient.domain.model.MastodonInstance
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
@@ -30,8 +33,8 @@ data class LoginUiState(
     val instance: MastodonInstance? = null,
     val session: AccountSession? = null,
     val authorizationUrl: String? = null,
-    val errorMessage: String? = null,
-    val inputErrorMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null,
+    @StringRes val inputErrorMessageRes: Int? = null,
     val operation: LoginOperation? = null,
     val serverSuggestions: List<String> = emptyList(),
 )
@@ -74,7 +77,7 @@ class LoginViewModel(
         if (_uiState.value.isLoading) return
         _uiState.update {
             it.copy(instanceInput = value, instance = null, authorizationUrl = null,
-                errorMessage = null, inputErrorMessage = null, serverSuggestions = suggestions(value))
+                errorMessageRes = null, inputErrorMessageRes = null, serverSuggestions = suggestions(value))
         }
     }
 
@@ -91,8 +94,8 @@ class LoginViewModel(
         val input = _uiState.value.instanceInput
         if (InstanceUrlNormalizer.normalize(input).isFailure) {
             _uiState.update {
-                it.copy(instance = null, authorizationUrl = null, errorMessage = null,
-                    inputErrorMessage = "HTTPSのサーバードメインを入力してください。パスや認証情報は含められません。")
+                it.copy(instance = null, authorizationUrl = null, errorMessageRes = null,
+                    inputErrorMessageRes = R.string.login_error_invalid_domain)
             }
             return
         }
@@ -106,14 +109,7 @@ class LoginViewModel(
                 }
                 .onFailure { error ->
                     ensureActive()
-                    if (error is CancellationException) throw error
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            operation = null,
-                            errorMessage = "サーバーに接続できませんでした。入力内容と通信環境を確認して、もう一度お試しください。",
-                        )
-                    }
+                    showError(error, R.string.login_error_connecting)
                 }
         }
     }
@@ -130,7 +126,7 @@ class LoginViewModel(
                 }
                 .onFailure { error ->
                     ensureActive()
-                    showError(error, "ログインの準備に失敗しました。もう一度お試しください。")
+                    showError(error, R.string.login_error_preparing_authorization)
                 }
         }
     }
@@ -141,7 +137,7 @@ class LoginViewModel(
 
     fun authorizationUrlOpenFailed() {
         _uiState.update {
-            it.copy(authorizationUrl = null, errorMessage = "ブラウザーを開けませんでした。利用できるブラウザーを確認して、もう一度お試しください。")
+            it.copy(authorizationUrl = null, errorMessageRes = R.string.login_error_opening_browser)
         }
     }
 
@@ -158,7 +154,7 @@ class LoginViewModel(
                 }
                 .onFailure { error ->
                     ensureActive()
-                    showError(error, "ログインを完了できませんでした。ブラウザーでのログインをもう一度お試しください。")
+                    showError(error, R.string.login_error_completing_authorization)
                 }
         }
     }
@@ -167,27 +163,34 @@ class LoginViewModel(
         if (_uiState.value.isLoading) return
         beginOperation(LoginOperation.Logout)
         viewModelScope.launch {
-            io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable {
-                check(authRepository.logout(expected)) { "削除対象が変更されました。対象を確認してください。" }
+            runCatchingCancellable {
+                if (!authRepository.logout(expected)) {
+                    setError(R.string.login_error_removal_target_changed)
+                    return@launch
+                }
                 _uiState.value = LoginUiState(session = authRepository.restoreSession())
-            }.onFailure { showError(it) }
+            }.onFailure { showError(it, R.string.login_error_operation_failed) }
         }
     }
 
     private fun beginOperation(operation: LoginOperation) {
         _uiState.update {
-            it.copy(isLoading = true, operation = operation, errorMessage = null, inputErrorMessage = null)
+            it.copy(isLoading = true, operation = operation, errorMessageRes = null, inputErrorMessageRes = null)
         }
     }
 
-    private fun showError(error: Throwable, message: String = error.message ?: "処理に失敗しました") {
+    private fun showError(error: Throwable, @StringRes messageRes: Int) {
         if (error is CancellationException) throw error
+        setError(messageRes)
+    }
+
+    private fun setError(@StringRes messageRes: Int) {
         _uiState.update {
             it.copy(
                 isLoading = false,
                 operation = null,
                 authorizationUrl = null,
-                errorMessage = message,
+                errorMessageRes = messageRes,
             )
         }
     }

@@ -140,7 +140,7 @@ class HomeScrollDeviceTest {
             rule.waitUntil(5_000) { motion.thumbnailPainters.isNotEmpty() }
             val list = rule.onNodeWithTag("timeline_list")
             val image = rule.onNodeWithContentDescription("Attached image 4")
-            val button = rule.onNodeWithContentDescription("新規投稿").fetchSemanticsNode().boundsInRoot
+            val button = rule.onNodeWithContentDescription(appString(R.string.compose_new_post)).fetchSemanticsNode().boundsInRoot
             val fullSource = image.fetchSemanticsNode().boundsInRoot
             list.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) {
                 it(0f, fullSource.center.y - button.center.y)
@@ -386,11 +386,12 @@ class HomeScrollDeviceTest {
         }
         receive("arrival-a")
         rule.runOnIdle { assertEquals(setOf("arrival-a"), timeline.uiState.value.pendingNewStatusIds) }
-        rule.onNodeWithText("↑ 新着1件").assertExists()
+        val above1 = appQuantityString(R.plurals.timeline_new_items_above_notice, 1, 1)
+        rule.onNodeWithText(above1).assertExists()
         receive("arrival-b")
         rule.runOnIdle { assertEquals(setOf("arrival-a", "arrival-b"), timeline.uiState.value.pendingNewStatusIds) }
         assertTrue(scrollPosition() > 0f)
-        rule.onNodeWithText("↑ 新着1件").performClick()
+        rule.onNodeWithText(above1).performClick()
         rule.waitForIdle()
         assertEquals(0f, scrollPosition(), 0f)
         rule.runOnIdle {

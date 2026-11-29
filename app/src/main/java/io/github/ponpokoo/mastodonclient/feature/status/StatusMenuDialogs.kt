@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.status
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmationAction
 import android.content.Context
 import android.content.ClipData
@@ -8,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,6 +79,7 @@ internal fun StatusMenuDialog(
     onRetryRelationship: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val maxContentHeight = LocalWindowInfo.current.containerDpSize.height * 0.55f
     val relationship = moderation?.takeIf { it.accountId == status.author.id }?.relationship
     val relationshipReady = moderation != null && relationship != null && !moderation.loading && !moderation.busy
@@ -84,10 +89,10 @@ internal fun StatusMenuDialog(
         if (error != null) {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text("メニューを開けませんでした") },
-                text = { Text(error) },
-                confirmButton = { TextButton(onClick = onRetryRelationship) { Text("再試行") } },
-                dismissButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
+                title = { Text(stringResource(R.string.post_menu_error)) },
+                text = { Text(error.resolve()) },
+                confirmButton = { TextButton(onClick = onRetryRelationship) { Text(stringResource(R.string.action_retry)) } },
+                dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
             )
         }
         return
@@ -125,58 +130,58 @@ internal fun StatusMenuDialog(
                         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = color)
                     }
                 }
-                Action("本文をコピー", Icons.Outlined.ContentCopy) {
+                Action(stringResource(R.string.post_copy_body), Icons.Outlined.ContentCopy) {
                     val plainText = androidx.core.text.HtmlCompat.fromHtml(
                         status.contentHtml,
                         androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY,
                     ).toString().trim()
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("投稿本文", plainText))
+                    clipboard.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.post_clipboard_label), plainText))
                     onDismiss()
                 }
                 if (isOwnStatus) {
-                    Action(if (status.pinned) "プロフィールへの固定解除" else "プロフィールに固定", Icons.Outlined.PushPin, action = onPin)
-                    Action("ブラウザーで開く", Icons.Outlined.Public, action = onOpenBrowser)
-                    Action("編集", Icons.Outlined.Edit, action = onEdit)
+                    Action(if (status.pinned) stringResource(R.string.post_unpin_profile) else stringResource(R.string.post_pin_profile), Icons.Outlined.PushPin, action = onPin)
+                    Action(stringResource(R.string.action_open_in_browser), Icons.Outlined.Public, action = onOpenBrowser)
+                    Action(stringResource(R.string.action_edit), Icons.Outlined.Edit, action = onEdit)
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    Action("削除", Icons.Outlined.Delete, destructive = true, action = onDelete)
+                    Action(stringResource(R.string.action_delete), Icons.Outlined.Delete, destructive = true, action = onDelete)
                 } else {
-                    Action("ブラウザーで開く", Icons.Outlined.Public, action = onOpenBrowser)
-                    Action("リストに追加", Icons.Outlined.PlaylistAdd, action = onAddToList)
+                    Action(stringResource(R.string.action_open_in_browser), Icons.Outlined.Public, action = onOpenBrowser)
+                    Action(stringResource(R.string.post_add_to_list), Icons.Outlined.PlaylistAdd, action = onAddToList)
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     if (relationship != null) {
                         when {
-                            relationship.following -> Action("フォロー解除", Icons.Outlined.PersonRemove,
+                            relationship.following -> Action(stringResource(R.string.tag_unfollow_title), Icons.Outlined.PersonRemove,
                                 destructive = true, enabled = relationshipReady, action = onUnfollow)
-                            relationship.requested -> Action("リクエスト中", Icons.Outlined.Schedule,
+                            relationship.requested -> Action(stringResource(R.string.account_follow_requested), Icons.Outlined.Schedule,
                                 enabled = false, action = {})
-                            else -> Action("フォロー", Icons.Outlined.PersonAdd,
+                            else -> Action(stringResource(R.string.account_follow), Icons.Outlined.PersonAdd,
                                 enabled = relationshipReady, action = onFollow)
                         }
                     }
-                    Action(if (moderation?.relationship?.muting == true) "ミュートを解除" else "ミュート",
+                    Action(if (moderation?.relationship?.muting == true) stringResource(R.string.account_unmute) else stringResource(R.string.account_mute),
                         Icons.Outlined.VolumeOff, destructive = true,
                         enabled = moderation?.relationship != null && !moderation.loading && !moderation.busy, action = onMute)
-                    Action(if (moderation?.relationship?.blocking == true) "ブロックを解除" else "ブロック",
+                    Action(if (moderation?.relationship?.blocking == true) stringResource(R.string.account_unblock) else stringResource(R.string.account_block),
                         Icons.Outlined.Block, destructive = true,
                         enabled = moderation?.relationship != null && !moderation.loading && !moderation.busy, action = onBlock)
-                    Action("報告", Icons.Outlined.Flag, destructive = true, action = onReport)
+                    Action(stringResource(R.string.action_report), Icons.Outlined.Flag, destructive = true, action = onReport)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
     )
 }
 
 @Composable
 internal fun ConfirmStatusActionDialog(action: StatusConfirmationAction, status: TimelineStatus, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val (title, message) = when (action) {
-        StatusConfirmationAction.Delete -> "投稿を削除" to "この投稿を削除しますか？この操作は元に戻せません。"
-        StatusConfirmationAction.Unfollow -> "フォロー解除" to "${status.author.displayName}さんのフォローを解除しますか？"
-        StatusConfirmationAction.Unmute -> "ミュート解除" to "${status.author.displayName}さんのミュートを解除しますか？"
-        StatusConfirmationAction.Unblock -> "ブロック解除" to "${status.author.displayName}さんのブロックを解除しますか？"
-        StatusConfirmationAction.Mute -> "ミュート" to "${status.author.displayName}さんをミュートしますか？"
-        StatusConfirmationAction.Block -> "ブロック" to "${status.author.displayName}さんをブロックしますか？"
+        StatusConfirmationAction.Delete -> stringResource(R.string.post_delete_title) to stringResource(R.string.post_delete_confirmation)
+        StatusConfirmationAction.Unfollow -> stringResource(R.string.tag_unfollow_title) to stringResource(R.string.account_unfollow_confirmation, status.author.displayName)
+        StatusConfirmationAction.Unmute -> stringResource(R.string.account_unmute_title) to stringResource(R.string.account_unmute_confirmation, status.author.displayName)
+        StatusConfirmationAction.Unblock -> stringResource(R.string.account_unblock_title) to stringResource(R.string.account_unblock_confirmation, status.author.displayName)
+        StatusConfirmationAction.Mute -> stringResource(R.string.account_mute) to stringResource(R.string.account_mute_confirmation, status.author.displayName)
+        StatusConfirmationAction.Block -> stringResource(R.string.account_block) to stringResource(R.string.account_block_confirmation, status.author.displayName)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -185,17 +190,17 @@ internal fun ConfirmStatusActionDialog(action: StatusConfirmationAction, status:
         confirmButton = {
             DestructiveConfirmButton(
                 text = when (action) {
-                    StatusConfirmationAction.Delete -> "削除"
-                    StatusConfirmationAction.Unfollow -> "解除する"
-                    StatusConfirmationAction.Mute -> "ミュートする"
-                    StatusConfirmationAction.Unmute -> "解除する"
-                    StatusConfirmationAction.Block -> "ブロックする"
-                    StatusConfirmationAction.Unblock -> "解除する"
+                    StatusConfirmationAction.Delete -> stringResource(R.string.action_delete)
+                    StatusConfirmationAction.Unfollow -> stringResource(R.string.action_unset)
+                    StatusConfirmationAction.Mute -> stringResource(R.string.account_mute_confirm)
+                    StatusConfirmationAction.Unmute -> stringResource(R.string.action_unset)
+                    StatusConfirmationAction.Block -> stringResource(R.string.account_block_confirm)
+                    StatusConfirmationAction.Unblock -> stringResource(R.string.action_unset)
                 },
                 onClick = { onConfirm(); onDismiss() },
             )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -204,9 +209,9 @@ internal fun StatusReportDialog(status: TimelineStatus, onDismiss: () -> Unit, o
     var comment by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${status.author.displayName}さんを報告") },
-        text = { OutlinedTextField(comment, { comment = it.take(1000) }, label = { Text("理由・補足") }, minLines = 3) },
-        confirmButton = { TextButton(enabled = comment.isNotBlank(), onClick = { onSubmit(comment) }) { Text("送信") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
+        title = { Text(stringResource(R.string.post_report_title, status.author.displayName)) },
+        text = { OutlinedTextField(comment, { comment = it.take(1000) }, label = { Text(stringResource(R.string.report_reason)) }, minLines = 3) },
+        confirmButton = { TextButton(enabled = comment.isNotBlank(), onClick = { onSubmit(comment) }) { Text(stringResource(R.string.action_send)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

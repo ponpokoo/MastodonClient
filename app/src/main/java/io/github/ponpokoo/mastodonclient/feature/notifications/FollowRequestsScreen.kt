@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.notifications
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,7 +107,7 @@ internal fun FollowRequestsContent(
             TopAppBar(
                 expandedHeight = AppTopBarHeight,
                 colors = appTopBarColors(scrolled = scrolled),
-                title = { Text("フォローリクエスト", style = MainTopBarTitleStyle) },
+                title = { Text(stringResource(R.string.notifications_follow_requests_title), style = MainTopBarTitleStyle) },
                 windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                 navigationIcon = { AppTopBarBackButton(onClick = onBack) },
             )
@@ -148,17 +152,17 @@ internal fun FollowRequestsContent(
                             state.isLoadingMore -> item { ListLoadingMoreIndicator() }
                             error != null -> item {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(error, color = MaterialTheme.colorScheme.error)
-                                    TextButton(onClick = if (state.errorIsPagination) onLoadNext else onRefresh) { Text("再試行") }
+                                    Text(error.resolve(), color = MaterialTheme.colorScheme.error)
+                                    TextButton(onClick = if (state.errorIsPagination) onLoadNext else onRefresh) { Text(stringResource(R.string.action_retry)) }
                                 }
                             }
                             !state.isLoading && state.nextMaxId != null -> item {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    TextButton(onClick = onLoadNext) { Text("さらに読み込む") }
+                                    TextButton(onClick = onLoadNext) { Text(stringResource(R.string.action_load_more)) }
                                 }
                             }
                             !state.isLoading && state.accounts.isEmpty() -> item {
-                                MessageContent("保留中のフォローリクエストはありません")
+                                MessageContent(stringResource(R.string.notifications_follow_requests_empty))
                             }
                         }
                     }
@@ -174,7 +178,7 @@ internal fun FollowRequestActions(
     account: StatusAuthor,
     sessionGeneration: Long,
     processing: Boolean,
-    error: String?,
+    error: UiMessage?,
     onDecision: (FollowRequestDecision) -> Unit,
     modifier: Modifier = Modifier,
     onOpenList: (() -> Unit)? = null,
@@ -195,7 +199,7 @@ internal fun FollowRequestActions(
             ) {
                 Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("承認")
+                Text(stringResource(R.string.notifications_follow_request_approve))
             }
             FilledTonalButton(
                 onClick = { confirmReject = true },
@@ -207,16 +211,16 @@ internal fun FollowRequestActions(
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 modifier = Modifier.testTag("follow_request_reject"),
-            ) { Text("拒否") }
+            ) { Text(stringResource(R.string.notifications_follow_request_reject)) }
         }
-        if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (error != null) Text(error.resolve(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (onOpenList != null) {
             TextButton(
                 onClick = onOpenList,
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                 modifier = Modifier.testTag("notification_follow_requests_link"),
             ) {
-                Text("フォローリクエスト一覧")
+                Text(stringResource(R.string.notifications_follow_requests_list))
                 Spacer(Modifier.width(2.dp))
                 Icon(
                     Icons.AutoMirrored.Outlined.KeyboardArrowRight,
@@ -229,11 +233,11 @@ internal fun FollowRequestActions(
     if (confirmReject) {
         AlertDialog(
             onDismissRequest = { confirmReject = false },
-            title = { Text("フォローリクエストを拒否") },
-            text = { Text("${account.displayName.ifBlank { account.accountName }}さんからのフォローリクエストを拒否しますか？") },
+            title = { Text(stringResource(R.string.notifications_follow_request_reject_title)) },
+            text = { Text(stringResource(R.string.notifications_follow_request_reject_confirmation, account.displayName.ifBlank { account.accountName })) },
             confirmButton = {
                 DestructiveConfirmButton(
-                    text = "拒否する",
+                    text = stringResource(R.string.notifications_follow_request_confirm_reject),
                     onClick = {
                         confirmReject = false
                         onDecision(FollowRequestDecision.Reject)
@@ -242,7 +246,7 @@ internal fun FollowRequestActions(
                     modifier = Modifier.testTag("follow_request_confirm_reject"),
                 )
             },
-            dismissButton = { TextButton(onClick = { confirmReject = false }) { Text("キャンセル") } },
+            dismissButton = { TextButton(onClick = { confirmReject = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

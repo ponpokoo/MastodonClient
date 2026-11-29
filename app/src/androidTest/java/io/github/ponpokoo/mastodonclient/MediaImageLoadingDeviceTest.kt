@@ -94,7 +94,7 @@ class MediaImageLoadingDeviceTest {
 
     @Test fun delayedImageKeepsItsSourceUntilTheFirstFrameAndThenDisplaysTheLoadedImage() {
         render()
-        rule.onNodeWithText("画像が取得できませんでした").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.media_image_load_failed)).assertDoesNotExist()
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitForIdle()
@@ -113,7 +113,7 @@ class MediaImageLoadingDeviceTest {
         assertEquals(2.5f, rule.onNodeWithTag("media_viewer").fetchSemanticsNode().config[MediaViewerScale], 0.01f)
         val pixels = rule.onRoot().captureToImage().toPixelMap()
         assertTrue(pixels[pixels.width / 2, pixels.height / 2].green > 0.98f)
-        rule.onNodeWithText("画像が取得できませんでした").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.media_image_load_failed)).assertDoesNotExist()
     }
 
     @Test fun fullScreenDownwardSwipeClosesBeforeTheDelayedImageLoads() {
@@ -150,7 +150,7 @@ class MediaImageLoadingDeviceTest {
         render(fail = true)
         rule.waitUntil(5_000) { motion.imageReady("delayed") }
         assertTrue(motion.imageReady("delayed"))
-        rule.onNodeWithText("画像が取得できませんでした").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.media_image_load_failed)).assertIsDisplayed()
         assertCenterIsBlue(verticalFraction = 0.25f)
     }
 
@@ -176,18 +176,18 @@ class MediaImageLoadingDeviceTest {
         rule.waitUntil(5_000) { requests.contains("original") }
         assertTrue(requests.contains("preview"))
         rule.waitForIdle()
-        rule.onNodeWithText("画像が取得できませんでした").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.media_image_load_failed)).assertDoesNotExist()
     }
 
     @Test fun failedPreviewAndOriginalShowFailureInTimelineAndViewer() {
         renderTimelinePreview(failPreview = true, failOriginal = true)
         rule.waitUntil(5_000) {
-            rule.onAllNodesWithText("画像が取得できませんでした").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText(appString(R.string.media_image_load_failed)).fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithText("画像が取得できませんでした").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.media_image_load_failed)).assertIsDisplayed()
         rule.onNodeWithTag("media_attachment").performClick()
         rule.waitUntil(5_000) { motion.imageReady("picture") }
-        rule.onNode(hasText("画像が取得できませんでした") and hasAnyAncestor(hasTestTag("media_viewer")))
+        rule.onNode(hasText(appString(R.string.media_image_load_failed)) and hasAnyAncestor(hasTestTag("media_viewer")))
             .assertIsDisplayed()
     }
 
@@ -216,7 +216,7 @@ class MediaImageLoadingDeviceTest {
         val status = TimelineStatus("retry", "retry", "2026-10-19T00:00:00Z",
             StatusAuthor("author", "Author", "author", ""), null, "", "", false, "public", null,
             0, 0, 0, mediaAttachments = listOf(item))
-        val message = if (type == "video") "動画が取得できませんでした" else "画像が取得できませんでした"
+        val message = if (type == "video") appString(R.string.media_video_load_failed) else appString(R.string.media_image_load_failed)
         rule.setContent { MaterialTheme {
             LazyColumn(Modifier.width(300.dp).height(500.dp).testTag("retry_list")) {
                 item(key = "media") { StatusCard(status, onStatusClick = null, onUnavailableAction = {}) }
@@ -248,13 +248,13 @@ class MediaImageLoadingDeviceTest {
             }
         } }
         rule.waitUntil(10_000) {
-            rule.onAllNodesWithText("動画が取得できませんでした").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText(appString(R.string.media_video_load_failed)).fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithTag("retry_list").performScrollToIndex(80)
         rule.onNodeWithTag("video_player").assertDoesNotExist()
         rule.runOnIdle { active.value = false }
         rule.onNodeWithTag("retry_list").performScrollToIndex(0)
-        rule.onNodeWithText("動画が取得できませんでした").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.media_video_load_failed)).assertIsDisplayed()
     }
 
     @Test fun inlineVideoFailureSurvivesScrolling() {
@@ -269,12 +269,12 @@ class MediaImageLoadingDeviceTest {
             }
         } }
         rule.waitUntil(10_000) {
-            rule.onAllNodesWithText("動画が取得できませんでした").fetchSemanticsNodes().isNotEmpty()
+            rule.onAllNodesWithText(appString(R.string.media_video_load_failed)).fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithTag("retry_list").performScrollToIndex(80)
         rule.onNodeWithTag("inline_video").assertDoesNotExist()
         rule.onNodeWithTag("retry_list").performScrollToIndex(0)
-        rule.onNodeWithText("動画が取得できませんでした").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.media_video_load_failed)).assertIsDisplayed()
     }
 
     private fun renderTimelinePreview(failPreview: Boolean = false, failOriginal: Boolean = false,

@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +52,7 @@ fun ModerationManagementScreen(
     val iconButtonShapes = IconButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp))
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val listState = rememberLazyListState()
     var accountPicker by remember(state.page) { mutableStateOf(false) }
     var deleteFilter by remember(state.selected?.sessionId) { mutableStateOf<ServerFilter?>(null) }
@@ -56,10 +61,11 @@ fun ModerationManagementScreen(
     var release by remember(state.selected?.sessionId, state.page) { mutableStateOf<ModerationAccount?>(null) }
     val back = { if (state.page == ModerationPage.Overview) onBack() else viewModel.open(ModerationPage.Overview) }
     LaunchedEffect(state.selected?.sessionId, state.page) { snackbar.currentSnackbarData?.dismiss() }
+    val undoLabel = stringResource(R.string.settings_moderation_undo)
     LaunchedEffect(state.notice?.id) {
         state.notice?.let { notice ->
             if (state.page == ModerationPage.Words && input.trim() in state.words) input = ""
-            if (snackbar.showTwoSecondSnackbar(notice.message, if (notice.canUndo) "取り消し" else null) == SnackbarResult.ActionPerformed)
+            if (snackbar.showTwoSecondSnackbar(notice.message.resolve(resources), if (notice.canUndo) undoLabel else null) == SnackbarResult.ActionPerformed)
                 viewModel.undoNotice(notice.id)
             viewModel.consumeNotice(notice.id)
         }
@@ -82,13 +88,13 @@ fun ModerationManagementScreen(
         TopAppBar(
             title = {
                 Text(
-                    if (state.page == ModerationPage.Overview) "ミュート・ブロック・フィルター" else state.page.label(),
+                    if (state.page == ModerationPage.Overview) stringResource(R.string.settings_moderation_heading) else state.page.label(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
             navigationIcon = {
-                IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "戻る") }
+                IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back)) }
             },
         )
     }, snackbarHost = { SnackbarHost(snackbar, Modifier.testTag("management_snackbar")) }) { padding ->
@@ -116,7 +122,7 @@ fun ModerationManagementScreen(
                 }
             }
             if (state.selected == null) item {
-                Text("管理するアカウントがありません", Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.settings_moderation_no_accounts), Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.page == ModerationPage.Overview) {
                 items(listOf(ModerationPage.Mutes, ModerationPage.Blocks, ModerationPage.Filters, ModerationPage.Words)) { page ->
@@ -140,7 +146,7 @@ fun ModerationManagementScreen(
                             input,
                             { if (it.length <= 100) input = it },
                             Modifier.weight(1f).testTag("word_mute_input"),
-                            label = { Text("追加するワード") },
+                            label = { Text(stringResource(R.string.settings_moderation_word_input)) },
                             singleLine = true,
                             enabled = enabled,
                             shape = RoundedCornerShape(14.dp),
@@ -150,11 +156,11 @@ fun ModerationManagementScreen(
                             enabled = enabled && input.isNotBlank(),
                             shapes = pillShapes,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        ) { Text("追加") }
+                        ) { Text(stringResource(R.string.action_add)) }
                     }
                     ModerationSectionHeader(
-                        title = "登録したワード",
-                        countLabel = "${state.words.size}件",
+                        title = stringResource(R.string.settings_moderation_words_title),
+                        countLabel = pluralStringResource(R.plurals.settings_moderation_item_count, state.words.size, state.words.size),
                     )
                 }
                 items(state.words, key = { it }) { word ->
@@ -164,17 +170,17 @@ fun ModerationManagementScreen(
                     ) {
                         Text(word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         IconButton(onClick = { deleteWord = word }, enabled = enabled) {
-                            Icon(Icons.Outlined.DeleteOutline, "$word を削除", tint = MaterialTheme.colorScheme.error)
+                            Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.settings_moderation_delete_word_description, word), tint = MaterialTheme.colorScheme.error)
                         }
                     }
                     HorizontalDivider()
                 }
                 if (state.words.isEmpty()) item {
-                    Text("登録したワードはありません", Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.settings_moderation_words_empty), Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 item {
                     Text(
-                        "この端末でのみ適用されます。",
+                        stringResource(R.string.settings_moderation_words_local),
                         Modifier.padding(top = 16.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -183,8 +189,8 @@ fun ModerationManagementScreen(
             } else if (state.page == ModerationPage.Filters) {
                 item {
                     ModerationSectionHeader(
-                        title = "設定中のフィルター",
-                        countLabel = if (state.filterListStatus == FilterListStatus.Ready) "${state.server?.filters?.size ?: 0}件" else null,
+                        title = stringResource(R.string.settings_moderation_filters_title),
+                        countLabel = if (state.filterListStatus == FilterListStatus.Ready) (state.server?.filters?.size ?: 0).let { pluralStringResource(R.plurals.settings_moderation_item_count, it, it) } else null,
                         onRefresh = viewModel::refresh,
                         refreshEnabled = enabled && state.server?.fetch?.get(ServerSetting.Filters)?.loading != true,
                         iconButtonShapes = iconButtonShapes,
@@ -197,18 +203,18 @@ fun ModerationManagementScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("フィルターを追加")
+                        Text(stringResource(R.string.settings_filter_add_title))
                     }
                     val fetch = state.server?.fetch?.get(ServerSetting.Filters)
                     when (state.filterListStatus) {
                         FilterListStatus.Unsupported -> Text(
-                            "このサーバーは公式フィルターに対応していません。端末内のワードミュートをご利用ください。",
+                            stringResource(R.string.settings_moderation_filters_unsupported),
                             Modifier.padding(top = 12.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FilterListStatus.Failed -> Text(fetch?.error.orEmpty(), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error)
+                        FilterListStatus.Failed -> Text(fetch?.displayError()?.resolve().orEmpty(), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error)
                         FilterListStatus.NotFetched -> Text(
-                            "フィルターをまだ読み込んでいません。更新ボタンで読み込んでください。",
+                            stringResource(R.string.settings_moderation_filters_not_loaded),
                             Modifier.padding(top = 12.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -216,11 +222,11 @@ fun ModerationManagementScreen(
                         FilterListStatus.Ready -> Unit
                     }
                     if (state.filterListStatus == FilterListStatus.Unsupported) {
-                        TextButton(onClick = { viewModel.open(ModerationPage.Words) }) { Text("端末内のワードミュート") }
+                        TextButton(onClick = { viewModel.open(ModerationPage.Words) }) { Text(stringResource(R.string.settings_moderation_words_page)) }
                     }
                     if (state.server?.pendingCreation != null) {
                         Text(
-                            "フィルターの作成結果を確認できていません。フィルターの一覧を更新してください。",
+                            stringResource(R.string.settings_filter_creation_unconfirmed),
                             Modifier.padding(top = 8.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -235,7 +241,8 @@ fun ModerationManagementScreen(
                         Text(filter.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         if (filter.context.isNotEmpty()) {
                             Text(
-                                filter.context.joinToString("、") { filterContexts[it] ?: it },
+                                filter.context.map { key -> filterContexts[key]?.let { stringResource(it) } ?: key }
+                                    .joinToString(stringResource(R.string.filter_warning_separator)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -246,12 +253,12 @@ fun ModerationManagementScreen(
                         ) {
                             ModerationTagPill(
                                 when (filter.action) {
-                                    "hide" -> "非表示"
-                                    "blur" -> "メディアを隠す"
-                                    else -> "内容警告(CW)"
+                                    "hide" -> stringResource(R.string.settings_filter_action_hide)
+                                    "blur" -> stringResource(R.string.filter_warning_hide_media)
+                                    else -> stringResource(R.string.settings_composer_action_content_warning)
                                 },
                             )
-                            ModerationTagPill("期限：${formatFilterExpiry(filter.expiresAt)}")
+                            ModerationTagPill(stringResource(R.string.settings_moderation_filter_expiry, formatFilterExpiry(filter.expiresAt)))
                         }
                         Row(
                             modifier = Modifier.padding(top = 4.dp),
@@ -262,7 +269,7 @@ fun ModerationManagementScreen(
                                 enabled = filtersEditable,
                                 shapes = pillShapes,
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                            ) { Text("編集") }
+                            ) { Text(stringResource(R.string.action_edit)) }
                             FilledTonalButton(
                                 onClick = { deleteFilter = filter },
                                 enabled = filtersEditable,
@@ -272,21 +279,21 @@ fun ModerationManagementScreen(
                                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                            ) { Text("削除") }
+                            ) { Text(stringResource(R.string.action_delete)) }
                         }
                     }
                     HorizontalDivider()
                 }
                 if (state.filterListStatus == FilterListStatus.Ready && state.server?.filters?.isEmpty() == true) {
-                    item { Text("登録したフィルターはありません", Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { Text(stringResource(R.string.settings_moderation_filters_empty), Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             } else {
                 val kind = if (state.page == ModerationPage.Mutes) ModerationListKind.Mutes else ModerationListKind.Blocks
                 val list = state.lists[kind] ?: ManagementList()
                 item {
                     ModerationSectionHeader(
-                        title = "設定中のアカウント",
-                        countLabel = if (list.loaded) "${list.accounts.size}件" else null,
+                        title = stringResource(R.string.settings_moderation_accounts_title),
+                        countLabel = if (list.loaded) pluralStringResource(R.plurals.settings_moderation_item_count, list.accounts.size, list.accounts.size) else null,
                         onRefresh = viewModel::refresh,
                         refreshEnabled = enabled,
                         iconButtonShapes = iconButtonShapes,
@@ -321,7 +328,7 @@ fun ModerationManagementScreen(
                             )
                             if (kind == ModerationListKind.Mutes && entry.relationship.blocking || kind == ModerationListKind.Blocks && entry.relationship.muting) {
                                 ModerationTagPill(
-                                    if (kind == ModerationListKind.Mutes) "ブロックも設定中" else "ミュートも設定中",
+                                    if (kind == ModerationListKind.Mutes) stringResource(R.string.settings_moderation_also_blocked) else stringResource(R.string.settings_moderation_also_muted),
                                     modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
@@ -336,17 +343,24 @@ fun ModerationManagementScreen(
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp),
                         ) {
-                            Text("解除")
+                            Text(stringResource(R.string.settings_moderation_unset))
                         }
                     }
                     HorizontalDivider()
                 }
                 if (!list.loaded && !isProcessing) item {
-                    Text("一覧をまだ読み込んでいません。更新ボタンで読み込んでください。", Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.settings_moderation_accounts_not_loaded), Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                state.server?.fetch?.get(if (kind == ModerationListKind.Mutes) ServerSetting.Mutes else ServerSetting.Blocks)?.error?.let { error -> item { Text(error, color = MaterialTheme.colorScheme.error) } }
+                state.server?.fetch?.get(if (kind == ModerationListKind.Mutes) ServerSetting.Mutes else ServerSetting.Blocks)?.displayError()?.let { error -> item { Text(error.resolve(), color = MaterialTheme.colorScheme.error) } }
                 if (list.loaded && list.accounts.isEmpty() && !isProcessing) item {
-                    Text("${state.page.label()}のアカウントはありません", Modifier.padding(vertical = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(
+                            if (kind == ModerationListKind.Mutes) R.string.settings_moderation_mutes_empty
+                            else R.string.settings_moderation_blocks_empty,
+                        ),
+                        Modifier.padding(vertical = 24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (list.nextMaxId != null && !isProcessing) item {
                     FilledTonalButton(
@@ -354,35 +368,39 @@ fun ModerationManagementScreen(
                         enabled = enabled,
                         shapes = pillShapes,
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    ) { Text("さらに読み込む") }
+                    ) { Text(stringResource(R.string.action_load_more)) }
                 }
             }
-            state.error?.let { error -> item { Text(error, Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.error); TextButton(viewModel::retry, enabled = !state.busy) { Text("再試行") } } }
+            state.error?.let { error -> item { Text(error.resolve(), Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.error); TextButton(viewModel::retry, enabled = !state.busy) { Text(stringResource(R.string.action_retry)) } } }
         }
         if (isProcessing) AppLoadingIndicator(Modifier.align(Alignment.Center).testTag("management_processing"))
         }
     }
-    deleteFilter?.let { filter -> AlertDialog(onDismissRequest = { deleteFilter = null }, title = { Text("フィルターを削除") },
-        text = { Text("「" + filter.title + "」を削除しますか？") }, confirmButton = { DestructiveConfirmButton("削除", { deleteFilter = null; viewModel.deleteFilter(filter) }) },
-        dismissButton = { TextButton(onClick = { deleteFilter = null }) { Text("キャンセル") } }) }
-    deleteWord?.let { word -> AlertDialog(onDismissRequest = { deleteWord = null }, title = { Text("ワードを削除") },
-        text = { Text("「$word」を削除しますか？") }, confirmButton = { DestructiveConfirmButton("削除", { deleteWord = null; viewModel.removeWord(word) }) },
-        dismissButton = { TextButton(onClick = { deleteWord = null }) { Text("キャンセル") } }) }
-    if (accountPicker) AccountSwitchDialog("アカウントを切り替える", state.sessions, state.selected?.sessionId,
+    deleteFilter?.let { filter -> AlertDialog(onDismissRequest = { deleteFilter = null }, title = { Text(stringResource(R.string.settings_moderation_delete_filter)) },
+        text = { Text(stringResource(R.string.settings_moderation_delete_confirmation, filter.title)) }, confirmButton = { DestructiveConfirmButton(stringResource(R.string.action_delete), { deleteFilter = null; viewModel.deleteFilter(filter) }) },
+        dismissButton = { TextButton(onClick = { deleteFilter = null }) { Text(stringResource(R.string.action_cancel)) } }) }
+    deleteWord?.let { word -> AlertDialog(onDismissRequest = { deleteWord = null }, title = { Text(stringResource(R.string.settings_moderation_delete_word)) },
+        text = { Text(stringResource(R.string.settings_moderation_delete_confirmation, word)) }, confirmButton = { DestructiveConfirmButton(stringResource(R.string.action_delete), { deleteWord = null; viewModel.removeWord(word) }) },
+        dismissButton = { TextButton(onClick = { deleteWord = null }) { Text(stringResource(R.string.action_cancel)) } }) }
+    if (accountPicker) AccountSwitchDialog(stringResource(R.string.account_switch_title), state.sessions, state.selected?.sessionId,
         { accountPicker = false; viewModel.selectAccount(it) }, { accountPicker = false })
     release?.let { entry ->
         val mute = state.page == ModerationPage.Mutes
-        AlertDialog(onDismissRequest = { release = null }, title = { Text(if (mute) "ミュート解除" else "ブロック解除") },
+        AlertDialog(onDismissRequest = { release = null }, title = { Text(if (mute) stringResource(R.string.account_unmute_title) else stringResource(R.string.account_unblock_title)) },
             text = { Column {
-                Text("${entry.account.displayName}さんの${if (mute) "ミュート" else "ブロック"}を解除しますか？")
+                Text(stringResource(
+                    if (mute) R.string.account_unmute_confirmation else R.string.account_unblock_confirmation,
+                    entry.account.displayName,
+                ))
                 if (mute && entry.relationship.blocking || !mute && entry.relationship.muting)
-                    Text("${if (mute) "ブロック" else "ミュート"}は引き続き有効です。投稿の非表示も続きます。", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
-            } }, confirmButton = { DestructiveConfirmButton("解除する", { release = null; viewModel.release(entry) }) },
-            dismissButton = { TextButton({ release = null }) { Text("キャンセル") } })
+                    Text(stringResource(if (mute) R.string.settings_moderation_block_remains_active else R.string.settings_moderation_mute_remains_active), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
+            } }, confirmButton = { DestructiveConfirmButton(stringResource(R.string.action_unset), { release = null; viewModel.release(entry) }) },
+            dismissButton = { TextButton({ release = null }) { Text(stringResource(R.string.action_cancel)) } })
     }
 }
 
-private fun ModerationPage.label() = when (this) { ModerationPage.Mutes -> "ミュート中"; ModerationPage.Blocks -> "ブロック中"; ModerationPage.Filters -> "サーバーのフィルター"; ModerationPage.Words -> "端末内のワードミュート"; ModerationPage.Overview -> "ミュート・ブロックの管理" }
+@Composable
+private fun ModerationPage.label() = when (this) { ModerationPage.Mutes -> stringResource(R.string.settings_moderation_mutes_page); ModerationPage.Blocks -> stringResource(R.string.settings_moderation_blocks_page); ModerationPage.Filters -> stringResource(R.string.settings_moderation_filters_page); ModerationPage.Words -> stringResource(R.string.settings_moderation_words_page); ModerationPage.Overview -> stringResource(R.string.settings_moderation_title) }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -418,7 +436,7 @@ private fun ModerationSectionHeader(
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             ) {
-                Icon(Icons.Outlined.Refresh, "一覧を更新")
+                Icon(Icons.Outlined.Refresh, stringResource(R.string.settings_moderation_refresh))
             }
         }
     }

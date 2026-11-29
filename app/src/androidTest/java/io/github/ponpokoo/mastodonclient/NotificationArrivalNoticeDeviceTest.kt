@@ -101,17 +101,18 @@ class NotificationArrivalNoticeDeviceTest {
             }
             rule.waitUntil(5_000) { notifications.uiState.value.notifications.first().id == "arrival" }
             rule.mainClock.advanceTimeBy(300)
-            rule.onNodeWithText("新着1件").assertExists().assertHasNoClickAction()
-            rule.onNodeWithText("↑ 新着1件").assertDoesNotExist()
+            val new1 = appQuantityString(R.plurals.timeline_new_items_notice, 1, 1)
+            rule.onNodeWithText(new1).assertExists().assertHasNoClickAction()
+            rule.onNodeWithText(appQuantityString(R.plurals.timeline_new_items_above_notice, 1, 1)).assertDoesNotExist()
             val position = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
             if (size > 2) assertTrue("New receipts must preserve the old row's position", position > 0f)
             rule.mainClock.advanceTimeBy(1_200)
-            rule.onNodeWithText("新着1件").assertExists()
+            rule.onNodeWithText(new1).assertExists()
             rule.mainClock.advanceTimeBy(700)
-            rule.onNodeWithText("新着1件").assertDoesNotExist()
+            rule.onNodeWithText(new1).assertDoesNotExist()
             rule.runOnIdle { notifications.refreshNotifications() }
             rule.mainClock.advanceTimeBy(300)
-            rule.onNodeWithText("新着1件").assertDoesNotExist()
+            rule.onNodeWithText(new1).assertDoesNotExist()
             if (size > 2) rule.runOnIdle { assertEquals(setOf("arrival"), notifications.uiState.value.pendingNewNotificationIds) }
         } finally {
             rule.mainClock.autoAdvance = true

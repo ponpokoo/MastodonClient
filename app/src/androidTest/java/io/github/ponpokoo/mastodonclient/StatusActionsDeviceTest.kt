@@ -29,11 +29,16 @@ class StatusActionsDeviceTest {
                 )
             }
         } }
-        for (label in listOf("返信", "ブースト", "お気に入り", "ブックマーク")) {
+        for (label in listOf(
+            appString(R.string.action_reply),
+            appString(R.string.post_boost),
+            appString(R.string.post_favourite),
+            appString(R.string.post_bookmark),
+        )) {
             rule.onNodeWithContentDescription(label).performScrollTo().assertIsNotEnabled()
         }
-        rule.onNodeWithContentDescription("リアクション").assertDoesNotExist()
-        rule.onNodeWithText("投票する").assertDoesNotExist()
+        rule.onNodeWithContentDescription(appString(R.string.post_reaction)).assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.poll_vote)).assertDoesNotExist()
         rule.onNodeWithText("first").assertExists()
     }
 
@@ -55,12 +60,16 @@ class StatusActionsDeviceTest {
             }
         } }
         rule.runOnIdle { current.value = post().copy(timelineId = "boost-wrapper", contentHtml = "Updated") }
-        for ((label, action) in listOf("返信" to "reply", "お気に入り" to "favourite", "ブックマーク" to "bookmark")) {
+        for ((label, action) in listOf(
+            appString(R.string.action_reply) to "reply",
+            appString(R.string.post_favourite) to "favourite",
+            appString(R.string.post_bookmark) to "bookmark",
+        )) {
             rule.onNodeWithContentDescription(label).performScrollTo().performClick()
             rule.runOnIdle { assertEquals(action to current.value, received.last()) }
         }
         rule.onNodeWithText("second").performScrollTo().performClick()
-        rule.onNodeWithText("投票する").performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.poll_vote)).performScrollTo().performClick()
         rule.runOnIdle { assertEquals(current.value to setOf(1), vote) }
     }
 
@@ -70,9 +79,9 @@ class StatusActionsDeviceTest {
             StatusCard(post().copy(poll = null), onStatusClick = null, onUnavailableAction = {},
                 actions = StatusActions(onQuote = { status, mode -> received = status to mode }))
         } }
-        rule.onNodeWithContentDescription("ブースト（長押しで引用を選択）").performTouchInput { longClick() }
-        rule.onNodeWithText("ブースト").assertIsNotEnabled()
-        rule.onNodeWithText("引用（リンク）").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_boost_quote_hint)).performTouchInput { longClick() }
+        rule.onNodeWithText(appString(R.string.post_boost)).assertIsNotEnabled()
+        rule.onNodeWithText(appString(R.string.post_quote_with_link)).performClick()
         rule.runOnIdle { assertEquals(post().copy(poll = null) to QuoteMode.Link, received) }
     }
 
@@ -83,7 +92,7 @@ class StatusActionsDeviceTest {
                 StatusCard(post().copy(poll = null, favouritesCount = 1), onStatusClick = null, onUnavailableAction = {})
             }
         } }
-        rule.onNodeWithContentDescription("お気に入り（長押しで一覧）").performTouchInput { longClick() }
+        rule.onNodeWithContentDescription(appString(R.string.post_favourite_list_hint)).performTouchInput { longClick() }
         rule.runOnIdle { assertEquals("original", opened) }
     }
 

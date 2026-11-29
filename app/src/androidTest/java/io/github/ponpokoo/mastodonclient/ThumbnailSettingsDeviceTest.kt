@@ -46,24 +46,24 @@ class ThumbnailSettingsDeviceTest {
         rule.runOnIdle {
             assertEquals(ThumbnailSize.Standard, runBlocking { store.preferences.first().timelineDisplay.thumbnailSize })
         }
-        rule.onNodeWithText("サムネイルサイズ").performScrollTo().performClick()
-        choice("大").assertDoesNotExist()
-        choice("小").assertExists()
-        choice("標準").performClick()
+        rule.onNodeWithText(appString(R.string.settings_timeline_thumbnail_size)).performScrollTo().performClick()
+        choice(appString(R.string.settings_size_large)).assertDoesNotExist()
+        choice(appString(R.string.settings_size_small)).assertExists()
+        choice(appString(R.string.settings_size_standard)).performClick()
         rule.runOnIdle {
             assertEquals(ThumbnailSize.Standard, runBlocking {
                 UserPreferencesStore(dataStore).preferences.first().timelineDisplay.thumbnailSize
             })
         }
-        rule.onNodeWithText("サムネイルサイズ").performClick()
-        choice("小").performClick()
+        rule.onNodeWithText(appString(R.string.settings_timeline_thumbnail_size)).performClick()
+        choice(appString(R.string.settings_size_small)).performClick()
         rule.runOnIdle {
             assertEquals(ThumbnailSize.Compact, runBlocking {
                 UserPreferencesStore(dataStore).preferences.first().timelineDisplay.thumbnailSize
             })
         }
-        rule.onNodeWithTag("settings_screen").performScrollToNode(hasText("表示設定を初期値に戻す"))
-        rule.onNodeWithText("表示設定を初期値に戻す").performClick()
+        rule.onNodeWithTag("settings_screen").performScrollToNode(hasText(appString(R.string.settings_timeline_reset_display)))
+        rule.onNodeWithText(appString(R.string.settings_timeline_reset_display)).performClick()
         rule.runOnIdle {
             assertEquals(ThumbnailSize.Standard, runBlocking {
                 UserPreferencesStore(dataStore).preferences.first().timelineDisplay.thumbnailSize

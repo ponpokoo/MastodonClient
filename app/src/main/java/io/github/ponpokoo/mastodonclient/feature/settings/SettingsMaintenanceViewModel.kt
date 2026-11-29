@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import androidx.annotation.StringRes
+import io.github.ponpokoo.mastodonclient.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable
@@ -8,7 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-data class CacheSettingsState(val isClearing: Boolean = false, val message: String? = null)
+data class CacheSettingsState(val isClearing: Boolean = false, @StringRes val messageRes: Int? = null)
 
 class SettingsMaintenanceViewModel(private val repository: AppMaintenanceRepository) : ViewModel() {
     val versionName get() = repository.versionName
@@ -22,10 +24,10 @@ class SettingsMaintenanceViewModel(private val repository: AppMaintenanceReposit
         viewModelScope.launch {
             try {
                 val result = runCatchingCancellable { repository.clearImageCache() }
-                state.value = CacheSettingsState(message = if (result.isSuccess) {
-                    "画像キャッシュを削除しました。"
+                state.value = CacheSettingsState(messageRes = if (result.isSuccess) {
+                    R.string.settings_storage_cache_cleared
                 } else {
-                    "キャッシュを削除できませんでした。もう一度お試しください。"
+                    R.string.settings_storage_cache_clear_failed
                 })
             } finally {
                 state.value = state.value.copy(isClearing = false)

@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.notifications
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.session.applyStatusUpdateTo
 import io.github.ponpokoo.mastodonclient.feature.common.ModerationTextCache
 import io.github.ponpokoo.mastodonclient.domain.model.requiresAuthentication
@@ -23,7 +27,7 @@ data class NotificationListState(
     val notifications: List<TimelineNotification> = emptyList(),
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
-    val error: String? = null,
+    val error: UiMessage? = null,
     val errorIsPagination: Boolean = false,
     val nextMaxId: String? = null,
     val endReached: Boolean = false,
@@ -41,7 +45,7 @@ data class NotificationsUiState(
     val notifications: List<TimelineNotification> = emptyList(),
     val isLoadingNotifications: Boolean = false,
     val isPullRefreshingNotifications: Boolean = false,
-    val notificationsError: String? = null,
+    val notificationsError: UiMessage? = null,
     val notificationsErrorIsPagination: Boolean = false,
     val notificationsNextMaxId: String? = null,
     val notificationsEndReached: Boolean = false,
@@ -100,10 +104,10 @@ data class FollowRequestsUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val error: String? = null,
+    val error: UiMessage? = null,
     val errorIsPagination: Boolean = false,
     val processingAccountIds: Set<String> = emptySet(),
-    val actionErrors: Map<String, String> = emptyMap(),
+    val actionErrors: Map<String, UiMessage> = emptyMap(),
 )
 
 class NotificationsViewModel(
@@ -242,8 +246,8 @@ class NotificationsViewModel(
                     }
                 },
                 onFailure = { error ->
-                    val message = if (error.requiresAuthentication) "もう一度ログインして、必要な権限を許可してください。"
-                    else "フォローリクエストを取得できませんでした"
+                    val message = if (error.requiresAuthentication) messageResource(R.string.authentication_required)
+                    else messageResource(R.string.notifications_follow_requests_load_failed)
                     updateFollowRequests {
                         it.copy(isLoading = false, isRefreshing = false, isLoadingMore = false,
                             error = message, errorIsPagination = cursor != null)
@@ -278,9 +282,9 @@ class NotificationsViewModel(
                     }
                     else -> {
                         val message = when {
-                            error.requiresAuthentication -> "もう一度ログインして、必要な権限を許可してください。"
-                            decision == FollowRequestDecision.Approve -> "承認できませんでした。もう一度お試しください。"
-                            else -> "拒否できませんでした。もう一度お試しください。"
+                            error.requiresAuthentication -> messageResource(R.string.authentication_required)
+                            decision == FollowRequestDecision.Approve -> messageResource(R.string.notifications_follow_request_approve_failed)
+                            else -> messageResource(R.string.notifications_follow_request_reject_failed)
                         }
                         updateFollowRequests { it.copy(actionErrors = it.actionErrors + (accountId to message)) }
                     }
@@ -473,8 +477,8 @@ class NotificationsViewModel(
                 persistNotifications(snapshot, category)
             }.onFailure { error ->
                 val message = if (error.requiresAuthentication)
-                    "もう一度ログインして、必要な権限を許可してください。"
-                else error.message ?: "通知を取得できませんでした"
+                    messageResource(R.string.authentication_required)
+                else error.messageOrResource(messageResource(R.string.notifications_load_failed))
                 updateList(category) { it.copy(isLoading = false, isRefreshing = false, error = message) }
             }
             pendingRefreshes.remove(category)?.let { refresh ->
@@ -597,7 +601,7 @@ class NotificationsViewModel(
                     }
                     persistNotifications(snapshot, category)
                 }.onFailure { error -> updateList(category) { it.copy(isLoadingMore = false,
-                    error = error.message ?: "通知の続きを取得できませんでした", errorIsPagination = true) } }
+                    error = error.messageOrResource(messageResource(R.string.notifications_load_more_failed)), errorIsPagination = true) } }
         }
     }
 

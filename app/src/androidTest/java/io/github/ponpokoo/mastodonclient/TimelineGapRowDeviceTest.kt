@@ -33,14 +33,14 @@ class TimelineGapRowDeviceTest {
                 }
             }
         }
-        val gap = rule.onNodeWithText("間の投稿を読み込む")
+        val gap = rule.onNodeWithText(appString(R.string.timeline_gap_load))
         val initial = gap.fetchSemanticsNode().boundsInRoot
         assertEquals(rule.onNodeWithTag("gap_container").fetchSemanticsNode().boundsInRoot.width, initial.width, 0.5f)
         gap.performTouchInput { click(Offset(1f, center.y)) }
         gap.performTouchInput { click(Offset(width - 1f, center.y)) }
         rule.runOnIdle { assertEquals(2, taps); loading.value = true }
 
-        val busy = rule.onNodeWithText("読み込み中…").assertIsNotEnabled()
+        val busy = rule.onNodeWithText(appString(R.string.status_loading)).assertIsNotEnabled()
         assertEquals(initial.height, busy.fetchSemanticsNode().boundsInRoot.height, 0.5f)
         busy.performTouchInput { click(Offset(1f, center.y)) }
         rule.runOnIdle { assertEquals(2, taps) }
@@ -57,11 +57,11 @@ class TimelineGapRowDeviceTest {
                 }
             }
         }
-        rule.onNodeWithText("再試行").performTouchInput { click(Offset(width - 1f, center.y)) }
+        rule.onNodeWithText(appString(R.string.action_retry)).performTouchInput { click(Offset(width - 1f, center.y)) }
         rule.runOnIdle { assertEquals(1, taps); enabled.value = false }
-        rule.onNodeWithText("再試行").assertIsNotEnabled().performTouchInput { click() }
+        rule.onNodeWithText(appString(R.string.action_retry)).assertIsNotEnabled().performTouchInput { click() }
         rule.runOnIdle { assertEquals(1, taps); enabled.value = true; unavailable.value = true }
-        rule.onNodeWithText("この区間の投稿を取得できません").assertHasNoClickAction().performTouchInput { click() }
+        rule.onNodeWithText(appString(R.string.timeline_gap_unavailable)).assertHasNoClickAction().performTouchInput { click() }
         rule.runOnIdle { assertEquals(1, taps) }
     }
 }

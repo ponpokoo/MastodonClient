@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -16,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -37,6 +40,7 @@ internal fun LinkActionsPopup(
     copyText: String = url,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val launcher = remember(context) { WebLinkLauncher(context) }
     val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
     val positionProvider = remember(positionInWindow, margin) {
@@ -61,17 +65,17 @@ internal fun LinkActionsPopup(
     Popup(positionProvider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Surface(shape = MaterialTheme.shapes.extraSmall, tonalElevation = 3.dp, shadowElevation = 6.dp) {
             Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 160.dp, max = 280.dp)) {
-                DropdownMenuItem(text = { Text("開く") }, onClick = onOpen)
-                DropdownMenuItem(text = { Text("ブラウザーで開く") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = onOpen)
+                DropdownMenuItem(text = { Text(stringResource(R.string.action_open_in_browser)) }, onClick = {
                     onDismiss()
                     if (onOpenInBrowser != null) onOpenInBrowser(url)
                     else if (!launcher.openInBrowser(url.toUri())) {
-                        Toast.makeText(context, "リンクを開けるブラウザーが見つかりません", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
                     }
                 })
-                DropdownMenuItem(text = { Text("コピー") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.action_copy)) }, onClick = {
                     context.getSystemService(ClipboardManager::class.java)
-                        .setPrimaryClip(ClipData.newPlainText("リンク", copyText))
+                        .setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.link_clipboard_label), copyText))
                     onDismiss()
                 })
             }

@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+
 import androidx.lifecycle.SavedStateHandle
 
 import io.github.ponpokoo.mastodonclient.domain.model.*
@@ -45,26 +47,25 @@ class RequestFailureViewModelTest : ScreenViewModelTestBase() {
             profiles.forEach { it.loadProfile(); it.toggleBookmark(testStatus()) }
             notifications.onNotificationsVisible(); actions.toggleBookmark(testStatus()); detail.setReaction(testStatus(), "smile")
             advanceUntilIdle()
-            assertTrue(notifications.uiState.value.notificationsError.orEmpty().contains("もう一度ログイン"))
-            assertTrue(actions.uiState.value.actionMessage.orEmpty().contains("もう一度ログイン"))
-            assertTrue(detail.uiState.value.actionMessage.orEmpty().contains("もう一度ログイン"))
+            val authenticationRequired = UiMessage.Resource(R.string.authentication_required)
+            assertEquals(authenticationRequired, notifications.uiState.value.notificationsError)
+            assertEquals(authenticationRequired, actions.uiState.value.actionMessage)
+            assertEquals(authenticationRequired, detail.uiState.value.actionMessage)
             assertNull(detail.uiState.value.errorMessage)
-            assertFalse(actions.uiState.value.actionMessage.orEmpty().contains("cause"))
             profiles.forEach { profile ->
-                assertTrue(profile.uiState.value.message.orEmpty().contains("もう一度ログイン"))
-                assertFalse(profile.uiState.value.message.orEmpty().contains("cause"))
+                assertEquals(authenticationRequired, profile.uiState.value.message)
             }
         }
     }
 
     @Test fun timelineKeepsExpiredLoginAndRateLimitGuidanceDistinct() = runTest(dispatcher) {
-        for ((kind, expected) in listOf(RequestFailure.Unauthorized to "ログインの有効期限", RequestFailure.RateLimited to "アクセス回数の上限")) {
+        for ((kind, expected) in listOf(RequestFailure.Unauthorized to R.string.timeline_auth_expired, RequestFailure.RateLimited to R.string.timeline_rate_limited)) {
             val repository = object : ScreenRepositoryFake() {
                 override suspend fun getHomeTimeline(session: AccountSession, maxId: String?, limit: Int): Result<TimelinePage> = Result.failure(failure(kind))
             }
             val vm = own(TimelineViewModel(repository, BrowsingSession().apply { activate(testAccount) }, SavedStateHandle()))
             advanceUntilIdle()
-            assertTrue(vm.uiState.value.errorMessage.orEmpty().contains(expected))
+            assertEquals(UiMessage.Resource(expected), vm.uiState.value.errorMessage)
             assertFalse(vm.uiState.value.isInitialLoading)
         }
     }

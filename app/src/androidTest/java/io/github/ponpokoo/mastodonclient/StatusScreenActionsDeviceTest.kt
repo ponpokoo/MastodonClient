@@ -44,10 +44,10 @@ class StatusScreenActionsDeviceTest {
             HashtagTimelineScreen("test", tag, actions, account.accountId, preferences,
                 {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }, {})
         } }
-        rule.onNodeWithContentDescription("ブックマーク").performScrollTo().performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_bookmark)).performScrollTo().performClick()
         rule.waitUntil { tag.uiState.value.statuses.singleOrNull()?.bookmarked == true }
         rule.onNodeWithText("second").performScrollTo().performClick()
-        rule.onNodeWithText("投票する").performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.poll_vote)).performScrollTo().performClick()
         rule.waitUntil { tag.uiState.value.statuses.singleOrNull()?.poll?.voted == true }
         rule.runOnIdle {
             assertEquals(listOf("original" to true), repository.bookmarks)
@@ -67,9 +67,9 @@ class StatusScreenActionsDeviceTest {
         rule.setContent { MaterialTheme {
             StatusDetailScreen(detail, preferences, {}, {}, { _, _ -> }, {}, {}, {}, { _, _ -> }, {})
         } }
-        rule.onNodeWithContentDescription("ブックマーク").performScrollTo().performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_bookmark)).performScrollTo().performClick()
         rule.waitUntil { detail.uiState.value.detail?.status?.bookmarked == true }
-        rule.onNodeWithContentDescription("ブックマーク").performScrollTo().performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_bookmark)).performScrollTo().performClick()
         rule.waitUntil { detail.uiState.value.detail?.status?.bookmarked == false }
         rule.runOnIdle { assertEquals(listOf("original" to true, "original" to false), repository.bookmarks) }
     }

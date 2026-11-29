@@ -58,9 +58,9 @@ class SearchTagStatusMenuDeviceTest {
             menu?.let { post -> StatusMenuDialog(post, false, { menu = null }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
                 moderation = AccountModerationMenuState(post.author.id, AccountRelationship())) }
         } }
-        rule.onAllNodesWithContentDescription("投稿メニュー")[1].performClick()
+        rule.onAllNodesWithContentDescription(appString(R.string.post_menu_title))[1].performClick()
         rule.onNode(hasText("元の投稿者") and hasAnyAncestor(isDialog())).assertExists()
-        rule.onNodeWithText("本文をコピー").performClick()
+        rule.onNodeWithText(appString(R.string.post_copy_body)).performClick()
         rule.onNode(isDialog()).assertDoesNotExist()
         rule.runOnIdle {
             assertEquals(boosted, selected)
@@ -104,17 +104,17 @@ class SearchTagStatusMenuDeviceTest {
         val repository = Repository().apply { failLookup = true }
         withTag(repository) { _, _ ->
             openSecondMenu()
-            rule.onNodeWithText("ミュート").assertDoesNotExist()
-            rule.onNodeWithText("本文をコピー").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.account_mute)).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.post_copy_body)).assertDoesNotExist()
             rule.runOnIdle { repository.failLookup = false }
-            rule.onNodeWithText("再試行").performClick()
-            rule.onNodeWithText("ミュート").assertIsEnabled()
-            rule.onNodeWithText("編集").assertDoesNotExist()
-            rule.onNodeWithText("報告").performClick()
-            rule.onNodeWithText("理由・補足").performTextInput("選択した投稿の報告")
-            rule.onNodeWithText("送信").performClick()
+            rule.onNodeWithText(appString(R.string.action_retry)).performClick()
+            rule.onNodeWithText(appString(R.string.account_mute)).assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.action_edit)).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.action_report)).performClick()
+            rule.onNodeWithText(appString(R.string.report_reason)).performTextInput("選択した投稿の報告")
+            rule.onNodeWithText(appString(R.string.action_send)).performClick()
             rule.waitUntil(5_000) { repository.reports.isNotEmpty() }
-            rule.onNodeWithText("報告を送信しました").assertExists()
+            rule.onNodeWithText(appString(R.string.report_sent)).assertExists()
             rule.runOnIdle { assertEquals(listOf(Triple("original-author", "original-post", "選択した投稿の報告")), repository.reports) }
         }
     }
@@ -125,25 +125,25 @@ class SearchTagStatusMenuDeviceTest {
         var edited: String? = null
         withTag(repository, onEdit = { edited = it }) { _, model ->
             openSecondMenu()
-            rule.onNodeWithText("報告").assertDoesNotExist()
-            rule.onNodeWithText("編集").performClick()
+            rule.onNodeWithText(appString(R.string.action_report)).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.action_edit)).performClick()
             rule.runOnIdle { assertEquals("original-post", edited) }
             openSecondMenu()
-            rule.onNodeWithText("プロフィールに固定").performClick()
+            rule.onNodeWithText(appString(R.string.post_pin_profile)).performClick()
             rule.waitUntil(5_000) { repository.pins.size == 1 }
             rule.onNodeWithText("固定に失敗").assertExists()
             rule.runOnIdle { repository.failPin = false }
             openSecondMenu()
-            rule.onNodeWithText("プロフィールに固定").performClick()
+            rule.onNodeWithText(appString(R.string.post_pin_profile)).performClick()
             rule.waitUntil(5_000) { model.uiState.value.statuses.last().pinned }
             openSecondMenu()
-            rule.onNodeWithText("プロフィールへの固定解除").assertExists()
-            rule.onNodeWithText("削除").performClick()
-            rule.onNodeWithText("キャンセル").performClick()
+            rule.onNodeWithText(appString(R.string.post_unpin_profile)).assertExists()
+            rule.onNodeWithText(appString(R.string.action_delete)).performClick()
+            rule.onNodeWithText(appString(R.string.action_cancel)).performClick()
             rule.runOnIdle { assertTrue(repository.deletes.isEmpty()) }
             openSecondMenu()
-            rule.onNodeWithText("削除").performClick()
-            rule.onNode(hasText("削除") and hasClickAction()).performClick()
+            rule.onNodeWithText(appString(R.string.action_delete)).performClick()
+            rule.onNode(hasText(appString(R.string.action_delete)) and hasClickAction()).performClick()
             rule.waitUntil(5_000) { model.uiState.value.statuses.size == 1 }
             rule.runOnIdle {
                 assertEquals(listOf("original-post", "original-post"), repository.pins)
@@ -159,14 +159,14 @@ class SearchTagStatusMenuDeviceTest {
             switchAccount(browsing, model)
             rule.onNode(isDialog()).assertDoesNotExist()
             openSecondMenu()
-            rule.onNodeWithText("フォロー解除").performClick()
+            rule.onNodeWithText(appString(R.string.tag_unfollow_title)).performClick()
             switchAccount(browsing, model)
             rule.onNode(isDialog()).assertDoesNotExist()
             openSecondMenu()
-            rule.onNodeWithText("報告").performClick()
-            rule.onNodeWithText("理由・補足").performTextInput("旧アカウントの入力")
+            rule.onNodeWithText(appString(R.string.action_report)).performClick()
+            rule.onNodeWithText(appString(R.string.report_reason)).performTextInput("旧アカウントの入力")
             switchAccount(browsing, model)
-            rule.onNodeWithText("送信").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.action_send)).assertDoesNotExist()
         }
     }
 
@@ -182,8 +182,8 @@ class SearchTagStatusMenuDeviceTest {
     }
 
     private fun openSecondMenu() {
-        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("投稿メニュー").fetchSemanticsNodes().size == 2 }
-        rule.onAllNodesWithContentDescription("投稿メニュー")[1].performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(appString(R.string.post_menu_title)).fetchSemanticsNodes().size == 2 }
+        rule.onAllNodesWithContentDescription(appString(R.string.post_menu_title))[1].performClick()
     }
 
     private fun withTag(repository: Repository, onEdit: (String) -> Unit = {},

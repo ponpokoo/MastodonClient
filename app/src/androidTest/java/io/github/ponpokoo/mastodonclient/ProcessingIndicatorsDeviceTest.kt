@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -51,10 +53,10 @@ class ProcessingIndicatorsDeviceTest {
             rule.runOnIdle { state.value = TimelineUiState(selectedFeed = feed, isInitialLoading = true, isRefreshing = true) }
             rule.onNodeWithTag("list_initial_loading").assertIsDisplayed()
             rule.onAllNodes(progress).assertCountEquals(1)
-            rule.runOnIdle { state.value = state.value.copy(isInitialLoading = false, isRefreshing = false, errorMessage = "取得失敗") }
+            rule.runOnIdle { state.value = state.value.copy(isInitialLoading = false, isRefreshing = false, errorMessage = UiMessage.Raw("取得失敗")) }
             rule.onNodeWithTag("list_initial_loading").assertDoesNotExist()
             rule.onAllNodes(progress).assertCountEquals(0)
-            rule.onNodeWithText("再試行").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.action_retry)).assertIsDisplayed()
         }
         rule.runOnIdle { state.value = TimelineUiState(isInitialLoading = false, statuses = listOf(post), isHomeSyncing = true) }
         rule.onNodeWithTag("list_initial_loading").assertDoesNotExist()
@@ -124,10 +126,10 @@ class ProcessingIndicatorsDeviceTest {
         rule.onAllNodes(progress).assertCountEquals(1)
         assertEquals(loadingId, rule.onNodeWithTag("list_initial_loading").fetchSemanticsNode().id)
         rule.runOnIdle { state.value = state.value.withList(NotificationCategory.Reactions,
-            NotificationListState(error = "通知取得失敗")) }
+            NotificationListState(error = UiMessage.Raw("通知取得失敗"))) }
         rule.onAllNodes(progress).assertCountEquals(0)
         rule.onNodeWithText("通知取得失敗").assertIsDisplayed()
-        rule.onNodeWithText("再試行").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_retry)).assertIsDisplayed()
     }
 
     private fun showNotifications(state: MutableState<NotificationsUiState>, category: NotificationCategory = NotificationCategory.All) {
@@ -161,10 +163,10 @@ class ProcessingIndicatorsDeviceTest {
         rule.onNodeWithTag("list_loading_more").assertDoesNotExist()
         rule.onAllNodes(progress).assertCountEquals(1)
         rule.onNodeWithText("取得済みの記事").assertIsDisplayed()
-        rule.runOnIdle { state.value = state.value.copy(tabs = mapOf(ExploreFeed.Posts to ExploreTabState(page = page, error = "更新失敗"))) }
+        rule.runOnIdle { state.value = state.value.copy(tabs = mapOf(ExploreFeed.Posts to ExploreTabState(page = page, error = UiMessage.Raw("更新失敗")))) }
         rule.onAllNodes(progress).assertCountEquals(0)
         rule.onNodeWithText("取得済みの記事").assertIsDisplayed()
-        rule.onNodeWithText("再試行").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_retry)).assertIsDisplayed()
     }
 
     @Test fun profilePostsInitialRefreshAndPaginationKeepTheHeaderAndUseOneIndicator() {
@@ -225,7 +227,7 @@ class ProcessingIndicatorsDeviceTest {
     @Test fun profilePostsFailureOffersRetryWithoutAutomaticallyRequestingAgain() {
         val author = StatusAuthor("author", "テストユーザー", "test@example.test", "")
         val state = mutableStateOf(ProfileUiState(profile = UserProfile(author, "", "", 0, 0, 0, emptyList()),
-            profileTabs = mapOf(ProfileStatusTab.Posts to ProfileTabUiState(error = "投稿取得失敗"))))
+            profileTabs = mapOf(ProfileStatusTab.Posts to ProfileTabUiState(error = UiMessage.Raw("投稿取得失敗")))))
         var retries = 0
         var automaticRequests = 0
         rule.setContent { MaterialTheme {
@@ -240,7 +242,7 @@ class ProcessingIndicatorsDeviceTest {
         rule.onNodeWithText("投稿取得失敗").assertIsDisplayed()
         rule.onAllNodes(progress).assertCountEquals(0)
         rule.runOnIdle { assertEquals(0, automaticRequests) }
-        rule.onNodeWithText("再試行").performClick()
+        rule.onNodeWithText(appString(R.string.action_retry)).performClick()
         rule.runOnIdle { assertEquals(1, retries) }
         rule.onNodeWithText("投稿取得失敗").assertDoesNotExist()
         rule.runOnIdle { state.value = state.value.copy(profileTabs = mapOf(ProfileStatusTab.Posts to

@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.status
 
+import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.feature.common.QuantityText
+import java.time.Duration
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import java.time.Instant
 import org.junit.Assert.*
@@ -7,11 +10,11 @@ import org.junit.Test
 
 class PollPresentationTest {
     @Test fun serverMaximumUsesApproximateDaysWithoutChangingOrdinaryDurations() {
-        assertEquals("約30日", pollDurationLabel(2_629_746L, 2_629_746L))
-        assertEquals("7日", pollDurationLabel(604_800L, 604_800L))
-        assertEquals("1時間", pollDurationLabel(3_600L, 3_600L))
-        assertEquals("30分", pollDurationLabel(1_800L, 2_629_746L))
-        assertEquals("2629746秒", pollDurationLabel(2_629_746L))
+        assertEquals(QuantityText(R.plurals.poll_duration_approximate_days, 30), pollDurationText(2_629_746L, 2_629_746L))
+        assertEquals(QuantityText(R.plurals.poll_duration_days, 7), pollDurationText(604_800L, 604_800L))
+        assertEquals(QuantityText(R.plurals.poll_duration_hours, 1), pollDurationText(3_600L, 3_600L))
+        assertEquals(QuantityText(R.plurals.poll_duration_minutes, 30), pollDurationText(1_800L, 2_629_746L))
+        assertEquals(QuantityText(R.plurals.poll_duration_seconds, 2_629_746), pollDurationText(2_629_746L))
     }
 
     private val poll = StatusPoll("poll", "2026-11-02T09:00:00Z", false, true, 18, 10, false,
@@ -30,9 +33,9 @@ class PollPresentationTest {
         assertEquals(0.5f, poll.copy(multiple = false, votesCount = 16).resultFraction(8)!!, 0f)
         assertFalse(poll.hasEnded(Instant.parse("2026-11-02T08:59:59Z")))
         assertTrue(poll.hasEnded(Instant.parse("2026-11-02T09:00:00Z")))
-        assertEquals("残り1時間", poll.remainingLabel(Instant.parse("2026-11-02T08:00:00Z")))
-        assertEquals("まもなく終了", poll.remainingLabel(Instant.parse("2026-11-02T08:59:59Z")))
-        assertNull(poll.remainingLabel(Instant.parse("2026-11-02T09:00:00Z")))
+        assertEquals(Duration.ofHours(1), poll.remainingDuration(Instant.parse("2026-11-02T08:00:00Z")))
+        assertEquals(Duration.ofSeconds(1), poll.remainingDuration(Instant.parse("2026-11-02T08:59:59Z")))
+        assertNull(poll.remainingDuration(Instant.parse("2026-11-02T09:00:00Z")))
         assertTrue(poll.copy(expired = true).hasEnded(Instant.EPOCH))
         assertFalse(poll.copy(expiresAt = null).hasEnded(Instant.now()))
         assertFalse(poll.copy(expiresAt = "invalid").hasEnded(Instant.now()))

@@ -64,19 +64,19 @@ class ConversationActionsDeviceTest {
         show(repository)
         for (id in listOf("before", "after")) {
             showPost(id)
-            action(id, "お気に入り").performScrollTo().performClick()
-            action(id, "ブックマーク").performScrollTo().performClick()
-            action(id, "ブースト（長押しで引用を選択）").performScrollTo().performClick()
-            action(id, "返信").performScrollTo().performClick()
-            action(id, "ブースト（長押しで引用を選択）").performScrollTo().performTouchInput { longClick() }
-            rule.onNodeWithText("引用（リンク）").performClick()
+            action(id, appString(R.string.post_favourite)).performScrollTo().performClick()
+            action(id, appString(R.string.post_bookmark)).performScrollTo().performClick()
+            action(id, appString(R.string.post_boost_quote_hint)).performScrollTo().performClick()
+            action(id, appString(R.string.action_reply)).performScrollTo().performClick()
+            action(id, appString(R.string.post_boost_quote_hint)).performScrollTo().performTouchInput { longClick() }
+            rule.onNodeWithText(appString(R.string.post_quote_with_link)).performClick()
             val card = hasTestTag("timeline_status") and (hasText("Author $id") or hasAnyDescendant(hasText("Author $id")))
             rule.onNode(hasText("👍") and hasAnyAncestor(card)).performScrollTo().performClick()
             rule.onNodeWithText("$id option 1").performScrollTo().performClick()
-            rule.onNode(hasText("投票する") and hasAnyAncestor(card)).performScrollTo().performClick()
+            rule.onNode(hasText(appString(R.string.poll_vote)) and hasAnyAncestor(card)).performScrollTo().performClick()
             rule.waitUntil { repository.votes.any { it.first == id } }
             // A success snackbar can cover the next card's actions after scrolling.
-            rule.waitUntil(timeoutMillis = 6_000) { rule.onAllNodesWithText("投票しました").fetchSemanticsNodes().isEmpty() }
+            rule.waitUntil(timeoutMillis = 6_000) { rule.onAllNodesWithText(appString(R.string.poll_vote_recorded)).fetchSemanticsNodes().isEmpty() }
         }
         rule.runOnIdle {
             for (operation in listOf("favourite", "bookmark", "boost", "reaction")) {
@@ -98,12 +98,12 @@ class ConversationActionsDeviceTest {
             showPost(id)
             rule.onNodeWithText("$id option 0").performScrollTo().performClick()
             val card = hasTestTag("timeline_status") and (hasText("Author $id") or hasAnyDescendant(hasText("Author $id")))
-            rule.onNode(hasText("投票する") and hasAnyAncestor(card))
+            rule.onNode(hasText(appString(R.string.poll_vote)) and hasAnyAncestor(card))
                 .performScrollTo().assertIsEnabled().performClick()
         }
         rule.runOnIdle { assertEquals(setOf("before-poll", "after-poll"), model.uiState.value.votingPollIds) }
         val afterCard = hasTestTag("timeline_status") and (hasText("Author after") or hasAnyDescendant(hasText("Author after")))
-        rule.onNode(hasText("投票中…") and hasAnyAncestor(afterCard)).performScrollTo().assertIsNotEnabled()
+        rule.onNode(hasText(appString(R.string.poll_voting)) and hasAnyAncestor(afterCard)).performScrollTo().assertIsNotEnabled()
         rule.runOnIdle {
             repository.pending.getValue("after").complete(Result.success(repository.post("after").copy(
                 poll = repository.post("after").poll!!.copy(voted = true, ownVotes = setOf(0)))))

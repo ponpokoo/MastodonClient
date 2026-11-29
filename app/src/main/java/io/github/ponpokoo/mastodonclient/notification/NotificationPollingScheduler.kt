@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.notification
 
+import io.github.ponpokoo.mastodonclient.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.job.JobInfo
@@ -17,10 +18,10 @@ object NotificationPollingScheduler {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Mastodonの新着通知",
+                context.getString(R.string.notification_channel_title),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = "メンション、お気に入り、ブーストなどの新着通知"
+                description = context.getString(R.string.notification_channel_description)
             },
         )
     }

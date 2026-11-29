@@ -30,7 +30,7 @@ class ServerAccountSettingsRepositoryTest {
                 assertNull(state.fetch[ServerSetting.Filters]?.fetchedAt)
                 assertFalse(state.fetch.getValue(ServerSetting.Filters).loading)
                 assertEquals(code in setOf(404, 405, 501), state.fetch.getValue(ServerSetting.Filters).unsupported)
-                assertEquals(code !in setOf(404, 405, 501), state.fetch.getValue(ServerSetting.Filters).error != null)
+                assertEquals(code !in setOf(404, 405, 501), state.fetch.getValue(ServerSetting.Filters).hasError)
                 assertEquals("/api/v2/filters", server.takeRequest().path)
             }
             server.enqueue(MockResponse().setBody("""[{"id":"opaque-id","title":"saved","context":["home"],"filter_action":"hide","future_field":true}]"""))
@@ -49,7 +49,7 @@ class ServerAccountSettingsRepositoryTest {
                 assertEquals(before.filters, failed.filters)
                 assertEquals(before.fetch.getValue(ServerSetting.Filters).fetchedAt, failed.fetch.getValue(ServerSetting.Filters).fetchedAt)
                 assertFalse(failed.fetch.getValue(ServerSetting.Filters).unsupported)
-                assertNotNull(failed.fetch.getValue(ServerSetting.Filters).error)
+                assertTrue(failed.fetch.getValue(ServerSetting.Filters).hasError)
                 assertTrue(matched.filterPresentation("home", current = failed.filters).hidden)
                 val restarted = repository(); restarted.prepareServerSettings(account)
                 assertEquals(before.filters, restarted.serverSettings.value.getValue(account.sessionId).filters)
@@ -59,7 +59,7 @@ class ServerAccountSettingsRepositoryTest {
             val empty = repository.serverSettings.value.getValue(account.sessionId)
             assertEquals(emptyList<ServerFilter>(), empty.filters)
             assertFalse(empty.fetch.getValue(ServerSetting.Filters).unsupported)
-            assertNull(empty.fetch.getValue(ServerSetting.Filters).error)
+            assertFalse(empty.fetch.getValue(ServerSetting.Filters).hasError)
             assertFalse(matched.filterPresentation("home", current = empty.filters).hidden)
             assertEquals(17, server.requestCount)
             repeat(8) { assertEquals("/api/v2/filters", server.takeRequest().path) }
@@ -165,7 +165,7 @@ class ServerAccountSettingsRepositoryTest {
             server.enqueue(MockResponse().setResponseCode(503))
             assertTrue(repository.syncServerSettings(account, setOf(ServerSetting.Preferences)).isFailure)
             assertEquals(before, repository.serverSettings.value.getValue(account.sessionId).defaults)
-            assertNotNull(repository.serverSettings.value.getValue(account.sessionId).fetch[ServerSetting.Preferences]?.error)
+            assertTrue(repository.serverSettings.value.getValue(account.sessionId).fetch[ServerSetting.Preferences]?.hasError == true)
             val restored = DefaultServerAccountSettingsRepository(ApiClientFactory(), local, backgroundScope, null,
                 { _, _, _ -> error("cache must not fetch") }, { _, _, _ -> })
             restored.prepareServerSettings(account)

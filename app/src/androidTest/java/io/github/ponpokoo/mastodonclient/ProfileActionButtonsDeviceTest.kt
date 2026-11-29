@@ -33,6 +33,9 @@ import io.github.ponpokoo.mastodonclient.domain.model.UserProfile
 import io.github.ponpokoo.mastodonclient.feature.profile.AccountListItem
 import io.github.ponpokoo.mastodonclient.feature.profile.ProfileContent
 import io.github.ponpokoo.mastodonclient.feature.profile.ProfileUiState
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import io.github.ponpokoo.mastodonclient.ui.theme.MastodonClientTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,7 +56,13 @@ class ProfileActionButtonsDeviceTest {
         AccountRelationship(), AccountRelationship(following = true), AccountRelationship(requested = true),
         AccountRelationship(), null,
     )
-    private val labels = listOf("フォロー", "フォロー中", "リクエスト中", "リクエスト", "確認中")
+    private val labels = listOf(
+        appString(R.string.account_follow),
+        appString(R.string.account_following),
+        appString(R.string.account_follow_requested),
+        appString(R.string.account_follow_request),
+        appString(R.string.account_follow_checking),
+    )
 
     @Test fun lightProfileActionsRemainReadableAndClickableAtLargeFontSizes() = checkProfile(ThemeMode.Light)
     @Test fun darkProfileActionsRemainReadableAndClickableAtLargeFontSizes() = checkProfile(ThemeMode.Dark)
@@ -102,13 +111,19 @@ class ProfileActionButtonsDeviceTest {
                 }
             }
         }
-        rule.onNodeWithText("登録日 2024/5/6").assertIsDisplayed()
+        val displayLocale = appDisplayLocale()
+        val expectedJoinedDate = appString(
+            R.string.profile_joined_date,
+            LocalDate.of(2024, 5, 6).format(DateTimeFormatter.ofPattern(appString(R.string.profile_joined_date_pattern), displayLocale)),
+        )
+        val integerFormat = NumberFormat.getIntegerInstance(displayLocale)
+        rule.onNodeWithText(expectedJoinedDate).assertIsDisplayed()
         rule.onNodeWithTag("profile_stat_posts").assertIsDisplayed()
-        rule.onNodeWithText("7,890", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("1,234", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText(integerFormat.format(7890), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText(integerFormat.format(1234), useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("profile_stat_following").assertIsDisplayed().performClick()
         rule.onNodeWithTag("profile_stat_followers").assertIsDisplayed().performClick()
-        rule.onNodeWithContentDescription("リンク確認済み").assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.profile_link_verified)).assertIsDisplayed()
         rule.runOnIdle {
             assertEquals(1, followingClicks)
             assertEquals(1, followersClicks)
@@ -156,12 +171,13 @@ class ProfileActionButtonsDeviceTest {
         val posts = rule.onNodeWithTag("profile_stat_posts").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val following = rule.onNodeWithTag("profile_stat_following").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val followers = rule.onNodeWithTag("profile_stat_followers").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertReadable("profile_stat_posts", "77,777", "5-digit posts count")
-        assertReadable("profile_stat_posts", "投稿", "5-digit posts label")
-        assertReadable("profile_stat_following", "88,888", "5-digit following count")
-        assertReadable("profile_stat_following", "フォロー", "5-digit following label")
-        assertReadable("profile_stat_followers", "99,999", "5-digit followers count")
-        assertReadable("profile_stat_followers", "フォロワー", "5-digit followers label")
+        val integerFormat = NumberFormat.getIntegerInstance(appDisplayLocale())
+        assertReadable("profile_stat_posts", integerFormat.format(77777), "5-digit posts count")
+        assertReadable("profile_stat_posts", appString(R.string.profile_stats_posts), "5-digit posts label")
+        assertReadable("profile_stat_following", integerFormat.format(88888), "5-digit following count")
+        assertReadable("profile_stat_following", appString(R.string.profile_stats_following), "5-digit following label")
+        assertReadable("profile_stat_followers", integerFormat.format(99999), "5-digit followers count")
+        assertReadable("profile_stat_followers", appString(R.string.profile_stats_followers), "5-digit followers label")
         assertTrue("Following should stay on the same row as posts: posts=$posts, following=$following",
             kotlin.math.abs(posts.top - following.top) <= 2f && following.left >= posts.right - 1f)
         assertTrue("Followers should stay on the same row as following: following=$following, followers=$followers",
@@ -206,7 +222,7 @@ class ProfileActionButtonsDeviceTest {
                     rule.runOnIdle { theme.value = mode; scale.value = fontScale; variant.value = index }
                     val own = index == 5
                     val tag = if (own) "edit_profile_action" else "follow_action"
-                    val label = if (own) "プロフィールを編集" else labels[index]
+                    val label = if (own) appString(R.string.profile_edit_title) else labels[index]
                     val button = rule.onNodeWithTag(tag).assertIsDisplayed()
                     assertReadable(tag, label, "$mode/$fontScale/$label")
                     val bounds = button.fetchSemanticsNode().boundsInRoot
@@ -222,7 +238,7 @@ class ProfileActionButtonsDeviceTest {
                     if (own && fontScale == 1f) {
                         assertTrue("Editor must stay beside the avatar", bounds.left >= avatar.right && bounds.top < avatar.bottom)
                     }
-                    val menu = rule.onNode(androidx.compose.ui.test.hasContentDescription("プロフィールのその他メニュー"),
+                    val menu = rule.onNode(androidx.compose.ui.test.hasContentDescription(appString(R.string.profile_more_menu)),
                         useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                     assertFalse("Action overlaps menu: $mode/$fontScale/$label", bounds.overlaps(menu))
                     when (index) {

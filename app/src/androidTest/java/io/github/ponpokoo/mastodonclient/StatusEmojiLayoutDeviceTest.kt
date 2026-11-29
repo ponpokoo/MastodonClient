@@ -178,7 +178,7 @@ class StatusEmojiLayoutDeviceTest {
         rule.onNodeWithTag("body").performTouchInput { click(point) }
         rule.runOnIdle { assertEquals(listOf(url), events); events.clear() }
         rule.onNodeWithTag("body").performTouchInput { longClick(point) }
-        rule.onNodeWithText("開く").performClick()
+        rule.onNodeWithText(appString(R.string.action_open)).performClick()
         rule.runOnIdle { assertEquals(listOf(url), events); events.clear() }
         val emojiPoint = layout().placeholderRects.first()!!.center
         rule.onNodeWithTag("body").performTouchInput { click(emojiPoint) }

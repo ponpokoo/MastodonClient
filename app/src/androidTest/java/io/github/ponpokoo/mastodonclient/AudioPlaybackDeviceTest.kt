@@ -37,14 +37,14 @@ class AudioPlaybackDeviceTest {
         rule.setContent { MaterialTheme { Post("post", media) } }
         rule.onNodeWithTag("audio_attachment").assertIsDisplayed()
         play("post")
-        waitState("post", "再生中")
+        waitState("post", appString(R.string.media_playing))
         rule.waitUntil(10_000) { rule.onAllNodes(hasText("0:01 /", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNode(hasContentDescription("音声を一時停止")).performClick()
-        waitState("post", "一時停止")
+        rule.onNode(hasContentDescription(appString(R.string.media_action_pause, appString(R.string.media_audio)))).performClick()
+        waitState("post", appString(R.string.media_paused))
         play("post")
-        waitState("post", "再生終了")
+        waitState("post", appString(R.string.media_playback_ended))
         play("post")
-        waitState("post", "再生中")
+        waitState("post", appString(R.string.media_playing))
     }
 
     @Test fun selectingAnotherPostPausesPreviousAudioAndBackgroundDoesNotResumeIt() {
@@ -52,13 +52,13 @@ class AudioPlaybackDeviceTest {
         val second = audio("silence.mp3")
         rule.setContent { MaterialTheme { Column { Post("first", first); Post("second", second) } } }
         play("first")
-        waitState("first", "再生中")
+        waitState("first", appString(R.string.media_playing))
         play("second")
-        waitState("first", "一時停止")
-        waitState("second", "再生中")
+        waitState("first", appString(R.string.media_paused))
+        waitState("second", appString(R.string.media_playing))
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        waitState("second", "一時停止")
+        waitState("second", appString(R.string.media_paused))
     }
 
     @Test fun scrollingOffscreenPausesEvenWhenPostRemainsComposed() {
@@ -73,27 +73,27 @@ class AudioPlaybackDeviceTest {
             }
         }
         play("post")
-        waitState("post", "再生中")
+        waitState("post", appString(R.string.media_playing))
         rule.onNodeWithTag("bottom").performScrollTo()
-        waitState("post", "一時停止")
+        waitState("post", appString(R.string.media_paused))
         rule.onNodeWithTag("post").performScrollTo()
-        waitState("post", "一時停止")
+        waitState("post", appString(R.string.media_paused))
     }
 
     @Test fun missingOriginalUrlDoesNotPlayPreview() {
         val media = audio("tone.wav").copy(url = null)
         rule.setContent { MaterialTheme { Post("post", media) } }
-        rule.onNodeWithContentDescription("音声を再生").assertIsNotEnabled()
-        rule.onNodeWithText("音声URLがありません").assertExists()
+        rule.onNodeWithContentDescription(appString(R.string.media_action_play, appString(R.string.media_audio))).assertIsNotEnabled()
+        rule.onNodeWithText(appString(R.string.media_playback_no_url, appString(R.string.media_audio))).assertExists()
     }
 
     @Test fun fullScreenAudioAlsoUsesCommonPlayer() {
         val media = audio("tone.wav")
         rule.setContent { MaterialTheme { MediaViewerScreen(listOf(media), 0, {}) } }
         rule.onNodeWithTag("audio_attachment").assertIsDisplayed()
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.media_action_play, appString(R.string.media_audio))).performClick()
         rule.waitUntil(10_000) {
-            rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "再生中"))
+            rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, appString(R.string.media_playing)))
                 .fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -103,9 +103,9 @@ class AudioPlaybackDeviceTest {
         val media = audio("tone.wav").copy(url = "file:///nonexistent/nagisa-audio.wav")
         rule.setContent { MaterialTheme { if (shown.value) Post("post", media) } }
         play("post")
-        waitState("post", "音声を再生できません。再試行してください")
+        waitState("post", appString(R.string.media_playback_failed, appString(R.string.media_audio)))
         play("post")
-        waitState("post", "音声を再生できません。再試行してください")
+        waitState("post", appString(R.string.media_playback_failed, appString(R.string.media_audio)))
         rule.runOnIdle { shown.value = false }
         rule.onNodeWithTag("audio_attachment").assertDoesNotExist()
     }
@@ -122,7 +122,7 @@ class AudioPlaybackDeviceTest {
         }
     }
 
-    private fun play(tag: String) = rule.onNode(hasContentDescription("音声を再生") and hasAnyAncestor(hasTestTag(tag))).performClick()
+    private fun play(tag: String) = rule.onNode(hasContentDescription(appString(R.string.media_action_play, appString(R.string.media_audio))) and hasAnyAncestor(hasTestTag(tag))).performClick()
     private fun waitState(tag: String, state: String) = rule.waitUntil(15_000) {
         rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
             and hasAnyAncestor(hasTestTag(tag))).fetchSemanticsNodes().isNotEmpty()

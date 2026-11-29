@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
 import androidx.lifecycle.SavedStateHandle
 import io.github.ponpokoo.mastodonclient.feature.main.MainSessionViewModel
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
@@ -513,7 +514,7 @@ class TimelineViewModelTest {
         model.refresh()
         advanceUntilIdle()
         assertEquals(1, repository.requests.size)
-        assertEquals("timeout", model.uiState.value.errorMessage)
+        assertEquals(UiMessage.Raw("timeout"), model.uiState.value.errorMessage)
     }
 
     @Test fun automaticFailureKeepsCachedHomeButEmptyCacheShowsRetryError() = runTest(dispatcher) {
@@ -526,7 +527,7 @@ class TimelineViewModelTest {
         repository.pages.clear()
         val emptyModel = createTimeline(repository, FakeAuthRepository(SESSION))
         advanceUntilIdle()
-        assertEquals("timeout", emptyModel.uiState.value.errorMessage)
+        assertEquals(UiMessage.Raw("timeout"), emptyModel.uiState.value.errorMessage)
         assertFalse(emptyModel.uiState.value.isInitialLoading)
     }
 
@@ -762,7 +763,7 @@ class TimelineViewModelTest {
             emit(TimelineStreamEvent.StatusAdded(status("newer"))); advanceUntilIdle()
             assertEquals(listOf(null, "new"), requests)
             assertTrue(model.uiState.value.statuses.any { it.timelineId == "old" })
-            if (outcome == "failure") assertEquals("offline", model.uiState.value.gapErrors["old"])
+            if (outcome == "failure") assertEquals(UiMessage.Raw("offline"), model.uiState.value.gapErrors["old"])
         }
     }
 
@@ -1014,7 +1015,7 @@ class TimelineViewModelTest {
         latest = true
         model.refresh(); advanceUntilIdle()
         model.loadGap("old"); advanceUntilIdle()
-        assertEquals("offline", model.uiState.value.gapErrors["old"])
+        assertEquals(UiMessage.Raw("offline"), model.uiState.value.gapErrors["old"])
         assertEquals(1, model.uiState.value.homeIndex!!.gaps.size)
         fail = false
         model.loadGap("old"); advanceUntilIdle()

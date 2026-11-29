@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.feature.common.*
@@ -63,7 +65,7 @@ class SavedTimelinesViewModelTest : ScreenViewModelTestBase() {
         model.removeListAccount("alice"); runCurrent()
         removal.complete(Result.success(Unit)); advanceUntilIdle()
         assertEquals(listOf(bob), model.state.value.listAccounts.accounts)
-        assertEquals("リストから削除しました", model.state.value.listAccounts.message)
+        assertEquals(UiMessage.Resource(R.string.list_account_removed), model.state.value.listAccounts.message)
         assertNull(model.state.value.listAccounts.actionError)
         assertEquals(2, timelineLoads)
     }
@@ -104,7 +106,7 @@ class SavedTimelinesViewModelTest : ScreenViewModelTestBase() {
             advanceUntilIdle()
             if (failRefresh) {
                 assertEquals(displayedPosts, model.state.value.statuses)
-                assertEquals("offline", model.state.value.error)
+                assertEquals(UiMessage.Raw("offline"), model.state.value.error)
                 model.retry(); advanceUntilIdle()
                 assertEquals(listOf(null, null, null), cursors)
             }
@@ -209,7 +211,7 @@ class SavedTimelinesViewModelTest : ScreenViewModelTestBase() {
             assertEquals(1, if (kind == null) model.state.value.lists.size else model.state.value.statuses.size)
             refresh.complete(Unit); advanceUntilIdle()
             assertFalse(model.state.value.refreshing)
-            assertEquals("offline", model.state.value.error)
+            assertEquals(UiMessage.Raw("offline"), model.state.value.error)
             assertEquals(1, if (kind == null) model.state.value.lists.size else model.state.value.statuses.size)
         }
     }

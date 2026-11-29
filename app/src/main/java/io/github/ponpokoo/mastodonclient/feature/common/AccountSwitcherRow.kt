@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -68,7 +70,7 @@ fun AccountSwitcherRow(
             Spacer(Modifier.width(6.dp))
             Icon(
                 Icons.Outlined.ExpandMore,
-                contentDescription = "アカウントを切り替え",
+                contentDescription = stringResource(R.string.account_switch_action),
                 modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

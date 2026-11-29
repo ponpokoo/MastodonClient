@@ -52,9 +52,9 @@ class NotificationGroupingDeviceTest {
         rule.onNodeWithText("投稿の本文はそのまま").assertExists()
         rule.onNodeWithTag("notification_status_author_avatar", useUnmergedTree = true).assertExists()
         rule.onAllNodesWithTag("notification_actor_avatar", useUnmergedTree = true).assertCountEquals(5)
-        rule.onNodeWithTag("notification_group_time", useUnmergedTree = true).assertTextEquals("5分前")
+        rule.onNodeWithTag("notification_group_time", useUnmergedTree = true).assertTextEquals(appQuantityString(R.plurals.relative_time_minutes_ago, 5, 5))
         for (id in 1..5) {
-            rule.onNodeWithContentDescription("通知者${id}のプロフィール").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.account_open_profile, "通知者$id")).performClick()
             rule.runOnIdle { assertEquals(id.toString(), openedAccount.get()); assertNull(openedPost.get()) }
         }
         rule.onNodeWithTag("notification_group_summary", useUnmergedTree = true).performTouchInput {
@@ -66,7 +66,7 @@ class NotificationGroupingDeviceTest {
         rule.runOnIdle { assertNull(openedPost.get()); assertEquals("5", openedAccount.get()) }
         rule.onNodeWithText("投稿の本文はそのまま", useUnmergedTree = true).performTouchInput { click() }
         rule.runOnIdle { assertEquals("post", openedPost.get()); assertEquals("5", openedAccount.get()) }
-        rule.onNodeWithContentDescription("投稿メニュー").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
         rule.runOnIdle { assertEquals(post, openedMenu.get()) }
     }
 
@@ -144,6 +144,6 @@ class NotificationGroupingDeviceTest {
         rule.waitUntil { loads.get() > 0 }
         rule.waitForIdle()
         rule.runOnIdle { assertEquals(1, loads.get()) }
-        rule.onNodeWithText("さらに読み込む").assertExists()
+        rule.onNodeWithText(appString(R.string.action_load_more)).assertExists()
     }
 }

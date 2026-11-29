@@ -94,8 +94,8 @@ class MediaThumbnailDeviceTest {
                     }
                     val thumbnails = rule.onAllNodesWithTag("media_attachment")
                     assertEquals(4, thumbnails.fetchSemanticsNodes().size)
-                    if (count > 4) rule.onNodeWithText("＋${count - 4}枚").assertExists()
-                    else rule.onNodeWithText("＋1枚").assertDoesNotExist()
+                    if (count > 4) rule.onNodeWithText(appQuantityString(R.plurals.post_remaining_images_badge, count - 4, count - 4)).assertExists()
+                    else rule.onNodeWithText(appQuantityString(R.plurals.post_remaining_images_badge, 1, 1)).assertDoesNotExist()
                     for (index in 0..3) {
                         thumbnails[index].performScrollTo().performClick()
                         rule.runOnIdle {
@@ -126,19 +126,21 @@ class MediaThumbnailDeviceTest {
                 }
             }
         }
-        rule.onNodeWithText("＋4枚").assertDoesNotExist()
+        val badge4 = appQuantityString(R.plurals.post_remaining_images_badge, 4, 4)
+        val hideMedia = appString(R.string.post_hide_media)
+        rule.onNodeWithText(badge4).assertDoesNotExist()
         rule.onNodeWithTag("media_attachment").assertDoesNotExist()
-        rule.onNodeWithText("閲覧注意のメディアを表示").performClick()
-        rule.onNodeWithText("非表示").performClick()
-        rule.onNodeWithText("＋4枚").assertDoesNotExist()
-        rule.onNodeWithText("閲覧注意のメディアを表示").performClick()
-        rule.onNodeWithText("＋4枚").performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media)).performClick()
+        rule.onNodeWithText(hideMedia).performClick()
+        rule.onNodeWithText(badge4).assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media)).performClick()
+        rule.onNodeWithText(badge4).performScrollTo().performClick()
         rule.onNodeWithText("5 / 8").assertExists()
         repeat(3) { rule.onNodeWithTag("media_viewer").performTouchInput { swipeLeft() } }
         rule.onNodeWithText("8 / 8").assertExists()
         repeat(7) { rule.onNodeWithTag("media_viewer").performTouchInput { swipeRight() } }
         rule.onNodeWithText("1 / 8").assertExists()
-        rule.onNodeWithContentDescription("閉じる").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.action_close)).performClick()
         rule.onNodeWithTag("media_viewer").assertDoesNotExist()
     }
 
@@ -168,7 +170,7 @@ class MediaThumbnailDeviceTest {
                         current.value = status(media).copy(
                             sensitive = true, statusId = "$thumbnailSize-$isDetail-$index")
                     }
-                    val reveal = rule.onNodeWithText("閲覧注意のメディアを表示")
+                    val reveal = rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media))
                     val hidden = reveal.getUnclippedBoundsInRoot()
                     val hiddenWidth = (hidden.right - hidden.left).value
                     val hiddenHeight = (hidden.bottom - hidden.top).value
@@ -180,7 +182,7 @@ class MediaThumbnailDeviceTest {
                     val height = frames.maxOf { it.bottom } - frames.minOf { it.top }
                     assertEquals(hiddenWidth * rule.density.density, width, 2f)
                     assertEquals(hiddenHeight * rule.density.density, height, 2f)
-                    rule.onNodeWithText("非表示").performClick()
+                    rule.onNodeWithText(appString(R.string.post_hide_media)).performClick()
                     val refolded = reveal.getUnclippedBoundsInRoot()
                     assertEquals(hiddenWidth, (refolded.right - refolded.left).value, 1f)
                     assertEquals(hiddenHeight, (refolded.bottom - refolded.top).value, 1f)
@@ -202,7 +204,7 @@ class MediaThumbnailDeviceTest {
                 }
             }
         }
-        val reveal = rule.onNodeWithText("閲覧注意のメディアを表示")
+        val reveal = rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media))
         for ((index, media) in mediaByMetadata.withIndex()) {
             rule.runOnIdle { current.value = status(listOf(media)).copy(sensitive = true, statusId = "unknown-$index") }
             val initial = reveal.getUnclippedBoundsInRoot()
@@ -213,7 +215,7 @@ class MediaThumbnailDeviceTest {
             waitForRatio(thumbnail, 5f)
             val decoded = thumbnail.getUnclippedBoundsInRoot()
             assertEquals((initial.right - initial.left).value, (decoded.right - decoded.left).value, 1f)
-            rule.onNodeWithText("非表示").performClick()
+            rule.onNodeWithText(appString(R.string.post_hide_media)).performClick()
             val refolded = reveal.getUnclippedBoundsInRoot()
             assertEquals((decoded.right - decoded.left).value, (refolded.right - refolded.left).value, 1f)
             assertEquals((decoded.bottom - decoded.top).value, (refolded.bottom - refolded.top).value, 1f)
@@ -237,10 +239,10 @@ class MediaThumbnailDeviceTest {
                 }
             }
         }
-        rule.onNodeWithText("閲覧注意のメディアを表示").performClick()
+        rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media)).performClick()
         val thumbnails = rule.onAllNodesWithTag("media_attachment")
         val lastThumbnail = thumbnails[1]
-        val hide = rule.onNodeWithText("非表示")
+        val hide = rule.onNodeWithText(appString(R.string.post_hide_media))
         val imageBounds = lastThumbnail.getUnclippedBoundsInRoot()
         val buttonBounds = hide.getUnclippedBoundsInRoot()
         assertTrue(imageBounds.top <= buttonBounds.top && imageBounds.bottom >= buttonBounds.bottom)
@@ -248,10 +250,10 @@ class MediaThumbnailDeviceTest {
         // The transparent edge outside the compact background must still hide the
         // media rather than opening the clickable thumbnail underneath it.
         hide.performTouchInput { click(Offset(center.x, 1f)) }
-        rule.onNodeWithText("閲覧注意のメディアを表示").assertExists()
+        rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media)).assertExists()
         assertEquals(0, openedMedia.get())
         assertEquals(0, openedPost.get())
-        rule.onNodeWithText("閲覧注意のメディアを表示").performClick()
+        rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media)).performClick()
         thumbnails[0].performTouchInput { click() }
         assertEquals(1, openedMedia.get())
         assertEquals(0, openedPost.get())
@@ -631,14 +633,14 @@ class MediaThumbnailDeviceTest {
                         }
                         if (variant.sensitive) {
                             rule.onNodeWithTag("media_attachment").assertDoesNotExist()
-                            rule.onNodeWithText("閲覧注意のメディアを表示").performScrollTo().performClick()
+                            rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media)).performScrollTo().performClick()
                         }
                         val content = when {
                             variant.mediaAttachments.isNotEmpty() -> rule.onNodeWithTag("media_attachment")
                             variant.previewCard != null -> rule.onNodeWithTag("preview_card_image", useUnmergedTree = true)
                             else -> rule.onNodeWithText(body, useUnmergedTree = true)
                         }
-                        val favourite = rule.onNodeWithContentDescription("お気に入り")
+                        val favourite = rule.onNodeWithContentDescription(appString(R.string.post_favourite))
                         favourite.performScrollTo()
                         assertTrue("Content overlaps actions: $mode / $fontScale / $isDetail / ${variant.statusId}",
                             content.getUnclippedBoundsInRoot().bottom <= favourite.getUnclippedBoundsInRoot().top)
@@ -649,7 +651,7 @@ class MediaThumbnailDeviceTest {
                             rule.runOnIdle { assertEquals(1, favourites.get()); assertEquals(1, openedContent.get()) }
                         }
                         if (variant.sensitive) {
-                            rule.onNodeWithText("非表示").performScrollTo().performClick()
+                            rule.onNodeWithText(appString(R.string.post_hide_media)).performScrollTo().performClick()
                             rule.onNodeWithTag("media_attachment").assertDoesNotExist()
                         }
                     }

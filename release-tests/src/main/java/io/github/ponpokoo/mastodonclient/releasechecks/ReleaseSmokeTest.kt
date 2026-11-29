@@ -11,6 +11,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -46,10 +47,10 @@ class ReleaseSmokeTest {
     fun invalidServerIsRejectedAndEditingAllowsRetry() {
         input().text = "http://example.test"
         await(By.text(CONNECT).enabled(true)).click()
-        await(By.textStartsWith(INVALID_SERVER))
+        await(By.text(INVALID_SERVER))
 
         input().text = "example.test"
-        assertTrue(device.wait(Until.gone(By.textStartsWith(INVALID_SERVER)), UI_TIMEOUT))
+        assertTrue(device.wait(Until.gone(By.text(INVALID_SERVER)), UI_TIMEOUT))
         await(By.text(CONNECT).enabled(true))
     }
 
@@ -57,11 +58,11 @@ class ReleaseSmokeTest {
     fun processRestartResetsTransientLoginInput() {
         input().text = "http://example.test"
         await(By.text(CONNECT).enabled(true)).click()
-        await(By.textStartsWith(INVALID_SERVER))
+        await(By.text(INVALID_SERVER))
 
         coldStart()
         assertEquals("", input().text)
-        assertTrue(device.wait(Until.gone(By.textStartsWith(INVALID_SERVER)), UI_TIMEOUT))
+        assertTrue(device.wait(Until.gone(By.text(INVALID_SERVER)), UI_TIMEOUT))
     }
 
     @Test
@@ -78,7 +79,7 @@ class ReleaseSmokeTest {
         device.waitForIdle()
         assertEquals("http://example.test", input().text)
         await(By.text(CONNECT).enabled(true)).click()
-        await(By.textStartsWith(INVALID_SERVER))
+        await(By.text(INVALID_SERVER))
     }
 
     @Test
@@ -87,8 +88,8 @@ class ReleaseSmokeTest {
         assumeTrue("Set -Pnagisa.releaseTestServer to run the public API check", !server.isNullOrEmpty())
         input().text = requireNotNull(server)
         await(By.text(CONNECT).enabled(true)).click()
-        await(By.textEndsWith(" に接続できました。"), NETWORK_TIMEOUT)
-        await(By.text("ブラウザーでログイン").enabled(true))
+        await(By.text(SERVER_CONNECTED), NETWORK_TIMEOUT)
+        await(By.text(OPEN_BROWSER).enabled(true))
     }
 
     private fun coldStart() {
@@ -114,8 +115,10 @@ class ReleaseSmokeTest {
 
     private companion object {
         const val APP_PACKAGE = "io.github.ponpokoo.mastodonclient"
-        const val CONNECT = "接続を確認"
-        const val INVALID_SERVER = "HTTPSのサーバードメインを入力してください。"
+        val CONNECT: Pattern = Pattern.compile("^(接続を確認|Check connection)$")
+        val INVALID_SERVER: Pattern = Pattern.compile("^(HTTPSのサーバードメインを入力してください。|Enter an HTTPS server domain).*")
+        val SERVER_CONNECTED: Pattern = Pattern.compile("^(.+ に接続できました。|Connected to .+\\.)$")
+        val OPEN_BROWSER: Pattern = Pattern.compile("^(ブラウザーでログイン|Log in with browser)$")
         const val UI_TIMEOUT = 20_000L
         const val NETWORK_TIMEOUT = 60_000L
     }

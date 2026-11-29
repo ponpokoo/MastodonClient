@@ -66,22 +66,22 @@ class NotificationPagingDeviceTest {
             rule.waitUntil { vm.uiState.value.selectedCategory == NotificationCategory.Reactions }
             rule.runOnIdle { assertEquals(0, reactions.get()) }
             rule.waitUntil { !vm.uiState.value.isCheckingCapabilities }
-            rule.onNodeWithText("現在サポートしていません").assertExists()
-            rule.onNodeWithText("再確認").assertDoesNotExist()
-            rule.onNodeWithText("さらに読み込む").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.notifications_type_unsupported)).assertExists()
+            rule.onNodeWithText(appString(R.string.action_check_again)).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.action_load_more)).assertDoesNotExist()
             rule.runOnIdle { vm.loadNextNotifications(); vm.loadNextNotificationsAutomatically(); assertEquals(0, reactions.get()) }
             repeat(2) {
                 rule.onNodeWithTag("notification_filter_mentions").performClick()
                 rule.waitUntil { vm.uiState.value.selectedCategory == NotificationCategory.Mentions }
                 rule.onNodeWithTag("notification_filter_reactions").performClick()
                 rule.waitUntil { vm.uiState.value.selectedCategory == NotificationCategory.Reactions }
-                rule.onNodeWithText("現在サポートしていません").assertExists()
+                rule.onNodeWithText(appString(R.string.notifications_type_unsupported)).assertExists()
                 rule.onNodeWithTag("list_initial_loading").assertDoesNotExist()
             }
             rule.runOnIdle { assertEquals(1, checks.get()); assertEquals(0, reactions.get()); vm.refreshNotifications() }
             rule.waitForIdle()
             rule.runOnIdle { assertEquals(1, checks.get()); assertEquals(0, reactions.get()) }
-            rule.onNodeWithText("現在サポートしていません").assertExists()
+            rule.onNodeWithText(appString(R.string.notifications_type_unsupported)).assertExists()
             rule.onNodeWithTag("list_initial_loading").assertDoesNotExist()
         } finally { rule.runOnIdle { store.clear() } }
     }
@@ -99,15 +99,15 @@ class NotificationPagingDeviceTest {
         try {
             show(vm, startLoading)
             rule.onNodeWithTag("list_initial_loading").assertIsDisplayed()
-            rule.onNodeWithText("読み込んだ範囲に該当する通知はありません").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.notifications_type_page_empty)).assertDoesNotExist()
             rule.runOnIdle { startLoading.complete(Unit) }
             rule.waitUntil { vm.uiState.value.isLoadingNotifications }
             rule.onNodeWithTag("list_initial_loading").assertIsDisplayed()
-            rule.onNodeWithText("読み込んだ範囲に該当する通知はありません").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.notifications_type_page_empty)).assertDoesNotExist()
             rule.runOnIdle { response.complete(Result.success(NotificationPage(emptyList(), null, false))) }
             rule.waitUntil { vm.uiState.value.isInitialPageLoaded }
             rule.onNodeWithTag("list_initial_loading").assertDoesNotExist()
-            rule.onNodeWithText("読み込んだ範囲に該当する通知はありません").assertExists()
+            rule.onNodeWithText(appString(R.string.notifications_type_page_empty)).assertExists()
         } finally { rule.runOnIdle { store.clear() } }
     }
 
@@ -131,7 +131,7 @@ class NotificationPagingDeviceTest {
             rule.waitUntil(5_000) { requests.get() >= 2 }
             rule.waitForIdle()
             rule.runOnIdle { assertEquals(2, requests.get()); assertFalse(vm.uiState.value.list(NotificationCategory.Mentions).endReached) }
-            rule.onNodeWithText("さらに読み込む").performClick()
+            rule.onNodeWithText(appString(R.string.action_load_more)).performClick()
             rule.waitUntil { requests.get() >= 3 }
             rule.waitForIdle()
             rule.runOnIdle { assertTrue(requests.get() <= 4) }

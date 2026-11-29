@@ -78,18 +78,18 @@ class ProfileEntryParityDeviceTest {
                 }
             }
             rule.waitUntil(10_000) { model.uiState.value.profileTabs[ProfileStatusTab.Posts]?.isLoaded == true && model.uiState.value.supportsReactionHistory }
-            rule.onNodeWithContentDescription("プロフィールのその他メニュー").performClick()
-            val favourites = rule.onNodeWithText("お気に入り").fetchSemanticsNode().boundsInRoot
-            val reactions = rule.onNodeWithText("リアクションした投稿").fetchSemanticsNode().boundsInRoot
+            rule.onNodeWithContentDescription(appString(R.string.profile_more_menu)).performClick()
+            val favourites = rule.onNodeWithText(appString(R.string.post_favourite)).fetchSemanticsNode().boundsInRoot
+            val reactions = rule.onNodeWithText(appString(R.string.profile_reacted_posts)).fetchSemanticsNode().boundsInRoot
             assertTrue(reactions.top >= favourites.bottom)
-            rule.onNodeWithText("リアクションした投稿").performClick()
-            rule.onNodeWithText("リアクションした投稿").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.profile_reacted_posts)).performClick()
+            rule.onNodeWithText(appString(R.string.profile_reacted_posts)).assertDoesNotExist()
             rule.runOnIdle { assertEquals(1, reactionHistoryOpened) }
-            rule.onNodeWithContentDescription("プロフィールのその他メニュー").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.profile_more_menu)).performClick()
             rule.onNodeWithText("リンクをコピー").assertDoesNotExist()
             rule.onNodeWithText("QRコードを表示").assertDoesNotExist()
             rule.onNodeWithText("フォロー中のハッシュタグ").assertDoesNotExist()
-            val share = rule.onNodeWithText("共有").fetchSemanticsNode().boundsInRoot
+            val share = rule.onNodeWithText(appString(R.string.action_share)).fetchSemanticsNode().boundsInRoot
             val menuItems = rule.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes()
             assertTrue(menuItems.isNotEmpty())
             assertEquals(menuItems.minOf { it.boundsInRoot.top }, share.top, 1f)
@@ -97,10 +97,10 @@ class ProfileEntryParityDeviceTest {
             File(rule.activity.getExternalFilesDir(null), name).outputStream().use {
                 rule.onNode(isPopup()).captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
             }
-            rule.onNodeWithText("ブラウザーで開く").performClick()
+            rule.onNodeWithText(appString(R.string.action_open_in_browser)).performClick()
             rule.runOnIdle { assertEquals(listOf("https://fixture.example/@me"), links) }
             rule.onNodeWithText("First option").performScrollTo().performClick()
-            rule.onNodeWithText("投票する").performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.poll_vote)).performScrollTo().performClick()
             rule.waitUntil(5_000) { votes.isNotEmpty() }
             rule.runOnIdle {
                 assertEquals(listOf(setOf(0)), votes)

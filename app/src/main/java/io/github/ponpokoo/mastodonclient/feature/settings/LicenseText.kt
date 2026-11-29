@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,10 +38,10 @@ internal fun LicenseTextScreen(viewModel: LicensesViewModel, onBack: () -> Unit)
     LaunchedEffect(viewModel) { viewModel.load() }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("ライセンス") },
+            title = { Text(stringResource(R.string.settings_licenses_title)) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "戻る")
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
                 }
             },
         )
@@ -48,10 +50,10 @@ internal fun LicenseTextScreen(viewModel: LicensesViewModel, onBack: () -> Unit)
             Modifier.fillMaxSize().padding(padding.withoutBottomPadding()).testTag("license_document"),
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 8.dp),
         ) {
-            if (state.loading) item { Text("読み込み中…", Modifier.padding(20.dp)) }
+            if (state.loading) item { Text(stringResource(R.string.status_loading), Modifier.padding(20.dp)) }
             if (state.failed) item {
-                Text("ライセンスを読み込めませんでした。", Modifier.padding(horizontal = 20.dp))
-                TextButton(onClick = viewModel::load) { Text("再試行") }
+                Text(stringResource(R.string.settings_licenses_error_loading), Modifier.padding(horizontal = 20.dp))
+                TextButton(onClick = viewModel::load) { Text(stringResource(R.string.action_retry)) }
             }
             licenseTextItems(blocks)
         }

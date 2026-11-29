@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,13 +59,17 @@ internal fun MediaImageOverview(
             var imageFailed by rememberSaveable(item.id, imageUrl) { mutableStateOf(false) }
             Box(
                 Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(Color(0xFF141414))
-                    .clickable(role = Role.Button, onClickLabel = "画像を開く") { onSelect(index) }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.media_viewer_open_image)) { onSelect(index) }
                     .semantics { selected = isSelected }
                     .then(if (isSelected) Modifier.border(3.dp, selectionColor, shape) else Modifier)
                     .testTag("media_overview_image_$index"),
             ) {
                 AsyncImage(
-                    model = imageUrl, contentDescription = "${index + 1}枚目：${item.description ?: "添付画像"}",
+                    model = imageUrl, contentDescription = stringResource(
+                        R.string.media_viewer_image_description,
+                        index + 1,
+                        item.description ?: stringResource(R.string.media_image_attachment),
+                    ),
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                     onSuccess = { imageFailed = false },
                     onError = {
@@ -73,7 +79,7 @@ internal fun MediaImageOverview(
                     },
                 )
                 if (imageFailed) {
-                    Text("画像が取得できませんでした", color = Color.White,
+                    Text(stringResource(R.string.media_image_load_failed), color = Color.White,
                         style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                         modifier = Modifier.align(Alignment.Center).padding(12.dp))
                 }
@@ -82,7 +88,7 @@ internal fun MediaImageOverview(
                         .background(Color.Black.copy(alpha = .65f), CircleShape)
                         .padding(horizontal = 8.dp, vertical = 2.dp))
                 if (isSelected) {
-                    Icon(Icons.Filled.Check, contentDescription = "閲覧中",
+                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.media_viewer_selected),
                         tint = Color(0xFF11274C),
                         modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp)
                             .background(selectionColor, CircleShape).padding(4.dp))

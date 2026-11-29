@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.data.repository
 
+import io.github.ponpokoo.mastodonclient.domain.repository.WordMuteFailure
+import io.github.ponpokoo.mastodonclient.domain.repository.WordMuteException
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.domain.repository.WordMuteRepository
 import kotlinx.coroutines.CoroutineScope
@@ -11,9 +13,9 @@ class DefaultWordMuteRepository(private val store: UserPreferencesStore, scope: 
     override val words = store.preferences.map { it.wordMutes }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
     override suspend fun add(sessionId: String, word: String) {
         val value = word.trim()
-        require(value.isNotEmpty() && value.length <= 100) { "1〜100文字で入力してください" }
+        if (value.isEmpty() || value.length > 100) throw WordMuteException(WordMuteFailure.InvalidLength)
         store.editWordMutes(sessionId) { current ->
-            require(current.none { it.equals(value, ignoreCase = true) }) { "このワードは登録済みです" }
+            if (current.any { it.equals(value, ignoreCase = true) }) throw WordMuteException(WordMuteFailure.AlreadyRegistered)
             current + value
         }
     }

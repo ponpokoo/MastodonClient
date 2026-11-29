@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable
@@ -12,14 +15,14 @@ import java.time.Instant
 enum class ModerationPage { Overview, Mutes, Blocks, Filters, Words }
 enum class FilterListStatus { NotFetched, Loading, Unsupported, Failed, Ready }
 data class FilterEditorState(val original: ServerFilter?, val edit: FilterEdit, val awaitingConfirmation: Boolean = false)
-data class ManagementNotice(val id: Long, val message: String, val canUndo: Boolean)
+data class ManagementNotice(val id: Long, val message: UiMessage.Resource, val canUndo: Boolean)
 data class ManagementList(val accounts: List<ModerationAccount> = emptyList(), val nextMaxId: String? = null,
     val loaded: Boolean = false, val loading: Boolean = false)
 data class ModerationManagementState(
     val sessions: List<AccountSession> = emptyList(), val selected: AccountSession? = null,
     val page: ModerationPage = ModerationPage.Overview,
     val lists: Map<ModerationListKind, ManagementList> = emptyMap(), val busy: Boolean = false,
-    val error: String? = null, val notice: ManagementNotice? = null,
+    val error: UiMessage? = null, val notice: ManagementNotice? = null,
     val server: ServerAccountSettings? = null, val editor: FilterEditorState? = null,
     val words: List<String> = emptyList(),
 ) {
@@ -28,7 +31,7 @@ data class ModerationManagementState(
         return when {
             fetch?.loading == true -> FilterListStatus.Loading
             fetch?.unsupported == true -> FilterListStatus.Unsupported
-            fetch?.error != null -> FilterListStatus.Failed
+            fetch?.hasError == true -> FilterListStatus.Failed
             server?.filters == null -> FilterListStatus.NotFetched
             else -> FilterListStatus.Ready
         }
@@ -84,7 +87,7 @@ class ModerationManagementViewModel(private val timeline: TimelineRepository, pr
                 }
             }.onFailure {
                 retryAction = ::loadSessions
-                mutable.update { it.copy(error = "アカウントを読み込めませんでした") }
+                mutable.update { it.copy(error = messageResource(R.string.account_load_failed)) }
             }
         }
     }
@@ -129,7 +132,7 @@ class ModerationManagementViewModel(private val timeline: TimelineRepository, pr
                 result.onFailure {
                     retryAction = ::refresh
                     val unsupported = items == setOf(ServerSetting.Filters) && state.value.server?.fetch?.get(ServerSetting.Filters)?.unsupported == true
-                    if (!unsupported) mutable.update { it.copy(error = "更新できませんでした。再試行してください") }
+                    if (!unsupported) mutable.update { it.copy(error = messageResource(R.string.settings_moderation_refresh_failed)) }
                 }
             } finally { if (expected == generation) mutable.update { it.copy(busy = false) } }
         }
@@ -149,12 +152,12 @@ class ModerationManagementViewModel(private val timeline: TimelineRepository, pr
         mutable.update { current ->
             val editor = current.editor
             val notice = if (current.page == ModerationPage.Filters && saved.displayPending && current.server?.displayPending != true && current.notice == null)
-                ManagementNotice(++noticeId, "フィルターは保存済みです。投稿への反映待ちです", false) else current.notice
+                ManagementNotice(++noticeId, messageResource(R.string.settings_filter_display_pending), false) else current.notice
             if (editor?.awaitingConfirmation == true && saved.pendingCreation == null) {
                 val confirmed = saved.filters?.any { it.title == editor.edit.title.trim() && it.context == editor.edit.context &&
                     it.action == editor.edit.action && it.keywords.map { word -> word.keyword to word.wholeWord } == editor.edit.keywords.map { word -> word.keyword to word.wholeWord } } == true
                 current.copy(server = saved, lists = lists, editor = if (confirmed) null else editor.copy(awaitingConfirmation = false),
-                    error = null, notice = if (confirmed) ManagementNotice(++noticeId, "フィルターの作成を確認しました", false) else current.notice)
+                    error = null, notice = if (confirmed) ManagementNotice(++noticeId, messageResource(R.string.settings_filter_creation_confirmed), false) else current.notice)
             } else current.copy(server = saved, lists = lists, notice = notice)
         }
     }
@@ -175,15 +178,15 @@ class ModerationManagementViewModel(private val timeline: TimelineRepository, pr
                 if (editor.original == null && timeline.serverSettings.value[session.sessionId]?.pendingCreation != null) {
                     mutable.update { it.copy(editor = it.editor?.copy(awaitingConfirmation = true)) }
                     retryAction = null
-                    throw IllegalArgumentException("作成結果を確認できませんでした。入力を保持し、次の同期を待ちます")
+                    throw ServerSettingWriteException(ServerSettingWriteFailure.FilterCreationNotConfirmed)
                 }
             }.getOrThrow()
-            mutable.update { it.copy(editor = null, notice = ManagementNotice(++noticeId, "フィルターを保存しました", false)) }
+            mutable.update { it.copy(editor = null, notice = ManagementNotice(++noticeId, messageResource(R.string.settings_filter_saved), false)) }
         }
     }
     fun deleteFilter(filter: ServerFilter): Unit = action(onRetry = { deleteFilter(filter) }) { session ->
         timeline.deleteServerFilter(session, filter.id).getOrThrow(); ensureCurrent(session)
-        mutable.update { it.copy(notice = ManagementNotice(++noticeId, "フィルターを削除しました", false)) }
+        mutable.update { it.copy(notice = ManagementNotice(++noticeId, messageResource(R.string.settings_filter_deleted), false)) }
     }
     fun addWord(value: String) = wordChange(value.trim(), added = true)
     fun removeWord(value: String) = wordChange(value, added = false)
@@ -193,7 +196,7 @@ class ModerationManagementViewModel(private val timeline: TimelineRepository, pr
             val repository = requireNotNull(wordRepository)
             if (added) repository.add(session.sessionId, word) else repository.remove(session.sessionId, word)
             ensureCurrent(session)
-            announce("「$word」を${if (added) "追加" else "削除"}しました", Undo.Word(word, index, added))
+            announce(messageResource(if (added) R.string.settings_moderation_word_added else R.string.settings_moderation_word_removed, word), Undo.Word(word, index, added))
         }
     }
     fun release(entry: ModerationAccount) {
@@ -205,7 +208,10 @@ class ModerationManagementViewModel(private val timeline: TimelineRepository, pr
             ensureCurrent(session)
             check(if (kind == ModerationListKind.Mutes) !relation.muting else !relation.blocking) { "解除を確認できませんでした" }
             updateRelationship(entry, relation)
-            announce("${entry.account.displayName}さんの${if (kind == ModerationListKind.Mutes) "ミュート" else "ブロック"}を解除しました", Undo.Account(kind, entry, index))
+            announce(messageResource(
+                if (kind == ModerationListKind.Mutes) R.string.settings_moderation_person_unmuted else R.string.settings_moderation_person_unblocked,
+                entry.account.displayName,
+            ), Undo.Account(kind, entry, index))
         }
     }
     private fun updateRelationship(entry: ModerationAccount, relation: AccountRelationship, restore: Undo.Account? = null) {
@@ -247,7 +253,7 @@ class ModerationManagementViewModel(private val timeline: TimelineRepository, pr
         }
         ensureCurrent(session); undo = null
     }
-    private fun announce(message: String, operation: Undo) {
+    private fun announce(message: UiMessage.Resource, operation: Undo) {
         undo = operation; mutable.update { it.copy(notice = ManagementNotice(++noticeId, message, true)) }
     }
     fun consumeNotice(id: Long) { if (state.value.notice?.id == id) { undo = null; mutable.update { it.copy(notice = null) } } }
@@ -265,7 +271,7 @@ class ModerationManagementViewModel(private val timeline: TimelineRepository, pr
                 runCatchingCancellable {
                     operation(session)
                     ensureActive(); check(expected == generation)
-                }.onSuccess { retryAction = null }.onFailure { failure -> if (expected == generation) { retryAction = onRetry.takeUnless { state.value.editor?.awaitingConfirmation == true }; mutable.update { it.copy(error = if (failure is IllegalArgumentException) failure.message else "変更できませんでした。再試行してください") } } }
+                }.onSuccess { retryAction = null }.onFailure { failure -> if (expected == generation) { retryAction = onRetry.takeUnless { state.value.editor?.awaitingConfirmation == true }; mutable.update { it.copy(error = if (failure is IllegalArgumentException) failure.settingsMessage() else messageResource(R.string.settings_moderation_change_failed)) } } }
             } finally { if (expected == generation) mutable.update { it.copy(busy = false) } }
         }
     }

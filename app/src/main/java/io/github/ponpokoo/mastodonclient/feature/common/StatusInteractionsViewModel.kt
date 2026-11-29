@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.domain.model.CustomEmoji
 import io.github.ponpokoo.mastodonclient.domain.model.AccountListPage
@@ -34,7 +35,7 @@ data class StatusAccountsUiState(
     val request: StatusAccountsRequest? = null,
     val accounts: List<StatusAuthor> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String? = null,
+    val error: UiMessage? = null,
     val nextMaxId: String? = null,
     val endReached: Boolean = false,
 )
@@ -107,7 +108,7 @@ class StatusInteractionsViewModel(
                 if (requestGeneration != generation) return@launch
                 val page: AccountListPage = result.getOrElse { error ->
                     state.update { it.copy(isLoading = false, nextMaxId = cursor,
-                        error = error.message?.takeIf { message -> message.length <= 100 } ?: "一覧を取得できませんでした") }
+                        error = error.messageOrResource(messageResource(R.string.accounts_list_load_failed), maxRawLength = 100)) }
                     return@launch
                 }
                 cursor?.let(completedCursors::add)
@@ -146,7 +147,7 @@ class StatusInteractionsViewModel(
                         onSuccess = { EmojiPickerEmojis(it) },
                         onFailure = { error ->
                             if (error is CancellationException) throw error
-                            EmojiPickerEmojis(error = "カスタム絵文字を取得できませんでした")
+                            EmojiPickerEmojis(error = R.string.emoji_custom_load_failed)
                         },
                     ))
                 },

@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -51,7 +53,7 @@ internal fun RowScope.RegisteredAccountRow(
                 color = MaterialTheme.colorScheme.primaryContainer,
             ) {
                 Text(
-                    "現在のアカウント",
+                    stringResource(R.string.settings_accounts_current_account),
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,

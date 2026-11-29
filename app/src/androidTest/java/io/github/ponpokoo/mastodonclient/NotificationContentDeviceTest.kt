@@ -108,7 +108,7 @@ class NotificationContentDeviceTest {
         composeRule.onNodeWithText("本文").assertDoesNotExist()
         composeRule.runOnIdle { reading.value = reading.value.copy(preferences = ReadingPreferences(expandSpoilers = true)) }
         composeRule.onNodeWithText("本文").assertExists()
-        composeRule.onNodeWithText("内容を隠す").performClick()
+        composeRule.onNodeWithText(appString(R.string.content_warning_hide)).performClick()
         composeRule.onNodeWithText("本文").assertDoesNotExist()
         composeRule.runOnIdle { current.value = status.copy(favouritesCount = 1) }
         composeRule.onNodeWithText("本文").assertDoesNotExist()
@@ -144,11 +144,11 @@ class NotificationContentDeviceTest {
         composeRule.runOnIdle { assertEquals(null, opened.get()) }
         composeRule.onNodeWithText("投稿者の注意文").assertExists()
         composeRule.onNodeWithText("折りたたむ本文").assertDoesNotExist()
-        composeRule.onNodeWithText("内容を表示").performClick()
+        composeRule.onNodeWithText(appString(R.string.content_warning_show)).performClick()
         composeRule.onNodeWithText("折りたたむ本文").assertExists()
         composeRule.runOnIdle { assertEquals(null, opened.get()) }
         // The shared warning surface handles taps, even when the parent status is clickable.
-        composeRule.onNodeWithText("フィルター：ネタバレ").performClick()
+        composeRule.onNodeWithText(appString(R.string.filter_warning_title, "ネタバレ")).performClick()
         composeRule.onNodeWithText("折りたたむ本文").assertDoesNotExist()
         composeRule.onNodeWithText("投稿者の注意文").assertDoesNotExist()
         composeRule.onNodeWithTag("filter_reveal").performClick()

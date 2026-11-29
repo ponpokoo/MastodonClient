@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+
 import io.github.ponpokoo.mastodonclient.domain.repository.AppMaintenanceRepository
 import io.github.ponpokoo.mastodonclient.feature.settings.SettingsMaintenanceViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -19,11 +21,11 @@ class SettingsMaintenanceViewModelTest : ScreenViewModelTestBase() {
         }))
         model.clearCache(); advanceUntilIdle()
         assertFalse(model.cacheState.value.isClearing)
-        assertNull(model.cacheState.value.message)
+        assertNull(model.cacheState.value.messageRes)
         model.clearCache(); advanceUntilIdle()
         assertEquals(2, attempts)
         assertFalse(model.cacheState.value.isClearing)
-        assertNotNull(model.cacheState.value.message)
+        assertNotNull(model.cacheState.value.messageRes)
     }
     @Test fun duplicateClearIsIgnoredWhilePending() = runTest(dispatcher) {
         val pending = CompletableDeferred<Unit>()
@@ -34,11 +36,11 @@ class SettingsMaintenanceViewModelTest : ScreenViewModelTestBase() {
         advanceUntilIdle()
         assertEquals(1, calls)
         assertTrue(model.cacheState.value.isClearing)
-        assertNull(model.cacheState.value.message)
+        assertNull(model.cacheState.value.messageRes)
         pending.complete(Unit)
         advanceUntilIdle()
         assertFalse(model.cacheState.value.isClearing)
-        assertEquals("画像キャッシュを削除しました。", model.cacheState.value.message)
+        assertEquals(R.string.settings_storage_cache_cleared, model.cacheState.value.messageRes)
     }
 
     @Test fun failureCanBeRetriedAndVersionComesFromRepository() = runTest(dispatcher) {
@@ -51,11 +53,11 @@ class SettingsMaintenanceViewModelTest : ScreenViewModelTestBase() {
         model.clearCache()
         advanceUntilIdle()
         assertFalse(model.cacheState.value.isClearing)
-        assertTrue(model.cacheState.value.message!!.contains("削除できませんでした"))
+        assertEquals(R.string.settings_storage_cache_clear_failed, model.cacheState.value.messageRes)
         model.clearCache()
         advanceUntilIdle()
         assertEquals(2, attempts)
-        assertEquals("画像キャッシュを削除しました。", model.cacheState.value.message)
+        assertEquals(R.string.settings_storage_cache_cleared, model.cacheState.value.messageRes)
     }
 
     private fun fakeRepository(clear: suspend () -> Unit) = object : AppMaintenanceRepository {

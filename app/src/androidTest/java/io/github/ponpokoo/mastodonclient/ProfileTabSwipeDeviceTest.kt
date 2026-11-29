@@ -57,7 +57,11 @@ class ProfileTabSwipeDeviceTest {
                 rule.runOnIdle { themeMode.value = theme; fontScale.value = scale }
                 tab(ProfileStatusTab.Replies).performClick()
                 assertSelected(ProfileStatusTab.Replies)
-                for ((index, label) in listOf("投稿", "投稿と返信", "メディア").withIndex()) {
+                for ((index, label) in listOf(
+                    appString(R.string.profile_tab_posts),
+                    appString(R.string.profile_tab_posts_and_replies),
+                    appString(R.string.profile_tab_media),
+                ).withIndex()) {
                     val layouts = mutableListOf<TextLayoutResult>()
                     val tag = "profile_status_tab_${ProfileStatusTab.entries[index].name.lowercase()}"
                     val node = rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)

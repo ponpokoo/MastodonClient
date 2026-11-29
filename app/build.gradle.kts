@@ -1,5 +1,14 @@
-import java.util.Properties
 import java.net.URI
+import java.util.Properties
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 
 plugins {
     alias(libs.plugins.ksp)
@@ -83,6 +92,54 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
+    }
+    androidResources {
+        localeFilters += listOf("en", "ja")
+        generateLocaleConfig = true
+    }
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+}
+
+@CacheableTask
+abstract class GenerateEnglishLocaleStringsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceStrings: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputResDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val valuesEnDir = File(outputResDir.get().asFile, "values-en").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val sourceText = sourceStrings.get().asFile.readText(Charsets.UTF_8)
+        val filtered = Regex("""[ \t]*<string\b[^>]*\btranslatable="false"[^>]*>.*?</string>\r?\n?""")
+            .replace(sourceText, "")
+        File(valuesEnDir, "strings.xml").writeText(filtered, Charsets.UTF_8)
+    }
+}
+
+val sourceStringsFile = layout.projectDirectory.file("src/main/res/values/strings.xml")
+
+androidComponents {
+    onVariants { variant ->
+        val variantName = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val generateEnStrings = tasks.register<GenerateEnglishLocaleStringsTask>(
+            "generate${variantName}EnglishLocaleStrings"
+        ) {
+            sourceStrings.set(sourceStringsFile)
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(
+            generateEnStrings,
+            GenerateEnglishLocaleStringsTask::outputResDir,
+        )
     }
 }
 

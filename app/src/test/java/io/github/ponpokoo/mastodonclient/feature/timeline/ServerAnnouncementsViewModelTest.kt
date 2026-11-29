@@ -2,6 +2,7 @@ package io.github.ponpokoo.mastodonclient.feature.timeline
 
 import androidx.lifecycle.SavedStateHandle
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
 import io.github.ponpokoo.mastodonclient.domain.model.ServerAnnouncement
 import io.github.ponpokoo.mastodonclient.domain.model.TimelinePage
@@ -90,7 +91,7 @@ class ServerAnnouncementsViewModelTest {
         assertEquals(2, repository.requests.size)
         viewModel.showAnnouncements()
         advanceUntilIdle()
-        assertEquals("offline", viewModel.uiState.value.announcementsError)
+        assertEquals(UiMessage.Raw("offline"), viewModel.uiState.value.announcementsError)
         repository.fetch = { Result.success(emptyList()) }
         viewModel.showAnnouncements()
         advanceUntilIdle()

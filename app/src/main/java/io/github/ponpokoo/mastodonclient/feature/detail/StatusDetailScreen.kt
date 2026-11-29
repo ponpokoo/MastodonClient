@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.detail
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.media.mediaContentInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -77,6 +81,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -111,6 +116,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
+import io.github.ponpokoo.mastodonclient.feature.common.currentDisplayLocale
 import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
@@ -118,7 +124,6 @@ import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import androidx.core.net.toUri
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -157,6 +162,8 @@ fun StatusDetailScreen(
         state.detail?.ancestors?.size ?: 0,
     ) }
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val refreshingConversation = stringResource(R.string.post_detail_refreshing)
     val snackbarHostState = remember { SnackbarHostState() }
     var menuStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
     var confirmation by remember(state.sessionKey) { mutableStateOf<StatusConfirmation?>(null) }
@@ -180,7 +187,7 @@ fun StatusDetailScreen(
     }
     LaunchedEffect(state.actionMessage) {
         state.actionMessage?.let {
-            snackbarHostState.showTwoSecondSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it.resolve(resources))
             viewModel.consumeActionMessage()
         }
     }
@@ -199,10 +206,10 @@ fun StatusDetailScreen(
                     windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                     title = {
                         if (status == null) {
-                            Text("投稿", style = MainTopBarTitleStyle)
+                            Text(stringResource(R.string.post_detail_title), style = MainTopBarTitleStyle)
                         } else {
                             CustomEmojiText(
-                                text = "${status.author.displayName}さんの投稿",
+                                text = stringResource(R.string.post_detail_author_title, status.author.displayName),
                                 emojis = status.author.customEmojis,
                                 style = MainTopBarTitleStyle,
                                 maxLines = 1,
@@ -217,13 +224,13 @@ fun StatusDetailScreen(
                         if (status != null) AppTopBarIconButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
                             if (state.isLoading) {
                                 AppLoadingIndicator(
-                                    modifier = Modifier.semantics { contentDescription = "会話を更新中" },
+                                    modifier = Modifier.semantics { contentDescription = refreshingConversation },
                                     size = 22.dp,
                                     strokeWidth = 2.dp,
                                     wavelength = 8.dp,
                                 )
                             } else {
-                                Icon(Icons.Outlined.Refresh, contentDescription = "会話を更新")
+                                Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.post_detail_refresh))
                             }
                         }
                     },
@@ -241,8 +248,8 @@ fun StatusDetailScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(state.errorMessage ?: "投稿を表示できませんでした")
-                    TextButton(onClick = viewModel::retry) { Text("再試行") }
+                    Text(state.errorMessage?.resolve() ?: stringResource(R.string.post_detail_unavailable))
+                    TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
                 }
                 else -> Box(Modifier.fillMaxSize().padding(padding.withoutBottomPadding())) {
                     LazyColumn(
@@ -259,7 +266,7 @@ fun StatusDetailScreen(
                     ) {
                         state.detail?.ancestors?.let { ancestors ->
                             if (ancestors.isNotEmpty()) {
-                                item(key = "ancestors-heading", contentType = "heading") { Text("この会話の前の投稿", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
+                                item(key = "ancestors-heading", contentType = "heading") { Text(stringResource(R.string.post_detail_ancestors), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
                                 items(ancestors, key = { "ancestor-${it.statusId}" }, contentType = { "status" }) { ancestor ->
                                     StatusCard(
                                         status = ancestor,
@@ -310,7 +317,7 @@ fun StatusDetailScreen(
                         }
                         state.detail?.descendants?.let { replies ->
                             if (replies.isNotEmpty()) {
-                                item(key = "replies-heading", contentType = "heading") { Text("返信", Modifier.padding(horizontal = 12.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium) }
+                                item(key = "replies-heading", contentType = "heading") { Text(stringResource(R.string.post_detail_replies), Modifier.padding(horizontal = 12.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium) }
                                 items(replies, key = { "reply-${it.statusId}" }, contentType = { "status" }) { reply ->
                                     StatusCard(
                                         reply,
@@ -499,10 +506,10 @@ internal fun StatusDetailMetadata(
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         TextButton(onClick = onBoosters, enabled = status.boostsCount > 0, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 0.dp)) {
-            Text("${status.boostsCount} ブースト", style = MaterialTheme.typography.bodyMedium)
+            Text(pluralStringResource(R.plurals.post_detail_boost_count, status.boostsCount.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), status.boostsCount), style = MaterialTheme.typography.bodyMedium)
         }
         TextButton(onClick = onFavourites, enabled = status.favouritesCount > 0, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 0.dp)) {
-            Text("${status.favouritesCount} お気に入り", style = MaterialTheme.typography.bodyMedium)
+            Text(pluralStringResource(R.plurals.post_detail_favourite_count, status.favouritesCount.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(), status.favouritesCount), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -544,7 +551,7 @@ internal fun StatusAccountsDialog(
                 ) {
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, contentDescription = "一覧を閉じる")
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.post_detail_accounts_close))
                     }
                 }
                 HorizontalDivider()
@@ -552,9 +559,9 @@ internal fun StatusAccountsDialog(
                     isLoading && accounts.isEmpty() -> Spacer(Modifier.height(64.dp))
                     errorMessage != null && accounts.isEmpty() -> Column(Modifier.padding(20.dp)) {
                         Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = onRetry) { Text("再試行") }
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                     }
-                    accounts.isEmpty() -> Text("表示できるアカウントはありません", Modifier.padding(20.dp))
+                    accounts.isEmpty() -> Text(stringResource(R.string.post_detail_accounts_empty), Modifier.padding(20.dp))
                     else -> LazyColumn(
                         Modifier.fillMaxWidth().weight(1f, fill = false).testTag("status_accounts_list"),
                         state = listState,
@@ -578,7 +585,7 @@ internal fun StatusAccountsDialog(
                         if (errorMessage != null) item {
                             Column(Modifier.padding(20.dp)) {
                                 Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                                TextButton(onClick = onRetry) { Text("再試行") }
+                                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                             }
                         }
                     }
@@ -633,8 +640,13 @@ private fun AccountRow(account: StatusAuthor, onClick: () -> Unit) {
     }
 }
 
-private fun exactDate(value: String): String = runCatching {
-    DateTimeFormatter.ofPattern("H:mm  ·  yyyy年M月d日", Locale.JAPAN)
-        .withZone(ZoneId.systemDefault())
-        .format(Instant.parse(value))
-}.getOrDefault(value)
+@Composable
+private fun exactDate(value: String): String {
+    val pattern = stringResource(R.string.post_detail_date_pattern)
+    val displayLocale = currentDisplayLocale()
+    return runCatching {
+        DateTimeFormatter.ofPattern(pattern, displayLocale)
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.parse(value))
+    }.getOrDefault(value)
+}

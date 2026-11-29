@@ -28,15 +28,15 @@ class ProfileWebMenuDeviceTest {
     @Test fun ownProfileMenuOpensProfileSettingsAndServerAboutAndClosesAfterSelection() {
         showProfile(own = true, profileUrl = "https://fedibird.com/@alice")
         openMenu()
-        rule.onNodeWithText("リアクションした投稿").assertDoesNotExist()
-        val settingsBounds = rule.onNodeWithText("マストドンの設定").fetchSemanticsNode().boundsInRoot
-        val aboutBounds = rule.onNodeWithText("このサーバーについて").fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithText(appString(R.string.profile_reacted_posts)).assertDoesNotExist()
+        val settingsBounds = rule.onNodeWithText(appString(R.string.profile_server_preferences)).fetchSemanticsNode().boundsInRoot
+        val aboutBounds = rule.onNodeWithText(appString(R.string.profile_about_server)).fetchSemanticsNode().boundsInRoot
         assertTrue(aboutBounds.top >= settingsBounds.bottom)
-        select("ブラウザーで開く")
+        select(appString(R.string.action_open_in_browser))
         openMenu()
-        select("マストドンの設定")
+        select(appString(R.string.profile_server_preferences))
         openMenu()
-        select("このサーバーについて")
+        select(appString(R.string.profile_about_server))
         rule.runOnIdle {
             assertEquals(listOf("https://fedibird.com/@alice", "https://fedibird.com/settings/profile",
                 "https://fedibird.com/about"), openedLinks)
@@ -46,11 +46,11 @@ class ProfileWebMenuDeviceTest {
     @Test fun remoteProfileOpensItsCanonicalUrlAndItsOwnServerAbout() {
         showProfile(own = false, profileUrl = "https://remote.example/@alice", supportsReactionHistory = true)
         openMenu()
-        rule.onNodeWithText("リアクションした投稿").assertDoesNotExist()
-        rule.onNodeWithText("マストドンの設定").assertDoesNotExist()
-        select("ブラウザーで開く")
+        rule.onNodeWithText(appString(R.string.profile_reacted_posts)).assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.profile_server_preferences)).assertDoesNotExist()
+        select(appString(R.string.action_open_in_browser))
         openMenu()
-        select("このサーバーについて")
+        select(appString(R.string.profile_about_server))
         rule.runOnIdle {
             assertEquals(listOf("https://remote.example/@alice", "https://remote.example/about"), openedLinks)
         }
@@ -60,10 +60,10 @@ class ProfileWebMenuDeviceTest {
         showProfile(own = true, profileUrl = "https://remote.example/@alice",
             supportsReactionHistory = true, fontScale = 2f, themeMode = ThemeMode.Dark)
         openMenu()
-        select("お気に入り")
+        select(appString(R.string.post_favourite))
         rule.runOnIdle { assertEquals(1, favouritesOpened) }
         openMenu()
-        select("このサーバーについて")
+        select(appString(R.string.profile_about_server))
         rule.runOnIdle { assertEquals(listOf("https://remote.example/about"), openedLinks) }
     }
 
@@ -99,7 +99,7 @@ class ProfileWebMenuDeviceTest {
     }
 
     private fun openMenu() {
-        rule.onNodeWithContentDescription("プロフィールのその他メニュー").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.profile_more_menu)).performClick()
     }
 
     private fun select(label: String) {

@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,7 +33,7 @@ internal fun ListAccountsDialog(
     val maxHeight = LocalWindowInfo.current.containerDpSize.height * 0.55f
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("リストのメンバー") },
+        title = { Text(stringResource(R.string.list_members_title)) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxHeight).testTag("list_accounts")) {
@@ -56,7 +59,7 @@ internal fun ListAccountsDialog(
                                 modifier = Modifier.testTag("remove_list_account_${account.id}")) {
                                 if (state.removingId == account.id) {
                                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                } else Text("リストから外す")
+                                } else Text(stringResource(R.string.list_remove_member))
                             }
                         }
                     }
@@ -65,23 +68,23 @@ internal fun ListAccountsDialog(
                         else ListLoadingContent(Modifier.fillMaxWidth().height(120.dp))
                     }
                     if (state.error != null) item {
-                        Text(state.error, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = onLoadMore, enabled = !busy) { Text("再試行") }
+                        Text(state.error.resolve(), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = onLoadMore, enabled = !busy) { Text(stringResource(R.string.action_retry)) }
                     } else if (!state.loading) {
                         if (state.loaded && state.accounts.isEmpty() && state.nextMaxId == null) item {
-                            Text("登録されているアカウントはありません", Modifier.padding(vertical = 16.dp))
+                            Text(stringResource(R.string.list_members_empty), Modifier.padding(vertical = 16.dp))
                         }
                         if (state.nextMaxId != null) item {
                             TextButton(onClick = onLoadMore, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                Text("さらに読み込む")
+                                Text(stringResource(R.string.action_load_more))
                             }
                         }
                     }
                 }
-                state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                state.actionError?.let { Text(it.resolve(), color = MaterialTheme.colorScheme.error) }
+                state.message?.let { Text(it.resolve(), style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
     )
 }

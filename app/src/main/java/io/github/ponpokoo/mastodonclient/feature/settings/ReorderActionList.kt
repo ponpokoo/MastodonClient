@@ -27,7 +27,7 @@ internal fun <T : Any> rememberActionReorderState(
 internal fun <T : Any> LazyListScope.reorderActionItems(
     state: DragAndDropListState<T, T>,
     reorderableState: ReorderableLazyListState,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     icon: (T) -> ImageVector,
     leading: @Composable (T) -> Unit = {},
 ) {
@@ -41,7 +41,7 @@ internal fun <T : Any> LazyListScope.reorderActionItems(
 @Composable
 internal fun <T : Any> ReorderActionList(
     order: List<T>,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     icon: (T) -> ImageVector,
     onReorder: (List<T>) -> Unit,
     leading: @Composable (T) -> Unit = {},

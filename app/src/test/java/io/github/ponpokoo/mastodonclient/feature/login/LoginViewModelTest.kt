@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.login
 
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
 import io.github.ponpokoo.mastodonclient.domain.model.MastodonInstance
 import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
@@ -66,7 +67,7 @@ class LoginViewModelTest : ScreenViewModelTestBase() {
         assertEquals(listOf("register.example", "xregistered.example"), model.uiState.value.serverSuggestions)
         assertEquals("HTTPS://REG", model.uiState.value.instanceInput)
         assertEquals(0, auth.restoreCalls)
-        assertNull(model.uiState.value.errorMessage)
+        assertNull(model.uiState.value.errorMessageRes)
     }
 
     @Test fun suggestionsAreLimitedAndSelectingOneStillRequiresExplicitConnectionAndAuthorization() = runTest(dispatcher) {
@@ -131,17 +132,16 @@ class LoginViewModelTest : ScreenViewModelTestBase() {
         model.onInstanceChanged("https://one.example/path")
         model.discover(); runCurrent()
         assertEquals(0, requests)
-        assertNotNull(model.uiState.value.inputErrorMessage)
-        assertNull(model.uiState.value.errorMessage)
+        assertEquals(R.string.login_error_invalid_domain, model.uiState.value.inputErrorMessageRes)
+        assertNull(model.uiState.value.errorMessageRes)
         model.onInstanceChanged("one.example")
         model.discover(); runCurrent()
-        assertNull(model.uiState.value.inputErrorMessage)
-        assertNotNull(model.uiState.value.errorMessage)
-        assertFalse(model.uiState.value.errorMessage!!.contains("internal diagnostic"))
+        assertNull(model.uiState.value.inputErrorMessageRes)
+        assertEquals(R.string.login_error_connecting, model.uiState.value.errorMessageRes)
         assertFalse(model.uiState.value.isLoading)
         model.discover(); runCurrent()
         assertEquals(instance, model.uiState.value.instance)
-        assertNull(model.uiState.value.errorMessage)
+        assertNull(model.uiState.value.errorMessageRes)
     }
 
     @Test fun repeatedActionsBeforeDispatchOrWhileWaitingAreSingleFlight() = runTest(dispatcher) {
@@ -183,18 +183,18 @@ class LoginViewModelTest : ScreenViewModelTestBase() {
         model.onInstanceChanged("one.example"); model.discover(); runCurrent()
         model.startAuthorization(); runCurrent()
         assertEquals(instance, model.uiState.value.instance)
-        assertNotNull(model.uiState.value.errorMessage)
-        assertNull(model.uiState.value.inputErrorMessage)
+        assertEquals(R.string.login_error_preparing_authorization, model.uiState.value.errorMessageRes)
+        assertNull(model.uiState.value.inputErrorMessageRes)
         auth.prepare = { Result.success("https://one.example/oauth/authorize") }
         model.startAuthorization(); runCurrent()
-        assertNull(model.uiState.value.errorMessage)
+        assertNull(model.uiState.value.errorMessageRes)
         model.authorizationUrlOpenFailed()
         assertNull(model.uiState.value.authorizationUrl)
         assertEquals(instance, model.uiState.value.instance)
-        assertNotNull(model.uiState.value.errorMessage)
+        assertEquals(R.string.login_error_opening_browser, model.uiState.value.errorMessageRes)
         model.startAuthorization(); runCurrent()
         assertNotNull(model.uiState.value.authorizationUrl)
-        assertNull(model.uiState.value.errorMessage)
+        assertNull(model.uiState.value.errorMessageRes)
     }
 
     @Test fun failedCompletionCanRestartAuthorizationAndAccountAdditionDoesNotRestoreExistingSession() = runTest(dispatcher) {
@@ -206,11 +206,11 @@ class LoginViewModelTest : ScreenViewModelTestBase() {
         model.onInstanceChanged("one.example"); model.discover(); runCurrent()
         model.completeAuthorization("synthetic-callback"); runCurrent()
         assertEquals(instance, model.uiState.value.instance)
-        assertNotNull(model.uiState.value.errorMessage)
+        assertEquals(R.string.login_error_completing_authorization, model.uiState.value.errorMessageRes)
         assertEquals(testAccount, auth.current)
         model.startAuthorization(); runCurrent()
         assertNotNull(model.uiState.value.authorizationUrl)
-        assertNull(model.uiState.value.errorMessage)
+        assertNull(model.uiState.value.errorMessageRes)
     }
 
     @Test fun leavingDuringDiscoveryCancelsWorkWithoutShowingFailure() = runTest(dispatcher) {
@@ -220,6 +220,6 @@ class LoginViewModelTest : ScreenViewModelTestBase() {
         model.viewModelScope.cancel(); runCurrent()
         response.complete(instance); runCurrent()
         assertNull(model.uiState.value.instance)
-        assertNull(model.uiState.value.errorMessage)
+        assertNull(model.uiState.value.errorMessageRes)
     }
 }

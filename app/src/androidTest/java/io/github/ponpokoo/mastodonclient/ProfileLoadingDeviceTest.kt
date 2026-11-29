@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -45,13 +46,13 @@ class ProfileLoadingDeviceTest {
     @Test fun initialPostsLoadingFollowsTabsRatherThanTheViewportCenter() {
         showProfile()
         rule.onNodeWithTag("list_initial_loading").assertIsDisplayed()
-        rule.onNodeWithText("プロフィールを表示できませんでした").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.profile_display_failed)).assertDoesNotExist()
         rule.runOnIdle {
             state.value = ProfileUiState(profile = profile,
                 profileTabs = mapOf(ProfileStatusTab.Posts to ProfileTabUiState(isLoadingMore = true)))
         }
         rule.onNodeWithText("テストユーザー").assertIsDisplayed()
-        rule.onNode(hasText("投稿を読み込み中…") and
+        rule.onNode(hasText(appString(R.string.profile_posts_loading)) and
             hasAnyAncestor(hasTestTag("profile_posts_posts"))).assertIsDisplayed()
         rule.onNodeWithTag("list_initial_loading").assertDoesNotExist()
         rule.onNodeWithTag("list_loading_more").assertDoesNotExist()
@@ -79,17 +80,17 @@ class ProfileLoadingDeviceTest {
             state.value = state.value.copy(profileSelectedTab = ProfileStatusTab.Replies,
                 profileTabs = state.value.profileTabs + (ProfileStatusTab.Replies to ProfileTabUiState(isLoading = true)))
         }
-        rule.onNode(hasText("投稿を読み込み中…") and
+        rule.onNode(hasText(appString(R.string.profile_posts_loading)) and
             hasAnyAncestor(hasTestTag("profile_posts_replies"))).assertIsDisplayed()
         rule.onNodeWithText("取得済みの投稿").assertIsNotDisplayed()
         rule.runOnIdle {
             state.value = state.value.copy(profileTabs = state.value.profileTabs +
-                (ProfileStatusTab.Replies to ProfileTabUiState(error = "投稿を取得できませんでした")))
+                (ProfileStatusTab.Replies to ProfileTabUiState(error = UiMessage.Raw("投稿を取得できませんでした"))))
         }
         rule.onNode(hasTestTag("profile_posts_loading") and
             hasAnyAncestor(hasTestTag("profile_posts_replies"))).assertDoesNotExist()
         rule.onNodeWithText("投稿を取得できませんでした").assertIsDisplayed()
-        rule.onNodeWithText("再試行").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_retry)).assertIsDisplayed()
     }
 
     @Test fun refreshAndPaginationKeepLoadedPostsWithoutInitialLoading() {

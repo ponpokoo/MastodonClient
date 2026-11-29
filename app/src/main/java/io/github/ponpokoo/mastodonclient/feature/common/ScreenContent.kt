@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
@@ -68,7 +70,7 @@ internal fun LoadingContent(label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun ListLoadingContent(modifier: Modifier = Modifier, label: String? = "読み込み中…") {
+internal fun ListLoadingContent(modifier: Modifier = Modifier, label: String? = stringResource(R.string.status_loading)) {
     Box(modifier.fillMaxSize().testTag("list_initial_loading"), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             AppLoadingIndicator(size = 42.dp, strokeWidth = 3.dp, wavelength = 12.dp)

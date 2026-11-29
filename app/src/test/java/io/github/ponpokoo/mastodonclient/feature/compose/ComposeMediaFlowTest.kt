@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.domain.model.DraftMediaFailure
+
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -135,7 +139,7 @@ class ComposeMediaFlowTest : ScreenViewModelTestBase() {
         response.complete(Result.failure(IllegalStateException("simulated failure")))
         advanceUntilIdle()
         assertEquals("keep input", vm.uiState.value.text)
-        assertEquals("simulated failure", vm.uiState.value.errorMessage)
+        assertEquals(UiMessage.Raw("simulated failure"), vm.uiState.value.errorMessage)
         assertFalse(vm.uiState.value.posted)
         vm.post()
         advanceUntilIdle()
@@ -240,7 +244,7 @@ class ComposeMediaFlowTest : ScreenViewModelTestBase() {
             val vm = model(repository); runCurrent(); vm.onTextChanged("keep input")
             vm.post(skipAltReminder = true); advanceUntilIdle()
             assertEquals("keep input", vm.uiState.value.text)
-            assertTrue(vm.uiState.value.errorMessage.orEmpty().contains("もう一度ログイン"))
+            assertEquals(UiMessage.Resource(R.string.authentication_required), vm.uiState.value.errorMessage)
             assertFalse(vm.uiState.value.isPosting); assertFalse(vm.uiState.value.posted)
         }
     }
@@ -453,7 +457,7 @@ class ComposeMediaFlowTest : ScreenViewModelTestBase() {
         val failed = vm.uiState.value.attachments.single()
         assertEquals(MediaTransferState.Failed, failed.transferState)
         assertEquals("SocketTimeoutException", failed.errorDetail)
-        assertFalse(failed.errorMessage.orEmpty().contains("private diagnostic"))
+        assertEquals(DraftMediaFailure.Transfer.Timeout, failed.failure)
         vm.post(skipAltReminder = true); runCurrent()
         assertTrue(repository.posts.isEmpty())
         assertEquals("keep my text", vm.uiState.value.text)
@@ -512,8 +516,10 @@ class ComposeMediaFlowTest : ScreenViewModelTestBase() {
         vm.importMedia(listOf("content://files/batch")); advanceUntilIdle()
         assertEquals(listOf("one.jpg"), repository.uploads.map { it.fileName })
         assertEquals(setOf("file:///unsupported.pdf", "file:///two.jpg"), deleted.toSet())
-        assertTrue(vm.uiState.value.errorMessage.orEmpty().contains("application/pdf"))
-        assertTrue(vm.uiState.value.errorMessage.orEmpty().contains("4件中1件"))
+        val error = vm.uiState.value.errorMessage as UiMessage.Lines
+        assertEquals(UiMessage.Resource(R.string.compose_media_import_count, listOf(4, 1)), error.items.first())
+        val unsupported = UiMessage.Resource(R.string.compose_media_unsupported_type, listOf("application/pdf"))
+        assertTrue(error.items.filterIsInstance<UiMessage.Resource>().any { unsupported in it.arguments })
     }
 
     @Test fun sharedAudioIsCopiedBeforeConfigurationWaitAndNeverUploadedBeforeValidation() = runTest(dispatcher) {

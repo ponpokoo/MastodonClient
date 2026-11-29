@@ -59,13 +59,13 @@ class ComposerPollDeviceTest {
             } }
             rule.onNodeWithTag("compose_poll_remove_0").assertIsNotEnabled()
             rule.onNodeWithTag("compose_poll_option_0").performTextInput("りんご")
-            rule.onNodeWithText("＋ 選択肢を追加").performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.compose_poll_add_option)).performScrollTo().performClick()
             rule.onNodeWithTag("compose_poll_option_2").assertExists()
-            rule.onNodeWithText("＋ 選択肢を追加").assertIsNotEnabled()
+            rule.onNodeWithText(appString(R.string.compose_poll_add_option)).assertIsNotEnabled()
             rule.onNodeWithTag("compose_poll_remove_1").performScrollTo().performClick()
             rule.onNodeWithTag("compose_poll_option_2").assertDoesNotExist()
             rule.onNodeWithTag("compose_poll_duration").performScrollTo().performClick()
-            rule.onNodeWithText("1時間").performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_expiry_1_hour)).performClick()
             rule.onAllNodes(isToggleable())[0].performScrollTo().performClick()
             rule.onAllNodes(isToggleable())[1].performScrollTo().performClick()
             rule.runOnIdle {

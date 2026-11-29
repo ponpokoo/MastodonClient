@@ -1,6 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmation
 import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmationAction
@@ -30,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -86,6 +90,7 @@ internal fun ProfileScreen(
         val headerListState = profileHeaderListState ?: rememberLazyListState()
         val moderationMenu by viewModel.moderationMenuState.collectAsStateWithLifecycle()
         val context = LocalContext.current
+        val resources = LocalResources.current
         var confirmAction by remember { mutableStateOf<ProfileAccountAction?>(null) }
         var reportOpen by remember { mutableStateOf(false) }
         val imageEdit by viewModel.profileImageEditState.collectAsStateWithLifecycle()
@@ -110,7 +115,7 @@ internal fun ProfileScreen(
         }
         LaunchedEffect(state.message) {
             state.message?.let {
-                snackbarHostState.showTwoSecondSnackbar(it)
+                snackbarHostState.showTwoSecondSnackbar(it.resolve(resources))
                 viewModel.clearMessage(it)
             }
         }
@@ -157,8 +162,8 @@ internal fun ProfileScreen(
                 onAutoLoadMore = viewModel::loadMoreProfileAutomatically,
                 onFollowers = { profile?.author?.id?.let(onFollowers) },
                 onFollowing = { profile?.author?.id?.let(onFollowing) },
-                onHeaderClick = { profile?.headerUrl?.takeIf(String::isNotBlank)?.let { onMediaClick(listOf(MediaAttachment("profile-header", "image", it, it, "ヘッダー画像", cacheRevision = state.headerRefreshRevision)), 0) } },
-                onAvatarClick = { profile?.author?.avatarUrl?.takeIf(String::isNotBlank)?.let { onMediaClick(listOf(MediaAttachment("profile-avatar", "image", it, it, "プロフィール画像", isAccountAvatar = true)), 0) } },
+                onHeaderClick = { profile?.headerUrl?.takeIf(String::isNotBlank)?.let { onMediaClick(listOf(MediaAttachment("profile-header", "image", it, it, resources.getString(R.string.profile_header_image), cacheRevision = state.headerRefreshRevision)), 0) } },
+                onAvatarClick = { profile?.author?.avatarUrl?.takeIf(String::isNotBlank)?.let { onMediaClick(listOf(MediaAttachment("profile-avatar", "image", it, it, resources.getString(R.string.profile_avatar_image), isAccountAvatar = true)), 0) } },
                 onEditProfile = { viewModel.beginProfileEdit() }, onToggleFollow = {
                     when {
                         state.relationship?.following == true -> confirmAction = ProfileAccountAction.Unfollow
@@ -174,7 +179,7 @@ internal fun ProfileScreen(
                 onShareProfile = { profile?.url?.let {
                     context.startActivity(Intent.createChooser(
                         Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it),
-                        "プロフィールを共有",
+                        resources.getString(R.string.profile_share_title),
                     ))
                 } },
                 onAddProfileToList = { profileListOpen = true; viewModel.loadLists() },
@@ -254,30 +259,30 @@ internal fun ProfileScreen(
 
         confirmAction?.let { action -> AlertDialog(
             onDismissRequest = { confirmAction = null }, title = { Text(when (action) {
-                ProfileAccountAction.Mute -> "ミュート"
-                ProfileAccountAction.Unmute -> "ミュート解除"
-                ProfileAccountAction.Unblock -> "ブロック解除"
-                ProfileAccountAction.Unfollow -> "フォロー解除"
-                ProfileAccountAction.CancelFollowRequest -> "フォローリクエストを取り消し"
-                ProfileAccountAction.Block -> "ブロック"
+                ProfileAccountAction.Mute -> stringResource(R.string.account_mute)
+                ProfileAccountAction.Unmute -> stringResource(R.string.account_unmute_title)
+                ProfileAccountAction.Unblock -> stringResource(R.string.account_unblock_title)
+                ProfileAccountAction.Unfollow -> stringResource(R.string.tag_unfollow_title)
+                ProfileAccountAction.CancelFollowRequest -> stringResource(R.string.profile_cancel_follow_request_title)
+                ProfileAccountAction.Block -> stringResource(R.string.account_block)
             }) },
-            text = { Text("${profile?.author?.displayName.orEmpty()}さん" + when (action) {
-                ProfileAccountAction.Unfollow -> "のフォローを解除しますか？"
-                ProfileAccountAction.CancelFollowRequest -> "に送ったフォローリクエストを取り消しますか？"
-                ProfileAccountAction.Mute -> "をミュートしますか？"
-                ProfileAccountAction.Unmute -> "のミュートを解除しますか？"
-                ProfileAccountAction.Unblock -> "のブロックを解除しますか？"
-                ProfileAccountAction.Block -> "をブロックしますか？"
-            }) },
+            text = { Text(stringResource(when (action) {
+                ProfileAccountAction.Unfollow -> R.string.account_unfollow_confirmation
+                ProfileAccountAction.CancelFollowRequest -> R.string.profile_cancel_follow_request_confirmation
+                ProfileAccountAction.Mute -> R.string.account_mute_confirmation
+                ProfileAccountAction.Unmute -> R.string.account_unmute_confirmation
+                ProfileAccountAction.Unblock -> R.string.account_unblock_confirmation
+                ProfileAccountAction.Block -> R.string.account_block_confirmation
+            }, profile?.author?.displayName.orEmpty())) },
             confirmButton = {
                 DestructiveConfirmButton(
                     text = when (action) {
-                        ProfileAccountAction.Unfollow -> "解除する"
-                        ProfileAccountAction.CancelFollowRequest -> "取り消す"
-                        ProfileAccountAction.Mute -> "ミュートする"
-                        ProfileAccountAction.Unmute -> "解除する"
-                        ProfileAccountAction.Block -> "ブロックする"
-                        ProfileAccountAction.Unblock -> "解除する"
+                        ProfileAccountAction.Unfollow -> stringResource(R.string.action_unset)
+                        ProfileAccountAction.CancelFollowRequest -> stringResource(R.string.action_retract)
+                        ProfileAccountAction.Mute -> stringResource(R.string.account_mute_confirm)
+                        ProfileAccountAction.Unmute -> stringResource(R.string.action_unset)
+                        ProfileAccountAction.Block -> stringResource(R.string.account_block_confirm)
+                        ProfileAccountAction.Unblock -> stringResource(R.string.action_unset)
                     },
                     onClick = {
                         when (action) {
@@ -294,7 +299,7 @@ internal fun ProfileScreen(
                     },
                 )
             },
-            dismissButton = { TextButton(onClick = { confirmAction = null }) { Text("キャンセル") } },
+            dismissButton = { TextButton(onClick = { confirmAction = null }) { Text(stringResource(R.string.action_cancel)) } },
         ) }
         if (reportOpen) ReportDialog(onDismiss = { reportOpen = false }, onSubmit = { text, forward -> viewModel.report(text, forward); reportOpen = false })
         if (imageEdit.isOpen && profile?.isOwnProfile == true) {
@@ -321,30 +326,30 @@ internal fun ProfileScreen(
 
 @Composable private fun ReportDialog(onDismiss: () -> Unit, onSubmit: (String, Boolean) -> Unit) {
     var text by remember { mutableStateOf("") }; var forward by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("アカウントを報告") }, text = { Column {
-        OutlinedTextField(text, { text = it.take(1000) }, label = { Text("理由・補足") }, minLines = 3)
-        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(forward, { forward = it }); Text("相手側のサーバーにも転送") }
-    } }, confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSubmit(text, forward) }) { Text("送信") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } })
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.profile_report_title)) }, text = { Column {
+        OutlinedTextField(text, { text = it.take(1000) }, label = { Text(stringResource(R.string.report_reason)) }, minLines = 3)
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(forward, { forward = it }); Text(stringResource(R.string.profile_report_forward)) }
+    } }, confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSubmit(text, forward) }) { Text(stringResource(R.string.action_send)) } }, dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } })
 }
 
 @Composable
 private fun LoadEditableProfileDialog(failed: Boolean, onRetry: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("プロフィールを編集") },
+        title = { Text(stringResource(R.string.profile_edit_title)) },
         text = {
             if (failed) {
-                Text("編集用のプロフィールを取得できませんでした", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.profile_edit_load_failed), color = MaterialTheme.colorScheme.error)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("プロフィールを読み込み中…")
+                    Text(stringResource(R.string.profile_loading))
                 }
             }
         },
-        confirmButton = { if (failed) TextButton(onClick = onRetry) { Text("再試行") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
+        confirmButton = { if (failed) TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 
@@ -381,19 +386,19 @@ internal fun EditProfileDialog(
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("プロフィールを編集") },
+        title = { Text(stringResource(R.string.profile_edit_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     name, { name = it }, Modifier.fillMaxWidth(),
-                    enabled = !images.isSaving, label = { Text("表示名") }, singleLine = true,
+                    enabled = !images.isSaving, label = { Text(stringResource(R.string.profile_edit_display_name)) }, singleLine = true,
                     shape = fieldShape,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     note, { note = it }, Modifier.fillMaxWidth(),
-                    enabled = !images.isSaving, label = { Text("自己紹介") }, minLines = 4, maxLines = 6,
+                    enabled = !images.isSaving, label = { Text(stringResource(R.string.profile_edit_bio)) }, minLines = 4, maxLines = 6,
                     shape = fieldShape,
                 )
                 Row(
@@ -401,7 +406,7 @@ internal fun EditProfileDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ProfileImageChangeButton(
-                        label = "アイコンを変更",
+                        label = stringResource(R.string.profile_edit_change_avatar),
                         image = images.avatarPath?.let(::File) ?: avatarUrl?.takeIf(String::isNotBlank),
                         placeholder = Icons.Outlined.Person,
                         enabled = canChooseImage,
@@ -409,7 +414,7 @@ internal fun EditProfileDialog(
                         onClick = { keyboard?.hide(); avatarPicker.launch("image/*") },
                     )
                     ProfileImageChangeButton(
-                        label = "ヘッダーを変更",
+                        label = stringResource(R.string.profile_edit_change_header),
                         image = images.headerPath?.let(::File) ?: headerUrl?.takeIf(String::isNotBlank),
                         placeholder = Icons.Outlined.Image,
                         enabled = canChooseImage,
@@ -420,9 +425,9 @@ internal fun EditProfileDialog(
                 if (images.importing.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("画像を取り込み中…")
+                    Text(stringResource(R.string.profile_edit_importing_image))
                 }
-                images.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                images.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -433,7 +438,7 @@ internal fun EditProfileDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("フォローを承認制にする", modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.profile_edit_require_follow_approval), modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
                         Switch(locked, { locked = it }, enabled = !images.isSaving)
                     }
@@ -441,7 +446,7 @@ internal fun EditProfileDialog(
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(12.dp))
-                Text("プロフィール項目", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.profile_edit_fields), style = MaterialTheme.typography.titleSmall)
                 fields.forEachIndexed { index, (fieldName, value) ->
                     if (index > 0) {
                         Spacer(Modifier.height(12.dp))
@@ -458,14 +463,14 @@ internal fun EditProfileDialog(
                     }
                     OutlinedTextField(
                         fieldName, { fields[index] = it to value }, Modifier.fillMaxWidth().focusRequester(fieldFocus),
-                        enabled = !images.isSaving, label = { Text("項目名") }, singleLine = true,
+                        enabled = !images.isSaving, label = { Text(stringResource(R.string.profile_edit_field_name)) }, singleLine = true,
                         shape = fieldShape,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value, { fields[index] = fieldName to it }, Modifier.fillMaxWidth(),
-                        enabled = !images.isSaving, label = { Text("内容") }, maxLines = 3,
+                        enabled = !images.isSaving, label = { Text(stringResource(R.string.profile_edit_field_value)) }, maxLines = 3,
                         shape = fieldShape,
                     )
                 }
@@ -482,7 +487,7 @@ internal fun EditProfileDialog(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("プロフィール項目を追加")
+                        Text(stringResource(R.string.profile_edit_add_field))
                     }
                 }
             }
@@ -491,7 +496,7 @@ internal fun EditProfileDialog(
             Column(Modifier.fillMaxWidth()) {
                 images.saveError?.let { error ->
                     Text(
-                        error, Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        stringResource(error), Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -500,7 +505,7 @@ internal fun EditProfileDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismiss) { Text("キャンセル") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
                     Button(
                         enabled = hasChanges && canChooseImage,
                         shapes = pillButtonShapes,
@@ -510,7 +515,7 @@ internal fun EditProfileDialog(
                             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(if (images.isSaving) "保存中…" else "保存")
+                        Text(if (images.isSaving) stringResource(R.string.status_saving) else stringResource(R.string.action_save))
                     }
                 }
             }

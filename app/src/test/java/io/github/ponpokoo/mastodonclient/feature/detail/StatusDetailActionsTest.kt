@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.detail
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
@@ -197,7 +199,7 @@ class StatusDetailActionsTest : ScreenViewModelTestBase() {
         initialResponse.complete(Result.failure(IllegalStateException("offline")))
         advanceUntilIdle()
         assertEquals(displayedCache, model.uiState.value.detail)
-        assertEquals("offline", model.uiState.value.errorMessage)
+        assertEquals(UiMessage.Raw("offline"), model.uiState.value.errorMessage)
         assertNotNull(model.uiState.value.actionMessage)
         assertFalse(model.uiState.value.isLoading)
 
@@ -327,7 +329,7 @@ class StatusDetailActionsTest : ScreenViewModelTestBase() {
         val updated = model.uiState.value.detail!!.ancestors.single()
         assertFalse(updated.favourited)
         assertTrue(updated.bookmarked)
-        assertEquals("offline", model.uiState.value.actionMessage)
+        assertEquals(UiMessage.Raw("offline"), model.uiState.value.actionMessage)
     }
 
     @Test fun separatePollsCanVoteConcurrentlyAndFailuresAllowRetryWithoutLosingOtherActions() = runTest(dispatcher) {
@@ -432,7 +434,7 @@ class StatusDetailActionsTest : ScreenViewModelTestBase() {
         advanceUntilIdle()
         model.toggleBookmark(model.uiState.value.detail!!.status); advanceUntilIdle()
         assertFalse(model.uiState.value.detail!!.status.bookmarked)
-        assertEquals("offline", model.uiState.value.actionMessage)
+        assertEquals(UiMessage.Raw("offline"), model.uiState.value.actionMessage)
         assertNull(model.uiState.value.errorMessage)
         model.consumeActionMessage()
         model.toggleBookmark(model.uiState.value.detail!!.status); advanceUntilIdle()

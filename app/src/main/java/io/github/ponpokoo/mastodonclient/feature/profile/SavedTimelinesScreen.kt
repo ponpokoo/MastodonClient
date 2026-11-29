@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.compose.foundation.clickable
@@ -14,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +63,7 @@ fun SavedTimelinesScreen(
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     val scope = key(state.sessionKey) { rememberCoroutineScope() }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember(state.sessionKey) { SnackbarHostState() }
     var menuStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
     var confirmation by remember(state.sessionKey) { mutableStateOf<StatusConfirmation?>(null) }
@@ -67,7 +72,7 @@ fun SavedTimelinesScreen(
     var listMenuOpen by remember(state.sessionKey) { mutableStateOf(false) }
     LaunchedEffect(state.sessionKey, actionsState.actionMessage) {
         actionsState.actionMessage?.let {
-            snackbarHostState.showTwoSecondSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it.resolve(resources))
             actionsViewModel.consumeActionMessage()
         }
     }
@@ -101,10 +106,10 @@ fun SavedTimelinesScreen(
             actions = {
                 if (viewModel.canManageAccounts) Box {
                     AppTopBarIconButton(onClick = { listMenuOpen = true }) {
-                        Icon(Icons.Outlined.MoreVert, "リストのその他メニュー")
+                        Icon(Icons.Outlined.MoreVert, stringResource(R.string.list_more_menu))
                     }
                     DropdownMenu(expanded = listMenuOpen, onDismissRequest = { listMenuOpen = false }) {
-                        DropdownMenuItem(text = { Text("リストのメンバー") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.list_members_title)) }, onClick = {
                             listMenuOpen = false
                             viewModel.openListAccounts()
                         })
@@ -164,19 +169,20 @@ fun SavedTimelinesScreen(
                             }
                         }
                     }
-                    if (state.error != null) {
+                    val error = state.error
+                    if (error != null) {
                         item(contentType = "error") {
                             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(state.error!!, color = MaterialTheme.colorScheme.error)
-                                TextButton(onClick = viewModel::retry) { Text("再試行") }
+                                Text(error.resolve(), color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
                             }
                         }
                     } else if (!state.loading && (if (showLists) state.lists.isEmpty() else state.statuses.isEmpty())) {
-                        item(contentType = "empty") { MessageContent(if (showLists) "リストがありません" else "投稿がありません") }
+                        item(contentType = "empty") { MessageContent(if (showLists) stringResource(R.string.lists_empty) else stringResource(R.string.timeline_home_empty)) }
                     }
                     if (state.loadingMore) item(contentType = "loading_more") { ListLoadingMoreIndicator() }
                     else if (!showLists && !state.loading && state.error == null && !state.endReached && state.nextMaxId != null) {
-                        item(contentType = "load_more") { TextButton(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) { Text("さらに読み込む") } }
+                        item(contentType = "load_more") { TextButton(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_load_more)) } }
                     }
                 }
             }

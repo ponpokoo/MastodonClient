@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
@@ -71,11 +74,16 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun AudioSkipButton(seconds: Int, backwards: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val description = pluralStringResource(
+        if (backwards) R.plurals.media_skip_back_seconds else R.plurals.media_skip_forward_seconds,
+        seconds,
+        seconds,
+    )
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(56.dp)) {
         val color = LocalContentColor.current
         Box(contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(40.dp).graphicsLayer { scaleX = if (backwards) 1f else -1f }
-                .semantics { contentDescription = if (backwards) "${seconds}秒戻る" else "${seconds}秒進む" }) {
+                .semantics { contentDescription = description }) {
                 withTransform({ scale(size.width / 40f, size.height / 40f, pivot = Offset.Zero) }) {
                     val stroke = Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                     drawArc(color, -90f, 300f, useCenter = false, topLeft = Offset(5f, 5f),
@@ -94,8 +102,9 @@ internal fun AudioSkipButton(seconds: Int, backwards: Boolean, enabled: Boolean,
 @Composable
 internal fun MediaPlaybackIcon(playing: Boolean, label: String) {
     val color = LocalContentColor.current
+    val description = stringResource(if (playing) R.string.media_action_pause else R.string.media_action_play, label)
     Canvas(Modifier.size(32.dp).semantics {
-        contentDescription = if (playing) "${label}を一時停止" else "${label}を再生"
+        contentDescription = description
     }) {
         withTransform({ scale(size.width / 32f, size.height / 32f, pivot = Offset.Zero) }) {
             if (playing) {
@@ -113,9 +122,11 @@ internal fun MediaPlaybackIcon(playing: Boolean, label: String) {
 @Composable
 private fun MediaVolumeIcon(muted: Boolean, label: String) {
     val color = LocalContentColor.current
+    val description = stringResource(R.string.media_action_adjust_volume, label)
+    val volumeState = stringResource(if (muted) R.string.media_volume_muted else R.string.media_volume_unmuted)
     Canvas(Modifier.size(22.dp).semantics {
-        contentDescription = "${label}の音量調整"
-        stateDescription = if (muted) "ミュート" else "音量あり"
+        contentDescription = description
+        stateDescription = volumeState
     }) {
         withTransform({ scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) }) {
             val stroke = Stroke(1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -227,6 +238,7 @@ private fun MediaVolumeButton(playback: MediaPlayback, label: String, onClick: (
 @Composable
 internal fun MediaVolumeControl(playback: MediaPlayback, background: Color, label: String, popupTag: String,
     muteOnRepeatedTap: Boolean = false) {
+    val volumeDescription = stringResource(R.string.media_volume)
     var expanded by remember(playback) { mutableStateOf(false) }
     var sliderHeight by remember { mutableStateOf(124.dp) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -274,7 +286,7 @@ internal fun MediaVolumeControl(playback: MediaPlayback, background: Color, labe
                                 MediaSlider(value = playback.volume, onValueChange = playback::changeVolume,
                                     trackThickness = 3.dp, thumbDiameter = 8.dp,
                                     modifier = Modifier.graphicsLayer { rotationZ = -90f }.testTag("media_volume")
-                                        .semantics { contentDescription = "音量" })
+                                        .semantics { contentDescription = volumeDescription })
                             }) { measurables, _ ->
                                 val width = 48.dp.roundToPx()
                                 val height = sliderHeight.roundToPx()

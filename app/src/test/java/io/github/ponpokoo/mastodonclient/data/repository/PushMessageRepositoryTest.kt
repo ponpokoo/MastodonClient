@@ -19,7 +19,7 @@ class PushMessageRepositoryTest {
             """{"notification_id":123456789012345678901234567890,"notification_type":"pleroma:emoji_reaction","body":"New reaction","access_token":"ignored"}""").toDomain()
         assertEquals("123456789012345678901234567890", decoded.id)
         assertEquals("pleroma:emoji_reaction", decoded.type)
-        assertEquals("リアクションの通知", decoded.title)
+        assertNull(decoded.title)
         assertEquals("New reaction", decoded.body)
     }
     private val json = RelayMessageDto.json

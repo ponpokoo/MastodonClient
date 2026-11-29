@@ -47,23 +47,23 @@ class ComposeDraftDeviceTest {
             rule.setContent { MaterialTheme { ComposePostScreen(model, onClose = {}, onPosted = {}) } }
             rule.waitUntil(5_000) { !model.uiState.value.isLoading }
             rule.onNodeWithTag("compose_text").performTextInput("保存して再編集する本文")
-            rule.onNodeWithContentDescription("下書きに保存").performScrollTo().performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_save_draft)).performScrollTo().performClick()
             rule.waitUntil(5_000) { model.uiState.value.drafts.size == 1 && !model.uiState.value.isSavingDraft }
             rule.runOnIdle { assertEquals("", model.uiState.value.text) }
-            rule.onNodeWithText("下書きを見る").performClick()
+            rule.onNodeWithText(appString(R.string.compose_view_drafts)).performClick()
             rule.onNodeWithText("@ponta@social.example", useUnmergedTree = true).assertIsDisplayed()
             rule.onNodeWithText("添付なし", useUnmergedTree = true).assertDoesNotExist()
             rule.onNodeWithText("保存して再編集する本文").performClick()
             rule.waitUntil(5_000) { !model.uiState.value.isLoading }
             rule.runOnIdle { assertEquals("保存して再編集する本文", model.uiState.value.text) }
-            rule.onNodeWithContentDescription("下書きに保存").performScrollTo().performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_save_draft)).performScrollTo().performClick()
             rule.waitUntil(5_000) { model.uiState.value.drafts.size == 1 && !model.uiState.value.isSavingDraft }
             rule.onNodeWithTag("compose_drafts").performClick()
-            rule.onNodeWithContentDescription("下書きのメニュー").performClick()
-            rule.onNodeWithText("削除").performClick()
-            rule.onNodeWithText("削除", useUnmergedTree = true).performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_draft_menu)).performClick()
+            rule.onNodeWithText(appString(R.string.action_delete)).performClick()
+            rule.onNodeWithText(appString(R.string.action_delete), useUnmergedTree = true).performClick()
             rule.waitUntil(5_000) { model.uiState.value.drafts.isEmpty() }
-            rule.onNodeWithText("保存された下書きはありません").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.compose_drafts_empty)).assertIsDisplayed()
         } finally {
             rule.runOnIdle { model.viewModelScope.cancel() }
         }

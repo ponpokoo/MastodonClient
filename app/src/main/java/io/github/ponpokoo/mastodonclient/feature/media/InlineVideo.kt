@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -75,8 +77,13 @@ internal fun InlineVideo(url: String, loop: Boolean, onDimensionsKnown: (Int, In
             videoView?.start()
         }
     }
+    val playbackDescription = stringResource(when {
+        failed -> R.string.media_video_load_failed
+        requested -> R.string.media_playing
+        else -> R.string.media_paused
+    })
     Box(Modifier.fillMaxSize().testTag("inline_video")
-        .semantics { stateDescription = if (failed) "動画が取得できませんでした" else if (requested) "再生中" else "一時停止" }
+        .semantics { stateDescription = playbackDescription }
         .onGloballyPositioned { coordinates ->
             val bounds = coordinates.boundsInWindow()
             visible = bounds.width > 0 && bounds.height > 0 && bounds.bottom > 0 && bounds.right > 0 &&
@@ -121,7 +128,7 @@ internal fun InlineVideo(url: String, loop: Boolean, onDimensionsKnown: (Int, In
             }, modifier = Modifier.fillMaxSize())
         }
         if (failed) {
-            Text("動画が取得できませんでした",
+            Text(stringResource(R.string.media_video_load_failed),
                 modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.7f)).padding(8.dp),
                 color = Color.White, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
@@ -139,7 +146,7 @@ internal fun InlineVideo(url: String, loop: Boolean, onDimensionsKnown: (Int, In
                     videoView?.start()
                 }
             }) {
-                MediaPlaybackIcon(playing = requested, label = "動画")
+                MediaPlaybackIcon(playing = requested, label = stringResource(R.string.media_video))
             }
         }
     }

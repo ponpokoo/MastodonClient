@@ -42,10 +42,10 @@ class HomeTimelineDeviceTest {
     private fun assertPostMenuShowsBrowserAction() {
         // For another author's post, the menu waits for the relationship request.
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("ブラウザーで開く", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("メニューを開けませんでした", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText(appString(R.string.action_open_in_browser), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText(appString(R.string.post_menu_error), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("ブラウザーで開く", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(appString(R.string.action_open_in_browser), useUnmergedTree = true).assertIsDisplayed()
     }
 
     private fun dismissUpdateNoticeIfPresent() {
@@ -79,7 +79,7 @@ class HomeTimelineDeviceTest {
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithTag("status_detail").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithContentDescription("投稿メニュー").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
         assertPostMenuShowsBrowserAction()
     }
 
@@ -131,22 +131,22 @@ class HomeTimelineDeviceTest {
         assumeTrue("Device has no authenticated Mastodon session", isAuthenticated)
 
         dismissUpdateNoticeIfPresent()
-        composeRule.onNodeWithContentDescription("アカウントを切り替える").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.account_switch_title)).performClick()
         composeRule.onNodeWithTag("account_switch_dialog").assertExists()
-        composeRule.onNodeWithText("アカウントを切り替える").assertExists()
-        composeRule.onNodeWithText("アカウントを追加").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("アカウント切替を閉じる").performClick()
+        composeRule.onNodeWithText(appString(R.string.account_switch_title)).assertExists()
+        composeRule.onNodeWithText(appString(R.string.login_add_account)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(appString(R.string.account_switch_close)).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithContentDescription("設定").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.settings_root_title)).performClick()
         composeRule.onNodeWithTag("settings_category_Appearance").performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.onNodeWithText("テーマ", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("戻る").performClick()
+        composeRule.onNodeWithText(appString(R.string.settings_appearance_theme), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("settings_category_Accounts"))
         composeRule.onNodeWithTag("settings_category_Accounts").performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.onNodeWithText("アカウントを追加").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("戻る").performClick()
-        composeRule.onNodeWithContentDescription("戻る").performClick()
+        composeRule.onNodeWithText(appString(R.string.login_add_account)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithTag("timeline_list").fetchSemanticsNodes().isNotEmpty()
         }
@@ -157,9 +157,9 @@ class HomeTimelineDeviceTest {
         }
 
         dismissUpdateNoticeIfPresent()
-        composeRule.onAllNodesWithContentDescription("投稿メニュー")[0].performClick()
+        composeRule.onAllNodesWithContentDescription(appString(R.string.post_menu_title))[0].performClick()
         assertPostMenuShowsBrowserAction()
-        composeRule.onNodeWithText("閉じる").performClick()
+        composeRule.onNodeWithText(appString(R.string.action_close)).performClick()
         composeRule.waitForIdle()
 
         composeRule.onAllNodesWithTag("status_author_avatar")[0].performClick()
@@ -249,12 +249,12 @@ class HomeTimelineDeviceTest {
         composeRule.waitUntil(timeoutMillis = 20_000) {
             composeRule.onAllNodesWithTag("profile_screen").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithContentDescription("プロフィールのその他メニュー")
+        composeRule.onNodeWithContentDescription(appString(R.string.profile_more_menu))
             .performSemanticsAction(SemanticsActions.OnClick)
         val profileMenuItem = hasAnyAncestor(isPopup()) and hasClickAction()
-        composeRule.onNode(profileMenuItem and hasText("ブックマーク")).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(profileMenuItem and hasText("お気に入り")).performScrollTo().assertIsDisplayed()
-        composeRule.onNode(profileMenuItem and hasText("リスト")).performScrollTo()
+        composeRule.onNode(profileMenuItem and hasText(appString(R.string.post_bookmark))).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(profileMenuItem and hasText(appString(R.string.post_favourite))).performScrollTo().assertIsDisplayed()
+        composeRule.onNode(profileMenuItem and hasText(appString(R.string.profile_lists_title))).performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.onNodeWithTag("saved_timelines_screen").assertExists()
         composeRule.activityRule.scenario.onActivity { activity ->
@@ -265,7 +265,7 @@ class HomeTimelineDeviceTest {
             composeRule.onAllNodesWithTag("timeline_list").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithContentDescription("新規投稿").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.compose_new_post)).performClick()
         composeRule.onNodeWithTag("compose_post").assertExists()
         composeRule.onNodeWithTag("compose_account_switcher").assertExists()
         composeRule.onNodeWithTag("compose_visibility").assertExists()

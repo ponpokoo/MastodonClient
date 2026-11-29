@@ -20,7 +20,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.ponpokoo.mastodonclient.R
 
 /** Browsing toolbar height, excluding system bar insets. */
 internal val AppTopBarHeight = 56.dp
@@ -85,7 +87,7 @@ internal fun AppTopBarIconButton(
 internal fun AppTopBarBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentDescription: String = "戻る",
+    contentDescription: String = stringResource(R.string.action_back),
 ) {
     AppTopBarIconButton(onClick = onClick, modifier = modifier) {
         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = contentDescription)

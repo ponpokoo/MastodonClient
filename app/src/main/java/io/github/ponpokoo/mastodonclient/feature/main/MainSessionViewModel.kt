@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.main
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable
@@ -29,9 +32,9 @@ data class MainSessionUiState(
     val preferences: AppPreferences = AppPreferences(),
     val preferencesLoaded: Boolean = false,
     val requiresLogin: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiMessage? = null,
     val changingAccountOrder: Boolean = false,
-    val accountOrderError: String? = null,
+    val accountOrderError: UiMessage? = null,
 )
 
 /** Owns account selection and the single streaming connection, never tab content. */
@@ -213,7 +216,7 @@ class MainSessionViewModel(
                     val sessions = authRepository.getSessions()
                     mutableState.update { it.copy(sessions = sessions) }
                 }.onFailure {
-                    mutableState.update { it.copy(accountOrderError = "並び順を保存できませんでした。再試行してください。") }
+                    mutableState.update { it.copy(accountOrderError = messageResource(R.string.settings_accounts_order_save_failed)) }
                 }
             } finally {
                 mutableState.update { it.copy(changingAccountOrder = false) }
@@ -282,7 +285,7 @@ class MainSessionViewModel(
     }
 
     private fun showError(error: Throwable) {
-        mutableState.update { it.copy(errorMessage = error.message ?: "アカウントを読み込めませんでした") }
+        mutableState.update { it.copy(errorMessage = messageResource(R.string.account_load_failed)) }
     }
 
     private fun requestFilterSync(snapshot: BrowsingSession.Snapshot) {

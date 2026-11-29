@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.search
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,7 +96,7 @@ internal fun SearchBar(
                 },
             ) {
                 Icon(if (active) Icons.AutoMirrored.Outlined.ArrowBack else Icons.Outlined.Search,
-                    contentDescription = if (active) "探索に戻る" else "検索を開く")
+                    contentDescription = if (active) stringResource(R.string.search_back_to_explore) else stringResource(R.string.search_open))
             }
             SearchInput(
                 value = value,
@@ -108,10 +110,10 @@ internal fun SearchBar(
                         inputFocused = it.isFocused
                         if (it.isFocused) { acceptingEdits = true; onEnterSearch() }
                     }.testTag("search_input"),
-                placeholder = "Mastodon を検索",
+                placeholder = stringResource(R.string.search_placeholder),
                 showClear = active && value.text.isNotEmpty(),
                 clearButtonModifier = Modifier.testTag("search_clear"),
-                clearContentDescription = "入力を消して探索に戻る",
+                clearContentDescription = stringResource(R.string.search_clear_and_return),
                 onClear = {
                     acceptingEdits = false
                     value = TextFieldValue("")

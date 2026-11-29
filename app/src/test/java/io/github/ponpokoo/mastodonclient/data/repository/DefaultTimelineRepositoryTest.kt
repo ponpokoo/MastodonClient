@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.data.repository
 
+import io.github.ponpokoo.mastodonclient.domain.model.TimelineOperationFailure
+import io.github.ponpokoo.mastodonclient.domain.model.TimelineOperationConflict
 import io.github.ponpokoo.mastodonclient.core.network.ApiClientFactory
 import io.github.ponpokoo.mastodonclient.data.local.HomeTimelineLocalDataSource
 import io.github.ponpokoo.mastodonclient.domain.model.TimelinePage
@@ -1127,7 +1129,7 @@ class DefaultTimelineRepositoryTest {
                 .addAccountToList(testSession(server), "friends", "remote-user")
 
             assertTrue(result.isFailure)
-            assertEquals("このリストには追加済みです", result.exceptionOrNull()?.message)
+            assertEquals(TimelineOperationFailure.AlreadyInList, (result.exceptionOrNull() as TimelineOperationConflict).failure)
             assertEquals(1, server.requestCount)
         }
     }

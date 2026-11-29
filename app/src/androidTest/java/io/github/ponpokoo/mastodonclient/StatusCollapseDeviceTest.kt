@@ -75,10 +75,10 @@ class StatusCollapseDeviceTest {
         assertTrue(layout().isLineEllipsized(14))
         val visible = rule.onNodeWithTag("body").fetchSemanticsNode().config[SemanticsProperties.Text].single().text
         assertFalse(visible.contains("行16"))
-        rule.onNodeWithText("続きを読む").performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performClick()
         assertEquals(16, layout().lineCount)
         assertTrue(layout().layoutInput.text.text.endsWith("行16"))
-        rule.onNodeWithText("閉じる").performClick()
+        rule.onNodeWithText(appString(R.string.action_close)).performClick()
         assertEquals(15, layout().lineCount)
     }
 
@@ -97,7 +97,7 @@ class StatusCollapseDeviceTest {
         }
         rule.onNodeWithTag("status_body_toggle").assertDoesNotExist()
         rule.runOnIdle { width.value = 130 }
-        rule.onNodeWithText("続きを読む").performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performClick()
         assertTrue(layout().lineCount > 15)
         rule.runOnIdle { width.value = 280 }
         rule.onNodeWithTag("status_body_toggle").assertDoesNotExist()
@@ -105,12 +105,14 @@ class StatusCollapseDeviceTest {
         val changed = layout()
         assertEquals("Expanded choice must survive width/font changes", Int.MAX_VALUE, changed.layoutInput.maxLines)
         assertTrue("lines=${changed.lineCount}, fontScale=${changed.layoutInput.density.fontScale}, font=${changed.layoutInput.style.fontSize}, width=${changed.layoutInput.constraints.maxWidth}", changed.lineCount > 15)
-        rule.onNodeWithText("閉じる").assertExists()
+        rule.onNodeWithText(appString(R.string.action_close)).assertExists()
     }
 
     @Test fun toggleHighlightsOnlyLabelWhilePaddingStillOpensAndCloses() {
         rule.setContent { MaterialTheme { Column(Modifier.width(280.dp)) { Body(lines(16)) } } }
-        for (label in listOf("続きを読む", "閉じる")) {
+        val readMore = appString(R.string.post_body_read_more)
+        val close = appString(R.string.action_close)
+        for (label in listOf(readMore, close)) {
             val button = rule.onNodeWithTag("status_body_toggle")
             val bounds = button.fetchSemanticsNode().boundsInRoot
             val textBounds = rule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -135,7 +137,7 @@ class StatusCollapseDeviceTest {
             } finally { rule.mainClock.autoAdvance = true }
             // This is outside the text highlight but inside the original generous touch area.
             button.performTouchInput { click(Offset(1f, 1f)) }
-            rule.onNodeWithText(if (label == "続きを読む") "閉じる" else "続きを読む").assertExists()
+            rule.onNodeWithText(if (label == readMore) close else readMore).assertExists()
         }
     }
 
@@ -154,7 +156,7 @@ class StatusCollapseDeviceTest {
             click(Offset(result.size.width - 1f, (result.getLineTop(14) + result.getLineBottom(14)) / 2))
         }
         rule.runOnIdle { assertEquals(listOf("https://example.test/visible", "detail"), events) }
-        rule.onNodeWithText("続きを読む").performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performClick()
         result = layout()
         val offset = result.layoutInput.text.text.indexOf("link") + 1
         rule.onNodeWithTag("body").performTouchInput { click(result.getBoundingBox(offset).center) }
@@ -167,7 +169,7 @@ class StatusCollapseDeviceTest {
         rule.setContent { MaterialTheme { Column(Modifier.width(280.dp)) { Body(html, emojis = emojis) } } }
         assertEquals(16, layout().placeholderRects.size)
         assertNull(layout().placeholderRects.last())
-        rule.onNodeWithText("続きを読む").performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performClick()
         assertTrue(layout().placeholderRects.all { it != null })
     }
 
@@ -186,25 +188,25 @@ class StatusCollapseDeviceTest {
                 }
             }
         }
-        rule.onNodeWithText("続きを読む").performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performClick()
         var saved = emptyMap<String, List<Any?>>()
         fun recreate(change: () -> Unit = {}) {
             rule.runOnIdle { saved = registry.value.performSave(); shown.value = false }
             rule.runOnIdle { change(); registry.value = SaveableStateRegistry(saved) { true }; shown.value = true }
         }
         recreate()
-        rule.onNodeWithText("閉じる").assertExists()
+        rule.onNodeWithText(appString(R.string.action_close)).assertExists()
         recreate { account.value = "b|1" }
-        rule.onNodeWithText("続きを読む").assertExists()
-        rule.onNodeWithText("続きを読む").performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).assertExists()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performClick()
         recreate { account.value = "b|2" }
-        rule.onNodeWithText("続きを読む").assertExists()
-        rule.onNodeWithText("続きを読む").performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).assertExists()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performClick()
         recreate { row.value = "boost-row" }
-        rule.onNodeWithText("続きを読む").assertExists()
-        rule.onNodeWithText("続きを読む").performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).assertExists()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performClick()
         recreate { html.value = lines(17) }
-        rule.onNodeWithText("続きを読む").assertExists()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).assertExists()
     }
 
     @Test fun lazyReentryKeepsExpansionAndCollapseReturnsToSamePost() {
@@ -216,18 +218,18 @@ class StatusCollapseDeviceTest {
                 items(30, key = { "filler-$it" }) { Text("短文$it", Modifier.height(80.dp)) }
             }
         } }
-        rule.onNodeWithText("続きを読む").performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).performScrollTo().performClick()
         rule.runOnIdle { post.value = post.value.copy(favourited = true); list.requestScrollToItem(20) }
         rule.waitForIdle()
         rule.runOnIdle { list.requestScrollToItem(0) }
         rule.waitForIdle()
-        rule.onNodeWithText("閉じる").performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.action_close)).performScrollTo().performClick()
         rule.waitForIdle()
         rule.runOnIdle {
             assertEquals(0, list.firstVisibleItemIndex)
             assertTrue("Collapse left the list deep inside the old full-height post", list.firstVisibleItemScrollOffset < 300)
         }
-        rule.onNodeWithText("続きを読む").assertExists()
+        rule.onNodeWithText(appString(R.string.post_body_read_more)).assertExists()
     }
 
     @Test fun cwAndDetailBypassAutomaticCollapse() {
@@ -240,9 +242,9 @@ class StatusCollapseDeviceTest {
             }
         } }
         rule.onNodeWithTag("status_body_toggle").assertDoesNotExist()
-        rule.onNodeWithText("内容を表示").performClick()
+        rule.onNodeWithText(appString(R.string.content_warning_show)).performClick()
         rule.onNodeWithTag("status_body_toggle").assertDoesNotExist()
-        rule.onNodeWithText("内容を隠す").performClick()
+        rule.onNodeWithText(appString(R.string.content_warning_hide)).performClick()
         rule.runOnIdle { warning.value = ""; collapse.value = false }
         rule.onNodeWithTag("status_body_toggle").assertDoesNotExist()
         rule.onNodeWithText("行16", substring = true, useUnmergedTree = true).assertExists()

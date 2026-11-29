@@ -33,8 +33,9 @@ class SettingsPreviewDeviceTest {
                 }
             }
         }
-        rule.onNodeWithContentDescription("お気に入り").performTouchInput { longClick() }
-        rule.onNodeWithContentDescription("お気に入り").performClick()
+        val favourite = appString(R.string.post_favourite)
+        rule.onNodeWithContentDescription(favourite).performTouchInput { longClick() }
+        rule.onNodeWithContentDescription(favourite).performClick()
         rule.onNodeWithTag("displayed_reaction").performTouchInput { longClick() }
         rule.onNodeWithTag("displayed_reaction").performClick()
         rule.runOnIdle { assertEquals(0, openedLists) }

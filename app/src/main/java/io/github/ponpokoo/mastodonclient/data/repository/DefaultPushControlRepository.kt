@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.data.repository
 
+import io.github.ponpokoo.mastodonclient.domain.repository.PushControlMessage
 import io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable
 import io.github.ponpokoo.mastodonclient.data.local.*
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
@@ -78,7 +79,7 @@ class DefaultPushControlRepository(
             update(session.sessionId, desired, if (desired) PushControlStatus.NEEDS_AUTH else PushControlStatus.OFF)
             true
         }.getOrElse {
-            update(session.sessionId, false, PushControlStatus.REMOVING, "解除待ちです。起動時または再試行時に確認します。")
+            update(session.sessionId, false, PushControlStatus.REMOVING, PushControlMessage.CleanupPending)
             false
         }
     }
@@ -89,7 +90,7 @@ class DefaultPushControlRepository(
         mutable.update { states -> states.filterKeys { key -> accounts.any { it.sessionId == key } || controlKeys(pending, key) } }
         accounts.forEach { session ->
             runCatchingCancellable { reconcileOne(session) }.onFailure {
-                update(session.sessionId, control.read().intents[session.sessionId]?.enabled == true, PushControlStatus.ERROR, "通知設定を確認できませんでした。再試行してください。")
+                update(session.sessionId, control.read().intents[session.sessionId]?.enabled == true, PushControlStatus.ERROR, PushControlMessage.RefreshFailed)
             }
         }
     }
@@ -110,7 +111,7 @@ class DefaultPushControlRepository(
         if (intent.awaitingAuthorization) { update(session.sessionId, true, PushControlStatus.NEEDS_AUTH); return }
         if ("push" !in session.scopes.split(' ')) { update(session.sessionId, true, PushControlStatus.NEEDS_AUTH); return }
         val token = data.token
-        if (token.isNullOrBlank()) { update(session.sessionId, true, PushControlStatus.PREPARING, "通知サービスの準備を待っています。"); return }
+        if (token.isNullOrBlank()) { update(session.sessionId, true, PushControlStatus.PREPARING, PushControlMessage.WaitingForService); return }
         if (saved?.state == PushRegistrationState.ACTIVE && mutable.value[session.sessionId]?.status == PushControlStatus.ACTIVE &&
             now() - (verifiedAt[session.sessionId] ?: 0) < 6 * 60 * 60 * 1000L) return
         update(session.sessionId, true, PushControlStatus.REGISTERING)
@@ -118,9 +119,9 @@ class DefaultPushControlRepository(
             repository(saved).enable(session, token, ALERTS)
             verifiedAt[session.sessionId] = now()
             update(session.sessionId, true, PushControlStatus.ACTIVE)
-        }.onFailure { update(session.sessionId, true, PushControlStatus.ERROR, "通知を登録できませんでした。再試行してください。") }
+        }.onFailure { update(session.sessionId, true, PushControlStatus.ERROR, PushControlMessage.RegistrationFailed) }
     }
-    private fun update(id: String, enabled: Boolean, status: PushControlStatus, message: String? = null) {
+    private fun update(id: String, enabled: Boolean, status: PushControlStatus, message: PushControlMessage? = null) {
         mutable.update { it + (id to PushControlState(enabled, status, message)) }
     }
     private companion object { val ALERTS = mapOf("mention" to true, "favourite" to true, "reblog" to true, "follow" to true, "follow_request" to true, "poll" to true) }

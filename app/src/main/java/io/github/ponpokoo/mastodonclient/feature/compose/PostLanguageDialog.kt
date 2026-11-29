@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +24,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import io.github.ponpokoo.mastodonclient.feature.common.currentDisplayLocale
+import java.text.Collator
 import java.util.Locale
 
 @Composable
@@ -30,24 +34,27 @@ internal fun PostLanguageDialog(
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val languages = remember(selected) {
+    val displayLocale = currentDisplayLocale()
+    val languages = remember(selected, displayLocale) {
+        val collator = Collator.getInstance(displayLocale)
         (Locale.getISOLanguages().toList() + listOfNotNull(selected)).distinct().map { code ->
-            code to Locale.forLanguageTag(code).getDisplayLanguage(Locale.JAPANESE)
-        }.sortedBy { it.second }
+            code to Locale.forLanguageTag(code).getDisplayLanguage(displayLocale).ifBlank { code }
+        }.sortedWith { left, right -> collator.compare(left.second, right.second) }
     }
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 6.dp) {
             Column(Modifier.fillMaxWidth()) {
-                Text("投稿の言語", Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
-                LanguageOption("デフォルト", selected == null) { onSelect(null) }
+                Text(stringResource(R.string.settings_composer_action_language), Modifier.padding(20.dp), style = MaterialTheme.typography.titleLarge)
+                LanguageOption(stringResource(R.string.compose_default_language), selected == null) { onSelect(null) }
                 HorizontalDivider()
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     items(languages, key = { it.first }) { (code, label) ->
-                        LanguageOption("$label ($code)", selected == code) { onSelect(code) }
+                        val optionLabel = if (label.equals(code, ignoreCase = true)) code else "$label ($code)"
+                        LanguageOption(optionLabel, selected == code) { onSelect(code) }
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) {
-                    Text("閉じる")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         }

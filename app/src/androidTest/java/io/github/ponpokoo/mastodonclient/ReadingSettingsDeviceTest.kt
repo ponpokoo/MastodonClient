@@ -39,11 +39,11 @@ class ReadingSettingsDeviceTest {
                 StatusCard(current.value, onStatusClick = null, onUnavailableAction = {})
             }
         } }
-        rule.onNodeWithText("非表示").performClick()
+        rule.onNodeWithText(appString(R.string.post_hide_media)).performClick()
         rule.onNodeWithText("注意文").performClick()
         rule.onNodeWithText("注意文").performClick()
         rule.onNodeWithTag("media_attachment").assertDoesNotExist()
-        rule.onNodeWithText("閲覧注意のメディアを表示").performClick()
+        rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media)).performClick()
         rule.runOnIdle {
             reading.value = reading.value.copy(preferences = ReadingPreferences(MediaDisplay.HideAll, true))
         }
@@ -88,10 +88,14 @@ class ReadingSettingsDeviceTest {
                 )
             }
         }
-        val labels = listOf("閲覧注意としてマークされたメディアは隠す", "メディアを常に表示する", "メディアを常に隠す")
+        val labels = listOf(
+            appString(R.string.settings_media_visibility_default),
+            appString(R.string.settings_media_visibility_show_all),
+            appString(R.string.settings_media_visibility_hide_all),
+        )
         var previous = MediaDisplay.Default
         for ((media, label) in MediaDisplay.entries.zip(labels)) {
-            rule.onNodeWithText("メディアの表示設定").performClick()
+            rule.onNodeWithText(appString(R.string.settings_media_visibility)).performClick()
             rule.onNode(hasText(labels[MediaDisplay.entries.indexOf(previous)]) and hasAnyAncestor(isPopup())).assertIsSelected()
             if (media != previous) rule.onNode(hasText(label) and hasAnyAncestor(isPopup())).assertIsNotSelected()
             captureMenu("settings-media-menu-${theme.value.name.lowercase()}")
@@ -103,7 +107,7 @@ class ReadingSettingsDeviceTest {
             }
             previous = media
         }
-        rule.onNodeWithText("内容警告(CW)を常に展開する").performClick()
+        rule.onNodeWithText(appString(R.string.settings_media_expand_content_warning)).performClick()
         rule.runOnIdle {
             assertEquals(true, runBlocking { UserPreferencesStore(data).preferences.first().forAccount("a").expandSpoilers })
             active.value = other
@@ -121,7 +125,7 @@ class ReadingSettingsDeviceTest {
         }
         rule.onNodeWithText(labels[2]).assertExists()
         rule.onNode(isToggleable()).assertIsOn()
-        rule.onNodeWithText("内容警告(CW)を常に展開する").performClick()
+        rule.onNodeWithText(appString(R.string.settings_media_expand_content_warning)).performClick()
         rule.runOnIdle {
             assertEquals(false, runBlocking { UserPreferencesStore(data).preferences.first().forAccount("a").expandSpoilers })
         }
@@ -146,9 +150,9 @@ class ReadingSettingsDeviceTest {
             }
         }
         rule.onNodeWithTag("media_attachment").assertDoesNotExist()
-        rule.onNodeWithText("閲覧注意のメディアを表示").performClick()
+        rule.onNodeWithText(appString(R.string.post_reveal_sensitive_media)).performClick()
         rule.onNodeWithTag("media_attachment").assertExists()
-        rule.onNodeWithText("非表示").performClick()
+        rule.onNodeWithText(appString(R.string.post_hide_media)).performClick()
         rule.onNodeWithTag("media_attachment").assertDoesNotExist()
         rule.runOnIdle { reading.value = reading.value.copy(preferences = ReadingPreferences(MediaDisplay.ShowAll, false)) }
         // The manual hide survives a changed preference on this card.
@@ -158,9 +162,9 @@ class ReadingSettingsDeviceTest {
         rule.runOnIdle { reading.value = reading.value.copy(preferences = ReadingPreferences(MediaDisplay.HideAll, false)) }
         rule.onNodeWithTag("media_attachment").assertDoesNotExist()
         rule.runOnIdle { current.value = post.copy(statusId = "ordinary", sensitive = false) }
-        rule.onNodeWithText("メディアを表示").performClick()
+        rule.onNodeWithText(appString(R.string.filter_warning_show_media)).performClick()
         rule.onNodeWithTag("media_attachment").assertExists()
-        rule.onNodeWithText("非表示").performClick()
+        rule.onNodeWithText(appString(R.string.post_hide_media)).performClick()
         rule.onNodeWithTag("media_attachment").assertDoesNotExist()
         rule.runOnIdle { reading.value = ReadingSettings("b", ReadingPreferences(MediaDisplay.Default, false)) }
         rule.onNodeWithTag("media_attachment").assertExists()

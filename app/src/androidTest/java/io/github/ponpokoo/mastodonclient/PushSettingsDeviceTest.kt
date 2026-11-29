@@ -48,7 +48,7 @@ class PushSettingsDeviceTest {
         compose.setContent { MaterialTheme { PushNotificationSettings(model, listOf(account)) } }
         compose.onNodeWithTag("push_switch_one").assertIsNotEnabled().assertIsOff()
         assertEquals(0, control.changes)
-        compose.onNodeWithText("再認証する").assertDoesNotExist()
+        compose.onNodeWithText(appString(R.string.settings_push_reauthorize)).assertDoesNotExist()
     }
     @Test fun accountOptInOffersReauthorizationAndCanBeDisabled() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -57,11 +57,11 @@ class PushSettingsDeviceTest {
         val model = PushSettingsViewModel(control, auth)
         compose.setContent { MaterialTheme { PushNotificationSettings(model, listOf(account)) } }
         compose.onNodeWithTag("push_switch_one").performClick()
-        compose.onNodeWithText("再認証する").performClick()
+        compose.onNodeWithText(appString(R.string.settings_push_reauthorize)).performClick()
         compose.runOnIdle { assertEquals(account.sessionId, auth.requested); assertNotNull(model.authorizationUrl.value) }
         compose.onNodeWithTag("push_switch_one").assertIsOn().performClick()
         compose.onNodeWithTag("push_switch_one").assertIsOff()
-        compose.onNodeWithText("再認証する").assertDoesNotExist()
+        compose.onNodeWithText(appString(R.string.settings_push_reauthorize)).assertDoesNotExist()
         compose.runOnIdle { assertEquals(2, control.changes) }
     }
     @Test fun busyReauthorizationShowsWavyProgressIndicatorUntilFinished() {
@@ -69,14 +69,14 @@ class PushSettingsDeviceTest {
         val control = Control(PushControlStatus.NEEDS_AUTH)
         val model = PushSettingsViewModel(control, Auth(gate))
         compose.setContent { MaterialTheme { PushNotificationSettings(model, listOf(account)) } }
-        compose.onNodeWithText("再認証する").performClick()
+        compose.onNodeWithText(appString(R.string.settings_push_reauthorize)).performClick()
         compose.waitUntil(3_000) { model.busy.value }
-        compose.onNodeWithText("処理中…").assertIsDisplayed()
+        compose.onNodeWithText(appString(R.string.login_processing)).assertIsDisplayed()
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate))
             .assertIsDisplayed()
         compose.onNodeWithTag("push_switch_one").assertIsNotEnabled()
         gate.complete(Unit)
         compose.waitUntil(3_000) { !model.busy.value }
-        compose.onNodeWithText("処理中…").assertDoesNotExist()
+        compose.onNodeWithText(appString(R.string.login_processing)).assertDoesNotExist()
     }
 }

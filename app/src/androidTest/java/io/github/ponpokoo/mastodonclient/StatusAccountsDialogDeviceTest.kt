@@ -201,7 +201,7 @@ class StatusAccountsDialogDeviceTest {
         rule.waitUntil { loads.get() == 1 }
         rule.onNodeWithText("Account 39").assertIsDisplayed()
         rule.onNodeWithTag("status_accounts_list").performScrollToIndex(40)
-        rule.onNodeWithText("再試行").performClick()
+        rule.onNodeWithText(appString(R.string.action_retry)).performClick()
         rule.runOnIdle { assertEquals(1, retries.get()); assertEquals(1, loads.get()) }
     }
 }

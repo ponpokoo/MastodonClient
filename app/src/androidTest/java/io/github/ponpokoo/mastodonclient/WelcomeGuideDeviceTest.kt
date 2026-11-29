@@ -74,7 +74,7 @@ class WelcomeGuideDeviceTest {
         rule.onNodeWithTag("update_notice").assertDoesNotExist()
     }
 
-    private val currentNotice = AppUpdateNotice(BuildConfig.VERSION_CODE, listOf("今回の変更点"))
+    private val currentNotice = AppUpdateNotice(BuildConfig.VERSION_CODE, listOf(R.string.update_notice_v40_material_design))
 
     @Test fun upgradeShowsOnlyTheCurrentNoticeUntilDismissed() {
         runBlocking { store.completeWelcomeGuide(BuildConfig.VERSION_CODE - 2) }
@@ -119,15 +119,15 @@ class WelcomeGuideDeviceTest {
             }
         } }
         for ((tag, text) in listOf(
-            "welcome_notifications" to "定期確認通知（約15分ごと）",
-            "welcome_text_size" to "フォントサイズ",
-            "welcome_theme" to "端末の設定に合わせる",
+            "welcome_notifications" to appString(R.string.settings_notifications_polling),
+            "welcome_text_size" to appString(R.string.settings_timeline_font_size),
+            "welcome_theme" to appString(R.string.settings_appearance_theme_system),
         )) {
             rule.onNodeWithTag(tag).performScrollTo().performClick()
             rule.onNodeWithTag("welcome_guide").assertDoesNotExist()
             rule.onNodeWithText(text).assertExists()
-            rule.onNodeWithContentDescription("戻る").performClick()
-            rule.onNodeWithContentDescription("戻る").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
+            rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
             rule.onNodeWithTag("welcome_guide").assertIsDisplayed()
         }
         rule.onNodeWithTag("welcome_start").performClick()
@@ -140,8 +140,8 @@ class WelcomeGuideDeviceTest {
                 preferences = store.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences()).value,
             )
         } }
-        rule.onNodeWithText("端末の設定に合わせる").assertExists()
-        rule.onNodeWithContentDescription("戻る").performClick()
+        rule.onNodeWithText(appString(R.string.settings_appearance_theme_system)).assertExists()
+        rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         rule.onNodeWithTag("settings_category_Appearance").assertExists()
     }
 

@@ -98,9 +98,9 @@ class SharedAudioComposerDeviceTest {
         try {
             rule.setContent { MaterialTheme { ComposePostScreen(model, onClose = {}, onPosted = {}) } }
             rule.waitUntil(5_000) { model.uiState.value.attachments.singleOrNull()?.transferState == MediaTransferState.Ready }
-            rule.onNodeWithContentDescription("音声ファイル").assertExists()
+            rule.onNodeWithContentDescription(appString(R.string.compose_attachment_audio)).assertExists()
             rule.onNodeWithText("song.mp3").assertExists()
-            rule.onNodeWithText("2件中1件", substring = true).assertExists()
+            rule.onNodeWithText(appString(R.string.compose_media_import_count, 2, 1), substring = true).assertExists()
             rule.onNodeWithText("document.pdf", substring = true).assertExists()
             rule.runOnIdle { assertEquals(listOf("audio/mpeg"), uploads.map { it.mimeType }) }
         } finally {

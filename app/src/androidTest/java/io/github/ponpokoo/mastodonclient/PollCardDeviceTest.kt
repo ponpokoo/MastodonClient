@@ -22,14 +22,14 @@ class PollCardDeviceTest {
         rule.setContent { MastodonClientTheme {
             PollCard(poll, onVote = { votes += it; pending = true }, voting = pending)
         } }
-        rule.onNodeWithText("終了まで結果は非表示").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.poll_results_hidden)).assertIsDisplayed()
         rule.onAllNodes(isToggleable()).assertCountEquals(3)
         rule.onAllNodes(hasText("%", substring = true)).assertCountEquals(0)
         rule.onNodeWithTag("poll_vote").assertIsNotEnabled()
         rule.onNodeWithText("りんご").performClick()
         rule.onNodeWithText("みかん").performClick()
         rule.onNodeWithTag("poll_vote").performClick()
-        rule.onNodeWithText("投票中…").assertIsNotEnabled()
+        rule.onNodeWithText(appString(R.string.poll_voting)).assertIsNotEnabled()
         assertEquals(listOf(setOf(0, 1)), votes)
         rule.runOnIdle { pending = false }
         rule.onNodeWithTag("poll_vote").assertIsEnabled()
@@ -39,10 +39,10 @@ class PollCardDeviceTest {
         var value by mutableStateOf(poll.copy(expired = true, voted = true, ownVotes = setOf(0), options =
             listOf(PollOption("りんご", 8), PollOption("みかん", 6), PollOption("ぶどう", 4))))
         rule.setContent { MastodonClientTheme { PollCard(value, onVote = {}) } }
-        rule.onNodeWithText("8人（80%）").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.poll_count_with_percentage, appQuantityString(R.plurals.poll_voter_count, 8, 8), 80)).assertIsDisplayed()
         rule.onNodeWithTag("poll_vote").assertDoesNotExist()
         rule.runOnIdle { value = value.copy(votersCount = null) }
-        rule.onNodeWithText("8票").assertIsDisplayed()
+        rule.onNodeWithText(appQuantityString(R.plurals.poll_vote_count, 8, 8)).assertIsDisplayed()
         rule.onAllNodes(hasText("%", substring = true)).assertCountEquals(0)
     }
 }

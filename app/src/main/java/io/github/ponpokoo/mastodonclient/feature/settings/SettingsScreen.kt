@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import androidx.compose.ui.res.stringResource
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
@@ -121,7 +123,7 @@ internal fun SettingsPageContent(
     posting: PostingSettingsViewModel? = null,
 ) {
     val scope = rememberCoroutineScope()
-    var fabResetMessage by remember { mutableStateOf<String?>(null) }
+    var fabResetMessageRes by remember { mutableStateOf<Int?>(null) }
     val listState = rememberLazyListState()
     val updateDisplay = { value: io.github.ponpokoo.mastodonclient.core.preferences.TimelineDisplayPreferences ->
         scope.launch { store.setTimelineDisplay(value) }
@@ -148,10 +150,10 @@ internal fun SettingsPageContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(page.title) },
+                title = { Text(stringResource(page.titleRes)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "戻る")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
             )
@@ -171,64 +173,64 @@ internal fun SettingsPageContent(
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 8.dp),
         ) {
             if (page == SettingsPage.Appearance) {
-                item { SectionTitle("外観") }
+                item { SectionTitle(stringResource(R.string.settings_appearance_title)) }
                 item {
-                    ChoiceRow("テーマ", preferences.themeMode, ThemeMode.entries) {
+                    ChoiceRow(stringResource(R.string.settings_appearance_theme), preferences.themeMode, ThemeMode.entries) {
                         scope.launch { store.setThemeMode(it) }
                     }
                 }
                 item {
-                    ChoiceRow("下部タブバー", preferences.bottomTabBarStyle, BottomTabBarStyle.entries) {
+                    ChoiceRow(stringResource(R.string.settings_appearance_bottom_bar), preferences.bottomTabBarStyle, BottomTabBarStyle.entries) {
                         scope.launch { store.setBottomTabBarStyle(it) }
                     }
                     BottomTabBarPreview(preferences.bottomTabBarStyle)
                 }
             }
             if (page == SettingsPage.Timeline) {
-                item { SectionTitle("タイムライン表示") }
+                item { SectionTitle(stringResource(R.string.settings_timeline_title)) }
                 item { TimelineDisplayPreview(preferences) }
                 item {
-                    ChoiceRow("フォントサイズ", preferences.timelineDisplay.fontSize, FontSizePreset.entries) {
+                    ChoiceRow(stringResource(R.string.settings_timeline_font_size), preferences.timelineDisplay.fontSize, FontSizePreset.entries) {
                         updateDisplay(preferences.timelineDisplay.copy(fontSize = it))
                     }
                 }
                 item {
-                    ChoiceRow("行間", preferences.timelineDisplay.lineSpacing, LineSpacingPreset.entries) {
+                    ChoiceRow(stringResource(R.string.settings_timeline_line_spacing), preferences.timelineDisplay.lineSpacing, LineSpacingPreset.entries) {
                         updateDisplay(preferences.timelineDisplay.copy(lineSpacing = it))
                     }
                 }
                 item {
-                    ChoiceRow("ユーザーアイコンサイズ", preferences.timelineDisplay.avatarIconSize, AvatarIconSize.entries) {
+                    ChoiceRow(stringResource(R.string.settings_timeline_avatar_size), preferences.timelineDisplay.avatarIconSize, AvatarIconSize.entries) {
                         updateDisplay(preferences.timelineDisplay.copy(avatarIconSize = it))
                     }
                 }
                 item {
-                    ChoiceRow("ユーザーアイコンの形", preferences.timelineDisplay.avatarIconShape, AvatarIconShape.entries) {
+                    ChoiceRow(stringResource(R.string.settings_timeline_avatar_shape), preferences.timelineDisplay.avatarIconShape, AvatarIconShape.entries) {
                         updateDisplay(preferences.timelineDisplay.copy(avatarIconShape = it))
                     }
                 }
                 item {
-                    ChoiceRow("アクションボタンサイズ", preferences.timelineDisplay.actionIconSize, ActionIconSize.entries) {
+                    ChoiceRow(stringResource(R.string.settings_timeline_action_size), preferences.timelineDisplay.actionIconSize, ActionIconSize.entries) {
                         updateDisplay(preferences.timelineDisplay.copy(actionIconSize = it))
                     }
                 }
                 item {
-                    ChoiceRow("サムネイルサイズ", preferences.timelineDisplay.thumbnailSize, ThumbnailSize.entries) {
+                    ChoiceRow(stringResource(R.string.settings_timeline_thumbnail_size), preferences.timelineDisplay.thumbnailSize, ThumbnailSize.entries) {
                         updateDisplay(preferences.timelineDisplay.copy(thumbnailSize = it))
                     }
                 }
                 item {
-                    SwitchRow("反応数を表示", preferences.timelineDisplay.showCounts) {
+                    SwitchRow(stringResource(R.string.settings_timeline_show_counts), preferences.timelineDisplay.showCounts) {
                         updateDisplay(preferences.timelineDisplay.copy(showCounts = it))
                     }
                 }
                 item {
-                    SwitchRow("リアクションを表示", preferences.timelineDisplay.showReactions,
-                        description = "対応するサーバーのみ") {
+                    SwitchRow(stringResource(R.string.settings_timeline_show_reactions), preferences.timelineDisplay.showReactions,
+                        description = stringResource(R.string.settings_timeline_reactions_supported_servers)) {
                         updateDisplay(preferences.timelineDisplay.copy(showReactions = it))
                     }
                 }
-                item { Text("投稿下部アイコン", modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) }
+                item { Text(stringResource(R.string.settings_timeline_post_actions), modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) }
                 reorderActionItems(
                     state = statusOrder, reorderableState = reorderableState,
                     label = { it.label() }, icon = { it.settingsIcon() },
@@ -248,82 +250,82 @@ internal fun SettingsPageContent(
                     TextButton(
                         onClick = { updateDisplay(io.github.ponpokoo.mastodonclient.core.preferences.TimelineDisplayPreferences()) },
                         modifier = Modifier.padding(horizontal = 12.dp),
-                    ) { Text("表示設定を初期値に戻す") }
+                    ) { Text(stringResource(R.string.settings_timeline_reset_display)) }
                     TextButton(
                         onClick = {
                             scope.launch {
                                 try {
                                     store.resetFabPosition()
-                                    fabResetMessage = "投稿ボタンの位置をリセットしました"
+                                    fabResetMessageRes = R.string.settings_timeline_post_button_reset
                                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
                                     android.util.Log.w("ComposeFab", "Could not reset FAB position")
-                                    fabResetMessage = "投稿ボタンの位置をリセットできませんでした"
+                                    fabResetMessageRes = R.string.settings_timeline_post_button_reset_failed
                                 }
                             }
                         },
                         modifier = Modifier.padding(horizontal = 12.dp),
-                    ) { Text("投稿ボタンの位置をリセット") }
-                    fabResetMessage?.let { Text(it, modifier = Modifier.padding(horizontal = 20.dp)) }
+                    ) { Text(stringResource(R.string.settings_timeline_reset_post_button)) }
+                    fabResetMessageRes?.let { Text(stringResource(it), modifier = Modifier.padding(horizontal = 20.dp)) }
                 }
 
             }
             if (page == SettingsPage.Media) {
-                item { SectionTitle("メディア") }
+                item { SectionTitle(stringResource(R.string.settings_media_title)) }
                 item {
-                    ChoiceRow("メディアの表示設定", accountPreferences.mediaDisplay, MediaDisplay.entries, activeSession == null) { value ->
+                    ChoiceRow(stringResource(R.string.settings_media_visibility), accountPreferences.mediaDisplay, MediaDisplay.entries, activeSession == null) { value ->
                         activeSession?.let { session -> scope.launch { store.setMediaDisplay(session.sessionId, value) } }
                     }
                 }
                 item {
-                    SwitchRow("内容警告(CW)を常に展開する", accountPreferences.expandSpoilers, disabled = activeSession == null) { enabled ->
+                    SwitchRow(stringResource(R.string.settings_media_expand_content_warning), accountPreferences.expandSpoilers, disabled = activeSession == null) { enabled ->
                         activeSession?.let { session -> scope.launch { store.setExpandSpoilers(session.sessionId, enabled) } }
                     }
                 }
                 item {
-                    ChoiceRow("GIFの自動再生", preferences.gifAutoplay, AutoplayPolicy.entries) {
+                    ChoiceRow(stringResource(R.string.settings_media_gif_autoplay), preferences.gifAutoplay, AutoplayPolicy.entries) {
                         scope.launch { store.setGifAutoplay(it) }
                     }
                 }
                 item {
-                    ChoiceRow("動画の自動再生", preferences.videoAutoplay, AutoplayPolicy.entries) {
+                    ChoiceRow(stringResource(R.string.settings_media_video_autoplay), preferences.videoAutoplay, AutoplayPolicy.entries) {
                         scope.launch { store.setVideoAutoplay(it) }
                     }
                 }
 
             }
             if (page == SettingsPage.Connection) {
-                item { SectionTitle("タイムラインと通信") }
+                item { SectionTitle(stringResource(R.string.settings_connection_title)) }
                 item {
-                    ChoiceRow("ストリーミング", accountPreferences.streaming, StreamingPolicy.entries, activeSession == null) {
+                    ChoiceRow(stringResource(R.string.settings_connection_streaming), accountPreferences.streaming, StreamingPolicy.entries, activeSession == null) {
                         updateAccount(accountPreferences.copy(streaming = it))
                     }
                 }
                 item {
-                    SwitchRow("バックグラウンドでは停止", preferences.pauseStreamingInBackground) {
+                    SwitchRow(stringResource(R.string.settings_connection_pause_in_background), preferences.pauseStreamingInBackground) {
                         scope.launch { store.setPauseStreamingInBackground(it) }
                     }
                 }
                 item {
-                    SwitchRow("更新時に元の場所にとどまる", preferences.keepPositionOnPullRefresh) {
+                    SwitchRow(stringResource(R.string.settings_connection_keep_refresh_position), preferences.keepPositionOnPullRefresh) {
                         scope.launch { store.setKeepPositionOnPullRefresh(it) }
                     }
                 }
 
             }
             if (page == SettingsPage.Notifications) {
-                item { SectionTitle("通知を受け取る方法") }
+                item { SectionTitle(stringResource(R.string.settings_notifications_receive_title)) }
                 item {
                     androidx.compose.material3.ListItem(
-                        headlineContent = { Text("ストリーミング") },
+                        headlineContent = { Text(stringResource(R.string.settings_connection_streaming)) },
                         supportingContent = {
                             Column {
                                 Text(
                                     activeSession?.let { "@${it.username} · ${accountPreferences.streaming.displayLabel()}" }
-                                        ?: "閲覧中のアカウントがありません",
+                                        ?: stringResource(R.string.settings_notifications_no_active_account),
                                 )
-                                Text("タイムラインと通知をリアルタイムで更新します。Pushとは独立しています。")
+                                Text(stringResource(R.string.settings_notifications_streaming_description))
                             }
                         },
                         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
@@ -332,13 +334,13 @@ internal fun SettingsPageContent(
                 }
                 if (pushSettings != null) item { PushNotificationSettings(pushSettings, sessions) }
                 item {
-                    SwitchRow("定期確認通知（約15分ごと）", preferences.simpleNotificationsEnabled) {
+                    SwitchRow(stringResource(R.string.settings_notifications_polling), preferences.simpleNotificationsEnabled) {
                         scope.launch { store.setSimpleNotificationsEnabled(it) }
                     }
                 }
                 item {
                     Text(
-                        "新着を定期的に確認します。Push利用中も補助として動作します。端末がバックグラウンド動作を制限している場合は、通知が遅れたり届かなかったりすることがあります。",
+                        stringResource(R.string.settings_notifications_polling_description),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -347,22 +349,22 @@ internal fun SettingsPageContent(
                 if (preferences.simpleNotificationSetupFailed) {
                     item {
                         Text(
-                            "定期確認を登録できませんでした。定期確認通知を一度オフにしてから、もう一度オンにしてください。",
+                            stringResource(R.string.settings_notifications_polling_error),
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
-                item { SectionTitle("Android通知の表示") }
+                item { SectionTitle(stringResource(R.string.settings_notifications_android_title)) }
                 item {
-                    SwitchRow("アプリ表示中のAndroid通知", preferences.foregroundNotificationsEnabled) {
+                    SwitchRow(stringResource(R.string.settings_notifications_foreground), preferences.foregroundNotificationsEnabled) {
                         scope.launch { store.setForegroundNotificationsEnabled(it) }
                     }
                 }
                 item {
                     Text(
-                        "アプリを表示中に届いた新着をAndroid通知にも表示します。オフでも通知一覧の更新には影響しません。",
+                        stringResource(R.string.settings_notifications_foreground_description),
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -370,7 +372,7 @@ internal fun SettingsPageContent(
                 }
             }
             if (page == SettingsPage.Composer) {
-                item { SectionTitle("投稿") }
+                item { SectionTitle(stringResource(R.string.settings_composer_title)) }
                 activeSession?.let { session ->
                     item {
                         Text(
@@ -383,7 +385,7 @@ internal fun SettingsPageContent(
                 }
                 item {
                     key(activeSession?.sessionId) {
-                        ChoiceRow("公開範囲", postingState?.visibility ?: savedVisibility ?: accountPreferences.defaultVisibility,
+                        ChoiceRow(stringResource(R.string.settings_composer_visibility), postingState?.visibility ?: savedVisibility ?: accountPreferences.defaultVisibility,
                             PostVisibility.entries.filterNot { it == PostVisibility.Direct }, postingState == null || postingState.saving) {
                             posting?.setVisibility(it)
                         }
@@ -391,21 +393,21 @@ internal fun SettingsPageContent(
                     if (postingState?.saving == true) Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.size(8.dp))
-                        Text("保存中…", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.status_saving), style = MaterialTheme.typography.bodySmall)
                     }
-                    postingState?.error?.let { Text(it, Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    postingState?.error?.let { Text(it.resolve(), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
                 item {
-                    SwitchRow("代替テキスト未入力時に確認", preferences.altTextReminder) {
+                    SwitchRow(stringResource(R.string.settings_composer_alt_reminder), preferences.altTextReminder) {
                         scope.launch { store.setAltTextReminder(it) }
                     }
                 }
                 item {
-                    SwitchRow("常に閲覧注意として投稿", accountPreferences.defaultSensitive, disabled = activeSession == null) { enabled ->
+                    SwitchRow(stringResource(R.string.settings_composer_default_sensitive), accountPreferences.defaultSensitive, disabled = activeSession == null) { enabled ->
                         activeSession?.let { session -> scope.launch { store.setDefaultSensitive(session.sessionId, enabled) } }
                     }
                 }
-                item { Text("投稿画面のボタン順", modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) }
+                item { Text(stringResource(R.string.settings_composer_button_order), modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) }
                 reorderActionItems(
                     state = composerOrder, reorderableState = reorderableState,
                     label = { it.label() }, icon = { it.settingsIcon() },
@@ -422,14 +424,14 @@ internal fun SettingsPageContent(
                     },
                 )
                 item {
-                    SwitchRow("リンクをアプリ内で開く", preferences.openLinksInApp) {
+                    SwitchRow(stringResource(R.string.settings_open_links_in_app), preferences.openLinksInApp) {
                         scope.launch { store.setOpenLinksInApp(it) }
                     }
                 }
             }
             if (page == SettingsPage.Accounts) {
-                item { SectionTitle("アカウント管理") }
-                item { Text("アカウント切替や投稿画面にも反映されます。",
+                item { SectionTitle(stringResource(R.string.settings_accounts_title)) }
+                item { Text(stringResource(R.string.settings_accounts_order_description),
                     Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -438,7 +440,7 @@ internal fun SettingsPageContent(
                 } }
                 if (pushSettings != null) item {
                     val error by pushSettings.error.collectAsStateWithLifecycle()
-                    error?.let { Text(it, Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error) }
+                    error?.let { Text(stringResource(it), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error) }
                 }
                 dragAndDropItems(
                     state = accountOrder,
@@ -463,7 +465,7 @@ internal fun SettingsPageContent(
                     ) {
                         Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("アカウントを追加")
+                        Text(stringResource(R.string.login_add_account))
                     }
                 }
                 item {
@@ -479,27 +481,27 @@ internal fun SettingsPageContent(
             if (page == SettingsPage.Root) {
                 items(SettingsPage.entries.filter { it !in setOf(SettingsPage.Root, SettingsPage.Licenses, SettingsPage.About) }) { destination ->
                     androidx.compose.material3.ListItem(
-                        headlineContent = { Text(destination.title) },
-                        supportingContent = { Text(destination.description) },
+                        headlineContent = { Text(stringResource(destination.titleRes)) },
+                        supportingContent = { Text(destination.descriptionRes?.let { stringResource(it) }.orEmpty()) },
                         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
                         modifier = Modifier.clickable { onPage(destination) }.testTag("settings_category_" + destination.name),
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp))
                 }
-                item { SectionTitle("ヘルプ") }
+                item { SectionTitle(stringResource(R.string.settings_help_title)) }
                 item {
                     val openUsageGuide = rememberUsageGuideOpener(preferences.openLinksInApp)
                     androidx.compose.material3.ListItem(
-                        headlineContent = { Text("使い方Q&A") },
-                        supportingContent = { Text("詳しい設定をサイトで確認") },
-                        trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, "サイトを開く") },
+                        headlineContent = { Text(stringResource(R.string.settings_help_guide)) },
+                        supportingContent = { Text(stringResource(R.string.settings_help_guide_description)) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.action_open_site)) },
                         modifier = Modifier.clickable(onClick = openUsageGuide).testTag("settings_usage_guide"),
                     )
                 }
                 item {
                     androidx.compose.material3.ListItem(
-                        headlineContent = { Text(SettingsPage.About.title) },
-                        supportingContent = { Text(SettingsPage.About.description) },
+                        headlineContent = { Text(stringResource(SettingsPage.About.titleRes)) },
+                        supportingContent = { Text(stringResource(R.string.settings_about_description)) },
                         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
                         modifier = Modifier.clickable { onPage(SettingsPage.About) }.testTag("settings_category_About"),
                     )
@@ -511,13 +513,17 @@ internal fun SettingsPageContent(
             if (page == SettingsPage.About) {
                 item {
                     androidx.compose.material3.ListItem(
-                        headlineContent = { Text("Nagisa") },
-                        supportingContent = { Text("バージョン " + maintenance.versionName + " (" + maintenance.versionCode + ")") },
+                        headlineContent = { Text(stringResource(R.string.app_name)) },
+                        supportingContent = { Text(stringResource(
+                            R.string.settings_about_version,
+                            maintenance.versionName ?: stringResource(R.string.settings_about_version_unknown),
+                            maintenance.versionCode,
+                        )) },
                     )
                 }
                 item {
                     androidx.compose.material3.ListItem(
-                        headlineContent = { Text("ライセンス") },
+                        headlineContent = { Text(stringResource(R.string.settings_licenses_title)) },
                         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
                         modifier = Modifier.clickable { onPage(SettingsPage.Licenses) }.testTag("settings_licenses"),
                     )
@@ -526,14 +532,14 @@ internal fun SettingsPageContent(
                     val context = LocalContext.current
                     val webLinkLauncher = remember(context) { WebLinkLauncher(context) }
                     androidx.compose.material3.ListItem(
-                        headlineContent = { Text("プライバシーポリシー") },
+                        headlineContent = { Text(stringResource(R.string.settings_about_privacy_policy)) },
                         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
                         modifier = Modifier.clickable {
                             if (!webLinkLauncher.open(
                                     "https://ponpokoo.github.io/nagisa-policy/policy/index.html#privacy".toUri(),
                                     inApp = preferences.openLinksInApp,
                                 )) {
-                                Toast.makeText(context, "リンクを開けるブラウザーが見つかりません", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
                             }
                         }.testTag("settings_privacy_policy"),
                     )
@@ -622,64 +628,67 @@ private fun <T> List<T>.move(from: Int, to: Int): List<T> = toMutableList().appl
     add(to, removeAt(from))
 }
 
+@Composable
 private fun StatusAction.label() = when (this) {
-    StatusAction.Reply -> "返信"
-    StatusAction.Boost -> "ブースト"
-    StatusAction.Favourite -> "お気に入り"
-    StatusAction.Reaction -> "リアクション"
-    StatusAction.Bookmark -> "ブックマーク"
-    StatusAction.Share -> "共有"
+    StatusAction.Reply -> stringResource(R.string.settings_timeline_action_reply)
+    StatusAction.Boost -> stringResource(R.string.settings_timeline_action_boost)
+    StatusAction.Favourite -> stringResource(R.string.settings_timeline_action_favourite)
+    StatusAction.Reaction -> stringResource(R.string.settings_timeline_action_reaction)
+    StatusAction.Bookmark -> stringResource(R.string.settings_timeline_action_bookmark)
+    StatusAction.Share -> stringResource(R.string.settings_timeline_action_share)
 }
 
+@Composable
 private fun ComposerAction.label() = when (this) {
-    ComposerAction.Media -> "画像・動画"
-    ComposerAction.Poll -> "アンケート"
-    ComposerAction.Emoji -> "絵文字"
-    ComposerAction.ContentWarning -> "内容警告(CW)"
-    ComposerAction.Mention -> "メンション（@）"
-    ComposerAction.Language -> "投稿の言語"
-    ComposerAction.Hashtag -> "ハッシュタグ（#）"
-    ComposerAction.SaveDraft -> "下書きに保存"
-    ComposerAction.DeleteDraft -> "本文をクリア"
+    ComposerAction.Media -> stringResource(R.string.settings_composer_action_media)
+    ComposerAction.Poll -> stringResource(R.string.settings_composer_action_poll)
+    ComposerAction.Emoji -> stringResource(R.string.settings_composer_action_emoji)
+    ComposerAction.ContentWarning -> stringResource(R.string.settings_composer_action_content_warning)
+    ComposerAction.Mention -> stringResource(R.string.settings_composer_action_mention)
+    ComposerAction.Language -> stringResource(R.string.settings_composer_action_language)
+    ComposerAction.Hashtag -> stringResource(R.string.settings_composer_action_hashtag)
+    ComposerAction.SaveDraft -> stringResource(R.string.settings_composer_action_save_draft)
+    ComposerAction.DeleteDraft -> stringResource(R.string.settings_composer_action_clear_body)
 }
 
+@Composable
 private fun Any?.displayLabel(): String = when (this) {
-    FontSizePreset.Small -> "小"
-    FontSizePreset.Standard -> "標準"
-    FontSizePreset.Large -> "大"
-    FontSizePreset.ExtraLarge -> "特大"
-    LineSpacingPreset.Compact -> "狭い"
-    LineSpacingPreset.Standard -> "標準"
-    LineSpacingPreset.Relaxed -> "広い"
-    AvatarIconSize.Small -> "小"
-    AvatarIconSize.Standard -> "標準"
-    AvatarIconSize.Large -> "大"
-    AvatarIconShape.Circle -> "丸"
-    AvatarIconShape.Square -> "四角"
-    ActionIconSize.Small -> "小"
-    ActionIconSize.Standard -> "標準"
-    ActionIconSize.Large -> "大"
-    ThumbnailSize.Compact -> "小"
-    ThumbnailSize.Standard -> "標準"
-    AutoplayPolicy.Always -> "常に再生"
-    AutoplayPolicy.WifiOnly -> "Wi-Fiのみ"
-    AutoplayPolicy.Never -> "再生しない"
-    MediaDisplay.Default -> "閲覧注意としてマークされたメディアは隠す"
-    MediaDisplay.ShowAll -> "メディアを常に表示する"
-    MediaDisplay.HideAll -> "メディアを常に隠す"
-    StreamingPolicy.On -> "オン"
-    StreamingPolicy.WifiOnly -> "Wi-Fiのみ"
-    StreamingPolicy.Off -> "オフ"
-    ThemeMode.Light -> "ライト"
-    ThemeMode.Dark -> "ダーク"
-    ThemeMode.System -> "端末の設定に合わせる"
-    BottomTabBarStyle.Floating -> "フローティング"
-    BottomTabBarStyle.FullWidth -> "従来型（全幅）"
-    BottomTabBarStyle.LiquidGlass -> "Liquid Glass"
-    PostVisibility.Public -> "公開"
-    PostVisibility.Unlisted -> "ひかえめな公開"
-    PostVisibility.FollowersOnly -> "フォロワー限定"
-    PostVisibility.Direct -> "指定した相手のみ"
+    FontSizePreset.Small -> stringResource(R.string.settings_size_small)
+    FontSizePreset.Standard -> stringResource(R.string.settings_size_standard)
+    FontSizePreset.Large -> stringResource(R.string.settings_size_large)
+    FontSizePreset.ExtraLarge -> stringResource(R.string.settings_size_extra_large)
+    LineSpacingPreset.Compact -> stringResource(R.string.settings_timeline_line_spacing_compact)
+    LineSpacingPreset.Standard -> stringResource(R.string.settings_timeline_line_spacing_standard)
+    LineSpacingPreset.Relaxed -> stringResource(R.string.settings_timeline_line_spacing_relaxed)
+    AvatarIconSize.Small -> stringResource(R.string.settings_size_small)
+    AvatarIconSize.Standard -> stringResource(R.string.settings_size_standard)
+    AvatarIconSize.Large -> stringResource(R.string.settings_size_large)
+    AvatarIconShape.Circle -> stringResource(R.string.settings_timeline_avatar_shape_circle)
+    AvatarIconShape.Square -> stringResource(R.string.settings_timeline_avatar_shape_square)
+    ActionIconSize.Small -> stringResource(R.string.settings_size_small)
+    ActionIconSize.Standard -> stringResource(R.string.settings_size_standard)
+    ActionIconSize.Large -> stringResource(R.string.settings_size_large)
+    ThumbnailSize.Compact -> stringResource(R.string.settings_size_small)
+    ThumbnailSize.Standard -> stringResource(R.string.settings_size_standard)
+    AutoplayPolicy.Always -> stringResource(R.string.settings_media_autoplay_always)
+    AutoplayPolicy.WifiOnly -> stringResource(R.string.settings_media_autoplay_wifi_only)
+    AutoplayPolicy.Never -> stringResource(R.string.settings_media_autoplay_never)
+    MediaDisplay.Default -> stringResource(R.string.settings_media_visibility_default)
+    MediaDisplay.ShowAll -> stringResource(R.string.settings_media_visibility_show_all)
+    MediaDisplay.HideAll -> stringResource(R.string.settings_media_visibility_hide_all)
+    StreamingPolicy.On -> stringResource(R.string.settings_connection_streaming_on)
+    StreamingPolicy.WifiOnly -> stringResource(R.string.settings_connection_streaming_wifi_only)
+    StreamingPolicy.Off -> stringResource(R.string.settings_connection_streaming_off)
+    ThemeMode.Light -> stringResource(R.string.settings_appearance_theme_light)
+    ThemeMode.Dark -> stringResource(R.string.settings_appearance_theme_dark)
+    ThemeMode.System -> stringResource(R.string.settings_appearance_theme_system)
+    BottomTabBarStyle.Floating -> stringResource(R.string.settings_appearance_bottom_bar_floating)
+    BottomTabBarStyle.FullWidth -> stringResource(R.string.settings_appearance_bottom_bar_full_width)
+    BottomTabBarStyle.LiquidGlass -> stringResource(R.string.settings_appearance_bottom_bar_liquid_glass)
+    PostVisibility.Public -> stringResource(R.string.post_visibility_public)
+    PostVisibility.Unlisted -> stringResource(R.string.post_visibility_unlisted)
+    PostVisibility.FollowersOnly -> stringResource(R.string.post_visibility_followers_only)
+    PostVisibility.Direct -> stringResource(R.string.post_visibility_direct)
     else -> toString()
 }
 
@@ -689,7 +698,7 @@ private fun BottomTabBarPreview(style: BottomTabBarStyle) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
         Text(
-            "プレビュー",
+            stringResource(R.string.settings_preview_title),
             modifier = Modifier.padding(bottom = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -716,7 +725,7 @@ private fun BottomTabBarPreview(style: BottomTabBarStyle) {
 
 @Composable
 internal fun TimelineDisplayPreview(preferences: AppPreferences) {
-    Text("プレビュー", modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+    Text(stringResource(R.string.settings_preview_title), modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
     CompositionLocalProvider(
         LocalFavouriteListOpener provides null,
         LocalReactionListOpener provides null,
@@ -725,7 +734,10 @@ internal fun TimelineDisplayPreview(preferences: AppPreferences) {
                 reactionApi = io.github.ponpokoo.mastodonclient.domain.model.EmojiReactionApi.Fedibird),
     ) {
         StatusCard(
-            status = previewStatus,
+            status = previewStatus(
+                stringResource(R.string.app_name),
+                stringResource(R.string.settings_timeline_preview_body),
+            ),
             collapseLongContent = false,
             onStatusClick = null,
             onUnavailableAction = {},
@@ -735,13 +747,13 @@ internal fun TimelineDisplayPreview(preferences: AppPreferences) {
     }
 }
 
-private val previewStatus = TimelineStatus(
+private fun previewStatus(appName: String, body: String) = TimelineStatus(
     timelineId = "settings-preview",
     statusId = "settings-preview",
     createdAt = "2026-09-09T00:00:00Z",
-    author = StatusAuthor("preview", "Nagisa", "preview@example.social", ""),
+    author = StatusAuthor("preview", appName, "preview@example.social", ""),
     boostedBy = null,
-    contentHtml = "<p>フォントサイズ、行間、アイコンの並びのプレビューです。</p>",
+    contentHtml = "<p>${android.text.TextUtils.htmlEncode(body)}</p>",
     spoilerText = "",
     sensitive = false,
     visibility = "public",

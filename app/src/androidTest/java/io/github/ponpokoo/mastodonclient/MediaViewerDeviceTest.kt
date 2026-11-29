@@ -46,8 +46,8 @@ class MediaViewerDeviceTest {
         }
 
         composeRule.onNodeWithTag("media_viewer").assertExists()
-        composeRule.onNodeWithContentDescription("画像一覧を開く").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("閉じる").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.media_viewer_open_overview)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(appString(R.string.action_close)).performClick()
         composeRule.runOnIdle { assertTrue(closed.get()) }
     }
 
@@ -65,8 +65,8 @@ class MediaViewerDeviceTest {
                 }
             }
         }
-        composeRule.onNodeWithContentDescription("画像一覧を開く").performClick()
-        composeRule.onNodeWithText("一覧").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(appString(R.string.media_viewer_open_overview)).performClick()
+        composeRule.onNodeWithText(appString(R.string.media_viewer_list_title)).assertIsDisplayed()
         composeRule.onNodeWithTag("media_overview_image_18").assertIsDisplayed().assertIsSelected()
         composeRule.onNodeWithTag("media_image_overview").performTouchInput { swipeDown() }
         composeRule.runOnIdle { assertFalse(closed.get()) }
@@ -74,16 +74,16 @@ class MediaViewerDeviceTest {
         composeRule.onNodeWithTag("media_overview_image_23").performClick()
         composeRule.onNodeWithTag("media_image_overview").assertDoesNotExist()
         composeRule.onNodeWithText("24 / 24").assertExists()
-        composeRule.onNodeWithContentDescription("画像一覧を開く").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.media_viewer_open_overview)).performClick()
         composeRule.onNodeWithTag("media_overview_image_23").assertIsDisplayed().assertIsSelected()
-        composeRule.onNodeWithContentDescription("画像表示に戻る").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.media_viewer_back_to_image)).performClick()
         composeRule.onNodeWithText("24 / 24").assertExists()
-        composeRule.onNodeWithContentDescription("画像一覧を開く").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.media_viewer_open_overview)).performClick()
         pressBack()
         composeRule.onNodeWithTag("media_image_overview").assertDoesNotExist()
         composeRule.onNodeWithText("24 / 24").assertExists()
         composeRule.runOnIdle { assertFalse(closed.get()) }
-        composeRule.onNodeWithContentDescription("閉じる").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.action_close)).performClick()
         composeRule.runOnIdle { assertTrue(closed.get()) }
     }
 }

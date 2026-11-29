@@ -93,9 +93,9 @@ class StatusLinkInteractionDeviceTest {
         rule.runOnIdle { assertEquals(listOf("open:$url"), events); events.clear() }
 
         holdLink()
-        rule.onNodeWithText("開く").assertExists()
+        rule.onNodeWithText(appString(R.string.action_open)).assertExists()
         Espresso.pressBack()
-        rule.onNodeWithText("開く").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.action_open)).assertDoesNotExist()
 
         val originalTop = node.fetchSemanticsNode().boundsInRoot.top
         node.performTouchInput { swipe(point, point + Offset(0f, -60 * layout.layoutInput.density.density)) }
@@ -184,24 +184,24 @@ class StatusLinkInteractionDeviceTest {
         rule.onNodeWithTag("link_text", useUnmergedTree = true).performTouchInput { click(point) }
         rule.runOnIdle { assertEquals(listOf("open:$url"), events); events.clear() }
         holdLink()
-        rule.onNodeWithText("開く").assertExists()
-        rule.onNodeWithText("ブラウザーで開く").assertExists()
-        rule.onNodeWithText("コピー").assertExists()
+        rule.onNodeWithText(appString(R.string.action_open)).assertExists()
+        rule.onNodeWithText(appString(R.string.action_open_in_browser)).assertExists()
+        rule.onNodeWithText(appString(R.string.action_copy)).assertExists()
         rule.runOnIdle { assertTrue(events.isEmpty()) }
         save(rule.onNode(isPopup()).captureToImage(), "menu.png")
-        rule.onNodeWithText("開く").performClick()
+        rule.onNodeWithText(appString(R.string.action_open)).performClick()
         rule.runOnIdle { assertEquals(listOf("open:$url"), events); events.clear() }
         holdLink()
-        rule.onNodeWithText("ブラウザーで開く").performClick()
+        rule.onNodeWithText(appString(R.string.action_open_in_browser)).performClick()
         rule.runOnIdle { assertEquals(listOf("browser:$url"), events); events.clear() }
         holdLink()
-        rule.onNodeWithText("コピー").performClick()
+        rule.onNodeWithText(appString(R.string.action_copy)).performClick()
         rule.runOnIdle {
             assertTrue(events.isEmpty())
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             assertEquals(url, context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString())
         }
-        rule.onNodeWithText("開く").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.action_open)).assertDoesNotExist()
     }
 
     @Test fun wrappedLinkHighlightsOnPressAndClearsWhenCanceled() {
@@ -244,7 +244,7 @@ class StatusLinkInteractionDeviceTest {
         show(scrollable = true)
         holdLink()
         Espresso.pressBack()
-        rule.onNodeWithText("開く").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.action_open)).assertDoesNotExist()
         rule.runOnIdle { assertTrue(events.isEmpty()) }
         val node = rule.onNodeWithTag("link_text", useUnmergedTree = true)
         val layout = layout()
@@ -254,7 +254,7 @@ class StatusLinkInteractionDeviceTest {
         node.performTouchInput { swipe(point, point + Offset(0f, -60 * layout.layoutInput.density.density)) }
         assertTrue(node.fetchSemanticsNode().boundsInRoot.top < originalTop)
         rule.runOnIdle { assertTrue(events.isEmpty()) }
-        rule.onNodeWithText("開く").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.action_open)).assertDoesNotExist()
     }
 
     @Test fun hashtagCopiesVisibleTextAndOtherLinksKeepTheirOriginalUrls() {
@@ -276,7 +276,7 @@ class StatusLinkInteractionDeviceTest {
         cases.forEach { case ->
             rule.runOnIdle { current.value = case }
             holdLink()
-            rule.onNodeWithText("コピー").performClick()
+            rule.onNodeWithText(appString(R.string.action_copy)).performClick()
             rule.runOnIdle {
                 val context = InstrumentationRegistry.getInstrumentation().targetContext
                 assertEquals(case.third, context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString())
@@ -316,16 +316,16 @@ class StatusLinkInteractionDeviceTest {
         rule.runOnIdle { assertEquals(listOf("open:$url"), events); events.clear() }
         thumbnail.performTouchInput { longClick(center) }
         rule.runOnIdle { assertTrue(events.isEmpty()) }
-        rule.onNodeWithText("開く").performClick()
+        rule.onNodeWithText(appString(R.string.action_open)).performClick()
         rule.runOnIdle { assertEquals(listOf("open:$url"), events); events.clear() }
         rule.onNodeWithText("説明部分からも長押し", useUnmergedTree = true).performTouchInput { longClick(center) }
-        rule.onNodeWithText("コピー").performClick()
+        rule.onNodeWithText(appString(R.string.action_copy)).performClick()
         rule.runOnIdle {
             assertTrue(events.isEmpty())
             assertEquals(url, context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString())
         }
         thumbnail.performTouchInput { longClick(center) }
-        rule.onNodeWithText("ブラウザーで開く").performClick()
+        rule.onNodeWithText(appString(R.string.action_open_in_browser)).performClick()
         rule.runOnIdle {
             assertTrue(events.isEmpty())
             assertEquals(url, context.intents.single().dataString)

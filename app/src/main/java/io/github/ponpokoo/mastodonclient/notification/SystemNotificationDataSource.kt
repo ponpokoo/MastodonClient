@@ -58,7 +58,7 @@ class SystemNotificationDataSource(private val context: android.content.Context,
     ): Unit = kotlinx.coroutines.withContext(Dispatchers.IO) {
         NotificationPollingScheduler.ensureNotificationChannel(context)
         val accountName = notification.account.displayName.ifBlank { notification.account.accountName }
-        val title = notificationTitle(notification.type, accountName)
+        val title = context.getString(notificationTitleRes(notification.type), accountName)
         val statusText = notification.status?.contentHtml.orEmpty().toPlainText()
         val body = statusText.ifBlank {
             "@${notification.account.accountName} · ${session.instanceUrl.removePrefix("https://")}"
@@ -67,7 +67,11 @@ class SystemNotificationDataSource(private val context: android.content.Context,
     }
 
     suspend fun showPush(session: AccountSession, notification: PushNotification, isCurrent: suspend () -> Boolean) =
-        showContent(session, notification.id, notification.title, notification.body, notification.icon.orEmpty(), isCurrent)
+        showContent(
+            session, notification.id,
+            notification.title ?: context.getString(R.string.notification_push_reaction_default_title),
+            notification.body, notification.icon.orEmpty(), isCurrent,
+        )
 
     suspend fun dismissForAccount(sessionId: String): Unit = kotlinx.coroutines.withContext(Dispatchers.IO) {
         if (sessionId.isBlank()) return@withContext

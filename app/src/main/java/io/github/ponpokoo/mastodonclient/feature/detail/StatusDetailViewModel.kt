@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.detail
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.feature.common.ModerationTextCache
 import io.github.ponpokoo.mastodonclient.domain.model.requiresAuthentication
 import io.github.ponpokoo.mastodonclient.feature.common.AccountModerationMenu
@@ -40,11 +44,11 @@ data class StatusDetailUiState(
     val isLoading: Boolean = true,
     // Show an indicator only when the initial conversation needs a network fetch.
     val showInitialLoadingIndicator: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiMessage? = null,
     val currentAccountId: String? = null,
     val lists: List<MastodonList> = emptyList(),
     val isLoadingLists: Boolean = false,
-    val actionMessage: String? = null,
+    val actionMessage: UiMessage? = null,
     val isDeleted: Boolean = false,
     val votingPollIds: Set<String> = emptySet(),
     val sessionKey: String? = null,
@@ -186,9 +190,9 @@ class StatusDetailViewModel(
                 result.fold(
                     onSuccess = { updated ->
                         updateStatus(target.statusId) { it.copy(poll = updated.poll) }
-                        _uiState.update { it.copy(actionMessage = "投票しました") }
+                        _uiState.update { it.copy(actionMessage = messageResource(R.string.poll_vote_recorded)) }
                     },
-                    onFailure = { showActionError(it, "投票できませんでした。もう一度お試しください") },
+                    onFailure = { showActionError(it, messageResource(R.string.poll_vote_failed)) },
                 )
             } finally {
                 if (snapshot == browsing?.snapshot?.value) {
@@ -206,9 +210,9 @@ class StatusDetailViewModel(
             timelineRepository.setPinned(current, status.statusId, !status.pinned).fold(
                 onSuccess = { updated -> _uiState.update { state -> state.copy(
                     detail = state.detail?.copy(status = updated),
-                    actionMessage = if (updated.pinned) "プロフィールに固定しました" else "固定を解除しました",
+                    actionMessage = if (updated.pinned) messageResource(R.string.post_pinned_profile) else messageResource(R.string.post_unpinned),
                 ) } },
-                onFailure = { showActionError(it, "固定を変更できませんでした") },
+                onFailure = { showActionError(it, messageResource(R.string.post_pin_failed)) },
             )
         }
     }
@@ -218,7 +222,7 @@ class StatusDetailViewModel(
         viewModelScope.launch {
             timelineRepository.deleteStatus(current, status.statusId).fold(
                 onSuccess = { _uiState.update { it.copy(isDeleted = true) } },
-                onFailure = { showActionError(it, "投稿を削除できませんでした") },
+                onFailure = { showActionError(it, messageResource(R.string.post_delete_failed)) },
             )
         }
     }
@@ -229,7 +233,7 @@ class StatusDetailViewModel(
     fun mute(status: TimelineStatus, enabled: Boolean = true) = moderationMenu.mute(status.author.id, enabled)
     fun block(status: TimelineStatus, enabled: Boolean = true) = moderationMenu.block(status.author.id, enabled)
 
-    fun report(status: TimelineStatus, comment: String) = runAccountAction("報告を送信しました") {
+    fun report(status: TimelineStatus, comment: String) = runAccountAction(messageResource(R.string.report_sent)) {
         timelineRepository.reportStatus(it, status.author.id, status.statusId, comment)
     }
 
@@ -242,31 +246,31 @@ class StatusDetailViewModel(
                 onSuccess = { lists -> _uiState.update { it.copy(lists = lists, isLoadingLists = false) } },
                 onFailure = { error ->
                     _uiState.update { it.copy(isLoadingLists = false) }
-                    showActionError(error, "リストを取得できませんでした")
+                    showActionError(error, messageResource(R.string.lists_load_failed))
                 },
             )
         }
     }
 
-    fun addToList(status: TimelineStatus, listId: String) = runAccountAction("リストに追加しました") {
+    fun addToList(status: TimelineStatus, listId: String) = runAccountAction(messageResource(R.string.list_added)) {
         timelineRepository.addAccountToList(it, listId, status.author.id)
     }
 
-    private fun runAccountAction(message: String, request: suspend (AccountSession) -> Result<*>) {
+    private fun runAccountAction(message: UiMessage.Resource, request: suspend (AccountSession) -> Result<*>) {
         val current = session ?: return
         viewModelScope.launch {
             request(current).fold(
                 onSuccess = { _uiState.update { it.copy(actionMessage = message) } },
-                onFailure = { showActionError(it, "操作に失敗しました") },
+                onFailure = { showActionError(it, messageResource(R.string.action_failed)) },
             )
         }
     }
 
-    private fun showActionError(error: Throwable, fallback: String) {
+    private fun showActionError(error: Throwable, fallback: UiMessage.Resource) {
         if (error is CancellationException) throw error
         _uiState.update { it.copy(actionMessage = if (error.requiresAuthentication) {
-            "もう一度ログインして、必要な権限を許可してください。"
-        } else error.message ?: fallback) }
+            messageResource(R.string.authentication_required)
+        } else error.messageOrResource(fallback)) }
     }
 
     private fun load(showCachedDetail: Boolean = false): Job {
@@ -291,7 +295,7 @@ class StatusDetailViewModel(
         val current = authRepository.restoreSession()
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (current == null) {
-            _uiState.update { it.copy(isLoading = false, errorMessage = "ログインし直してください") }
+            _uiState.update { it.copy(isLoading = false, errorMessage = messageResource(R.string.auth_sign_in_again)) }
             return
         }
         if (!isCurrentAction(current, snapshot)) return
@@ -335,8 +339,8 @@ class StatusDetailViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = error.message ?: "投稿を取得できませんでした",
-                        actionMessage = if (it.detail != null) "会話を更新できませんでした" else it.actionMessage,
+                        errorMessage = error.messageOrResource(messageResource(R.string.post_load_failed)),
+                        actionMessage = if (it.detail != null) messageResource(R.string.post_conversation_refresh_failed) else it.actionMessage,
                     )
                 }
             }
@@ -382,7 +386,7 @@ class StatusDetailViewModel(
             if (!isCurrentAction(current, snapshot)) return@launch
             result.onSuccess { updated ->
                 updateStatus(target.statusId) { update(it, updated) }
-            }.onFailure { showActionError(it, "投稿を更新できませんでした") }
+            }.onFailure { showActionError(it, messageResource(R.string.post_update_failed)) }
         }
     }
 
@@ -400,7 +404,7 @@ class StatusDetailViewModel(
                 snapshot == browsing?.snapshot?.value
             }
             if (!isCurrentAction(current, snapshot)) return@action
-            result.onFailure { showActionError(it, "投稿を更新できませんでした") }
+            result.onFailure { showActionError(it, messageResource(R.string.post_update_failed)) }
         }
         if (actionOwner != null && snapshot != null) actionOwner.launchStatusAction(snapshot, block)
         else actionScope.launch(block = block)

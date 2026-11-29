@@ -182,42 +182,44 @@ class ModerationManagementDeviceTest {
             } }
             rule.onNodeWithTag("settings_category_Moderation").performScrollTo().performClick()
             rule.onNodeWithTag("management_account_switcher").assertIsDisplayed()
-            rule.onNodeWithContentDescription("一覧を更新").assertDoesNotExist()
-            rule.onNodeWithText("端末内のワードミュート", useUnmergedTree = true).assertIsDisplayed()
-            rule.onNodeWithText("ミュート中", useUnmergedTree = true).performClick()
+            rule.onNodeWithContentDescription(appString(R.string.settings_moderation_refresh)).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.settings_moderation_words_page), useUnmergedTree = true).assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.settings_moderation_mutes_page), useUnmergedTree = true).performClick()
             rule.onNodeWithTag("management_account_switcher").assertDoesNotExist()
-            rule.onNodeWithContentDescription("一覧を更新").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.settings_moderation_refresh)).performClick()
             rule.runOnIdle { assertEquals(session.sessionId to setOf(ServerSetting.Mutes, ServerSetting.Blocks), repository.syncs.last()) }
             capture("management-dark")
-            rule.onNodeWithText("解除", useUnmergedTree = true).performClick()
-            rule.onNodeWithText("ブロックは引き続き有効です。投稿の非表示も続きます。").assertIsDisplayed()
-            rule.onNodeWithText("キャンセル").performClick()
+            rule.onNodeWithText(appString(R.string.settings_moderation_unset), useUnmergedTree = true).performClick()
+            rule.onNodeWithText(appString(R.string.settings_moderation_block_remains_active)).assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.action_cancel)).performClick()
             assertTrue(repository.relation.muting)
-            rule.onNodeWithText("解除", useUnmergedTree = true).performClick()
-            rule.onNode(hasText("解除") and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
-            rule.onNodeWithText("取り消し").performClick()
+            rule.onNodeWithText(appString(R.string.settings_moderation_unset), useUnmergedTree = true).performClick()
+            rule.onNode(hasText(appString(R.string.action_unset)) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
+            rule.onNodeWithText(appString(R.string.settings_moderation_undo)).performClick()
             rule.runOnIdle { assertTrue(repository.relation.muting); assertTrue(repository.relation.blocking) }
-            rule.onNodeWithText("解除", useUnmergedTree = true).assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.settings_moderation_unset), useUnmergedTree = true).assertIsDisplayed()
             rule.runOnIdle { theme.value = ThemeMode.Light }
             capture("management-light")
-            rule.onNodeWithText("解除", useUnmergedTree = true).performClick()
-            rule.onNode(hasText("解除") and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
-            rule.onNodeWithText("取り消し").assertIsDisplayed()
-            rule.waitUntil(timeoutMillis = 4_000) { rule.onAllNodesWithText("取り消し").fetchSemanticsNodes().isEmpty() }
-            rule.onNodeWithContentDescription("戻る").performClick()
+            rule.onNodeWithText(appString(R.string.settings_moderation_unset), useUnmergedTree = true).performClick()
+            rule.onNode(hasText(appString(R.string.action_unset)) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
+            rule.onNodeWithText(appString(R.string.settings_moderation_undo)).assertIsDisplayed()
+            rule.waitUntil(timeoutMillis = 4_000) { rule.onAllNodesWithText(appString(R.string.settings_moderation_undo)).fetchSemanticsNodes().isEmpty() }
+            rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
             rule.onNodeWithTag("management_account_switcher").performClick()
             rule.onNodeWithText("別アカウント").performClick()
             rule.onNodeWithText("@me · two.example").assertIsDisplayed()
-            listOf("ブロック中", "サーバーのフィルター").forEach { label ->
+            val blocksLabel = appString(R.string.settings_moderation_blocks_page)
+            val filtersLabel = appString(R.string.settings_moderation_filters_page)
+            listOf(blocksLabel, filtersLabel).forEach { label ->
                 rule.onNodeWithText(label, useUnmergedTree = true).performClick()
                 rule.onNodeWithTag("management_account_switcher").assertDoesNotExist()
-                rule.onNodeWithContentDescription("一覧を更新").performClick()
+                rule.onNodeWithContentDescription(appString(R.string.settings_moderation_refresh)).performClick()
                 rule.runOnIdle {
-                    val items = if (label == "サーバーのフィルター") setOf(ServerSetting.Filters) else setOf(ServerSetting.Mutes, ServerSetting.Blocks)
+                    val items = if (label == filtersLabel) setOf(ServerSetting.Filters) else setOf(ServerSetting.Mutes, ServerSetting.Blocks)
                     assertEquals(second.sessionId to items, repository.syncs.last())
                 }
                 rule.runOnIdle { assertEquals(second.sessionId, model.state.value.selected?.sessionId) }
-                rule.onNodeWithContentDescription("戻る").performClick()
+                rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
                 rule.onNodeWithText("@me · two.example").assertIsDisplayed()
             }
         } finally { rule.runOnIdle { store.clear() } }

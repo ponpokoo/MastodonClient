@@ -93,11 +93,11 @@ class VideoPlaybackDeviceTest {
         assertEquals(MediaPhase.Opening, motion.phase)
         assertTrue(motion.transitionPainter === preview)
         rule.mainClock.autoAdvance = true
-        waitForVideoState("再生中")
+        waitForVideoState(appString(R.string.media_playing))
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("video_preview")).fetchSemanticsNodes().isEmpty() }
         if (pause) {
-            rule.onNodeWithContentDescription("動画を一時停止").performClick()
-            waitForVideoState("一時停止")
+            rule.onNodeWithContentDescription(appString(R.string.media_action_pause, appString(R.string.media_video))).performClick()
+            waitForVideoState(appString(R.string.media_paused))
         }
         rule.onNodeWithTag("video_tap_target").performTouchInput { doubleClick(center) }
         assertEquals(1f, rule.onNodeWithTag("media_viewer").fetchSemanticsNode().config[MediaViewerScale], 0.001f)
@@ -121,15 +121,18 @@ class VideoPlaybackDeviceTest {
     }
 
     @Test fun fullScreenVideoStillDecodesAndPlays() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_video))
+        val pause = appString(R.string.media_action_pause, appString(R.string.media_video))
+        val adjustVolume = appString(R.string.media_action_adjust_volume, appString(R.string.media_video))
         val media = video()
         rule.setContent { MaterialTheme { MediaViewerScreen(listOf(media), 0, {}) } }
-        waitForVideoState("再生中")
-        rule.onNodeWithContentDescription("動画を一時停止").performClick()
-        waitForVideoState("一時停止")
+        waitForVideoState(appString(R.string.media_playing))
+        rule.onNodeWithContentDescription(pause).performClick()
+        waitForVideoState(appString(R.string.media_paused))
         rule.onNodeWithTag("media_seek").performTouchInput { swipe(Offset(width * 0.05f, center.y), Offset(width * 0.6f, center.y), 500) }
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("0:05 /", substring = true)).fetchSemanticsNodes().isNotEmpty() ||
             rule.onAllNodes(hasText("0:06 /", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("動画の音量調整").performClick()
+        rule.onNodeWithContentDescription(adjustVolume).performClick()
         rule.onNodeWithTag("video_volume_popup").assertIsDisplayed()
         rule.onNodeWithTag("media_volume").performTouchInput {
             swipe(Offset(center.x, height * .85f), Offset(center.x, height * .55f), 400)
@@ -149,14 +152,14 @@ class VideoPlaybackDeviceTest {
             }
             screenshot.recycle()
         }
-        rule.onNodeWithContentDescription("動画を再生").performClick()
-        waitForVideoState("再生中")
-        rule.onNodeWithContentDescription("動画を一時停止").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
+        waitForVideoState(appString(R.string.media_playing))
+        rule.onNodeWithContentDescription(pause).performClick()
         rule.onNodeWithTag("media_seek").performTouchInput { swipe(Offset(width * 0.05f, center.y), Offset(width * 0.95f, center.y), 500) }
-        rule.onNodeWithContentDescription("動画を再生").performClick()
-        waitForVideoState("再生終了")
-        rule.onNodeWithContentDescription("動画を再生").performClick()
-        waitForVideoState("再生中")
+        rule.onNodeWithContentDescription(play).performClick()
+        waitForVideoState(appString(R.string.media_playback_ended))
+        rule.onNodeWithContentDescription(play).performClick()
+        waitForVideoState(appString(R.string.media_playing))
     }
 
     private fun waitForVideoState(text: String) = rule.waitUntil(10_000) {
@@ -189,21 +192,23 @@ class VideoPlaybackDeviceTest {
                     Box(Modifier.fillMaxSize()) { MediaViewerScreen(listOf(media), 0, {}) }
                 }
             } }
-            waitForVideoState("再生中")
-            rule.onNodeWithContentDescription("動画を一時停止").performTouchInput { click(center) }
-            waitForVideoState("一時停止")
+            waitForVideoState(appString(R.string.media_playing))
+            rule.onNodeWithContentDescription(appString(R.string.media_action_pause, appString(R.string.media_video))).performTouchInput { click(center) }
+            waitForVideoState(appString(R.string.media_paused))
             val cutout = rule.runOnIdle { ViewCompat.getRootWindowInsets(viewerView.get())?.displayCutout }
             val leftInset = cutout?.safeInsetLeft ?: 0
             val rightInset = cutout?.safeInsetRight ?: 0
             val screenWidth = rule.runOnIdle { viewerView.get().resources.displayMetrics.widthPixels }
             println("Video cutout rotation=$rotation left=$leftInset right=$rightInset")
-            assertInsideHorizontalSafeArea(rule.onNodeWithContentDescription("動画を再生").fetchSemanticsNode().layoutInfo.coordinates,
+            val play = appString(R.string.media_action_play, appString(R.string.media_video))
+            val adjustVolume = appString(R.string.media_action_adjust_volume, appString(R.string.media_video))
+            assertInsideHorizontalSafeArea(rule.onNodeWithContentDescription(play).fetchSemanticsNode().layoutInfo.coordinates,
                 leftInset, screenWidth - rightInset)
-            assertInsideHorizontalSafeArea(rule.onNodeWithContentDescription("動画の音量調整").fetchSemanticsNode().layoutInfo.coordinates,
+            assertInsideHorizontalSafeArea(rule.onNodeWithContentDescription(adjustVolume).fetchSemanticsNode().layoutInfo.coordinates,
                 leftInset, screenWidth - rightInset)
             val originalPosition = volumeButtonScreenCenter()
             val seekBounds = rule.onNodeWithTag("media_seek").fetchSemanticsNode().boundsInRoot
-            rule.onNodeWithContentDescription("動画の音量調整").performTouchInput { click(center) }
+            rule.onNodeWithContentDescription(adjustVolume).performTouchInput { click(center) }
             rule.onNodeWithTag("video_volume_popup").assertIsDisplayed()
             assertInsideHorizontalSafeArea(rule.onNodeWithTag("video_volume_popup").fetchSemanticsNode().layoutInfo.coordinates,
                 leftInset, screenWidth - rightInset)
@@ -215,12 +220,12 @@ class VideoPlaybackDeviceTest {
             }
             // This is a real tap at the original screen location, rather than the relocated node.
             tapScreen(originalPosition)
-            rule.onNodeWithContentDescription("動画の音量調整")
-                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "ミュート"))
+            rule.onNodeWithContentDescription(adjustVolume)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, appString(R.string.media_volume_muted)))
             assertVolumeButtonPosition(originalPosition)
             tapScreen(originalPosition)
-            rule.onNodeWithContentDescription("動画の音量調整")
-                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "音量あり"))
+            rule.onNodeWithContentDescription(adjustVolume)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, appString(R.string.media_volume_unmuted)))
             rule.onNodeWithTag("media_volume").performTouchInput {
                 swipe(Offset(center.x, height * .85f), Offset(center.x, height * .55f), 400)
             }
@@ -252,7 +257,7 @@ class VideoPlaybackDeviceTest {
     }
 
     private fun volumeButtonScreenCenter(): Offset {
-        val node = rule.onNodeWithContentDescription("動画の音量調整").fetchSemanticsNode()
+        val node = rule.onNodeWithContentDescription(appString(R.string.media_action_adjust_volume, appString(R.string.media_video))).fetchSemanticsNode()
         val coordinates = node.layoutInfo.coordinates
         return coordinates.localToScreen(Offset(coordinates.size.width / 2f, coordinates.size.height / 2f))
     }
@@ -290,10 +295,12 @@ class VideoPlaybackDeviceTest {
                 }
             }
         } }
-        waitForVideoState("再生中")
+        val pause = appString(R.string.media_action_pause, appString(R.string.media_video))
+        val adjustVolume = appString(R.string.media_action_adjust_volume, appString(R.string.media_video))
+        waitForVideoState(appString(R.string.media_playing))
         rule.onNodeWithTag("video_controls").assertIsDisplayed()
-        rule.onNodeWithContentDescription("閉じる").assertIsDisplayed()
-        rule.onNodeWithContentDescription("メディアを保存").assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.action_close)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.media_viewer_save)).assertIsDisplayed()
         val frameBefore = rule.onNodeWithTag("video_surface").fetchSemanticsNode().boundsInRoot.size
         if (landscape) {
             val band = rule.onNodeWithTag("video_controls").fetchSemanticsNode().boundsInRoot
@@ -303,9 +310,9 @@ class VideoPlaybackDeviceTest {
         }
         rule.onNodeWithTag("video_tap_target").performTouchInput { click(Offset(width / 2f, height * .2f)) }
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("video_controls")).fetchSemanticsNodes().isEmpty() }
-        rule.onNodeWithContentDescription("閉じる").assertDoesNotExist()
-        rule.onNodeWithContentDescription("メディアを保存").assertDoesNotExist()
-        waitForVideoState("再生中")
+        rule.onNodeWithContentDescription(appString(R.string.action_close)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(appString(R.string.media_viewer_save)).assertDoesNotExist()
+        waitForVideoState(appString(R.string.media_playing))
         val frameHidden = rule.onNodeWithTag("video_surface").fetchSemanticsNode().boundsInRoot.size
         assertEquals(frameBefore.width, frameHidden.width, .5f)
         assertEquals(frameBefore.height, frameHidden.height, .5f)
@@ -313,10 +320,10 @@ class VideoPlaybackDeviceTest {
         rule.onNodeWithTag("video_controls").assertDoesNotExist()
         rule.onNodeWithTag("video_tap_target").performTouchInput { click(Offset(width / 2f, height * .2f)) }
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("video_controls")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithContentDescription("閉じる").assertIsDisplayed()
-        rule.onNodeWithContentDescription("メディアを保存").assertIsDisplayed()
-        rule.onNodeWithContentDescription("動画を一時停止").performTouchInput { click(center) }
-        waitForVideoState("一時停止")
+        rule.onNodeWithContentDescription(appString(R.string.action_close)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.media_viewer_save)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(pause).performTouchInput { click(center) }
+        waitForVideoState(appString(R.string.media_paused))
         rule.onNodeWithTag("video_controls").assertIsDisplayed()
         // Start at the track's middle, away from edge margins that grow as the safe area gets narrower.
         rule.onNodeWithTag("media_seek").performTouchInput { click(center) }
@@ -331,22 +338,22 @@ class VideoPlaybackDeviceTest {
             rule.onNodeWithTag("media_seek").fetchSemanticsNode()
                 .config[SemanticsProperties.ProgressBarRangeInfo].current > .65f
         }
-        rule.onNodeWithContentDescription("動画の音量調整").performTouchInput { click(center) }
+        rule.onNodeWithContentDescription(adjustVolume).performTouchInput { click(center) }
         rule.onNodeWithTag("video_volume_popup").assertIsDisplayed()
         rule.onNodeWithTag("media_volume").performTouchInput {
             swipe(Offset(center.x, height * .85f), Offset(center.x, height * .55f), 400)
         }
         assertTrue(volumeLevel() < 1f)
-        rule.onNodeWithContentDescription("動画の音量調整").performTouchInput { click(center) }
-        rule.onNodeWithContentDescription("動画の音量調整")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "ミュート"))
+        rule.onNodeWithContentDescription(adjustVolume).performTouchInput { click(center) }
+        rule.onNodeWithContentDescription(adjustVolume)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, appString(R.string.media_volume_muted)))
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.onNodeWithTag("video_volume_popup").assertDoesNotExist()
         // A tap in the band's padding must not count as a tap on the video.
         rule.onNodeWithTag("video_controls").performTouchInput { click(Offset(2f, 2f)) }
         rule.onNodeWithTag("video_controls").assertIsDisplayed()
-        rule.onNodeWithContentDescription("閉じる").assertIsDisplayed()
-        waitForVideoState("一時停止")
+        rule.onNodeWithContentDescription(appString(R.string.action_close)).assertIsDisplayed()
+        waitForVideoState(appString(R.string.media_paused))
         rule.runOnIdle { assertEquals(0, closed) }
         if (landscape) {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -359,6 +366,8 @@ class VideoPlaybackDeviceTest {
     }
 
     @Test fun repeatedVolumeButtonTapsMuteAndRestorePlayerWhilePopupRemainsOpen() {
+        val adjustVolume = appString(R.string.media_action_adjust_volume, appString(R.string.media_video))
+        val muted = appString(R.string.media_volume_muted)
         val media = video()
         val state = AtomicReference<MediaPlayback>()
         rule.setContent { MaterialTheme {
@@ -366,7 +375,7 @@ class VideoPlaybackDeviceTest {
             SideEffect { state.set(playback) }
             Surface(color = Color.Black, contentColor = Color.White) {
                 Box(Modifier.size(width = 360.dp, height = 240.dp).then(playback.visibilityModifier)) {
-                    MediaPlaybackControls(playback, label = "動画")
+                    MediaPlaybackControls(playback, label = appString(R.string.media_video))
                 }
             }
         } }
@@ -375,31 +384,34 @@ class VideoPlaybackDeviceTest {
             state.get().prepare()
         }
         // Use actual touch input: a semantics click would bypass the popup's separate window.
-        rule.onNodeWithContentDescription("動画の音量調整").performTouchInput { click(center) }
+        rule.onNodeWithContentDescription(adjustVolume).performTouchInput { click(center) }
         rule.onNodeWithTag("video_volume_popup").assertIsDisplayed()
         rule.runOnIdle { assertEquals(.4f, state.get().player!!.volume, .001f) }
-        rule.onNodeWithContentDescription("動画の音量調整").performTouchInput { click(center) }
+        rule.onNodeWithContentDescription(adjustVolume).performTouchInput { click(center) }
         rule.onNodeWithTag("video_volume_popup").assertIsDisplayed()
-        rule.onNodeWithContentDescription("動画の音量調整")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "ミュート"))
+        rule.onNodeWithContentDescription(adjustVolume)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, muted))
         rule.runOnIdle { assertEquals(0f, state.get().player!!.volume, .001f) }
-        rule.onNodeWithContentDescription("動画の音量調整").performTouchInput { click(center) }
+        rule.onNodeWithContentDescription(adjustVolume).performTouchInput { click(center) }
         rule.runOnIdle { assertEquals(.4f, state.get().player!!.volume, .001f) }
-        rule.onNodeWithContentDescription("動画の音量調整").performTouchInput { click(center) }
+        rule.onNodeWithContentDescription(adjustVolume).performTouchInput { click(center) }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.onNodeWithTag("video_volume_popup").assertDoesNotExist()
-        rule.onNodeWithContentDescription("動画の音量調整")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "ミュート"))
+        rule.onNodeWithContentDescription(adjustVolume)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, muted))
     }
 
     @Test fun controlsRemainOperableInAShortVideoViewport() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_video))
+        val pause = appString(R.string.media_action_pause, appString(R.string.media_video))
+        val adjustVolume = appString(R.string.media_action_adjust_volume, appString(R.string.media_video))
         val media = video()
         rule.setContent { MaterialTheme {
             Box(Modifier.size(width = 360.dp, height = 240.dp)) { VideoPlayer(media.url, loop = false, active = true) }
         } }
-        waitForVideoState("再生中")
-        rule.onNodeWithContentDescription("動画を一時停止").performClick()
-        rule.onNodeWithContentDescription("動画の音量調整").performClick()
+        waitForVideoState(appString(R.string.media_playing))
+        rule.onNodeWithContentDescription(pause).performClick()
+        rule.onNodeWithContentDescription(adjustVolume).performClick()
         rule.onNodeWithTag("video_volume_popup").assertIsDisplayed()
         rule.onNodeWithTag("media_volume").performTouchInput {
             swipe(Offset(center.x, height * .85f), Offset(center.x, height * .55f), 400)
@@ -408,11 +420,13 @@ class VideoPlaybackDeviceTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.onNodeWithTag("video_volume_popup").assertDoesNotExist()
         rule.onNodeWithTag("media_seek").performTouchInput { swipe(Offset(width * 0.05f, center.y), Offset(width * 0.6f, center.y), 500) }
-        rule.onNodeWithContentDescription("動画を再生").performClick()
-        waitForVideoState("再生中")
+        rule.onNodeWithContentDescription(play).performClick()
+        waitForVideoState(appString(R.string.media_playing))
     }
 
     @Test fun inlineGifStillAutoplaysAndLoops() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_video))
+        val pause = appString(R.string.media_action_pause, appString(R.string.media_video))
         val media = video(seconds = 1).copy(type = "gifv")
         rule.setContent { MaterialTheme {
             StatusCard(TimelineStatus(
@@ -426,13 +440,15 @@ class VideoPlaybackDeviceTest {
         // The one-second clip must continue past its first playback.
         Thread.sleep(1500)
         rule.runOnIdle { assertTrue(findVideo(rule.activity.window.decorView)?.isPlaying == true) }
-        rule.onNodeWithContentDescription("動画を一時停止").performClick()
+        rule.onNodeWithContentDescription(pause).performClick()
         rule.runOnIdle { assertTrue(findVideo(rule.activity.window.decorView)?.isPlaying == false) }
-        rule.onNodeWithContentDescription("動画を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         waitForPlayback()
     }
 
     @Test fun inlineAutoplayPausesAndResumesWithoutOpeningTheViewer() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_video))
+        val pause = appString(R.string.media_action_pause, appString(R.string.media_video))
         val media = video()
         var viewerOpens = 0
         rule.setContent { MaterialTheme {
@@ -445,12 +461,12 @@ class VideoPlaybackDeviceTest {
                 onMediaClick = { _, _ -> viewerOpens++ })
         } }
         waitForPlayback()
-        rule.onNodeWithContentDescription("動画を一時停止").performClick()
+        rule.onNodeWithContentDescription(pause).performClick()
         rule.runOnIdle {
             assertTrue(findVideo(rule.activity.window.decorView)?.isPlaying == false)
             assertEquals(0, viewerOpens)
         }
-        rule.onNodeWithContentDescription("動画を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         waitForPlayback()
         rule.runOnIdle { assertEquals(0, viewerOpens) }
         rule.onNodeWithTag("media_attachment").performClick()
@@ -458,6 +474,7 @@ class VideoPlaybackDeviceTest {
     }
 
     @Test fun inlineAutoplayPausesInBackgroundAndDoesNotResumeUntilPressed() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_video))
         val media = video().copy(type = "gifv")
         rule.setContent { MaterialTheme {
             StatusCard(TimelineStatus(
@@ -470,9 +487,9 @@ class VideoPlaybackDeviceTest {
         waitForPlayback()
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        rule.onNodeWithContentDescription("動画を再生").assertIsEnabled()
+        rule.onNodeWithContentDescription(play).assertIsEnabled()
         rule.runOnIdle { assertTrue(findVideo(rule.activity.window.decorView)?.isPlaying == false) }
-        rule.onNodeWithContentDescription("動画を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         waitForPlayback()
     }
 
@@ -501,19 +518,19 @@ class VideoPlaybackDeviceTest {
         }
         rule.runOnIdle { motion.clear() }
         rule.onNodeWithTag("inline_video", useUnmergedTree = true)
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "一時停止"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, appString(R.string.media_paused)))
         rule.runOnIdle { assertTrue(findVideo(rule.activity.window.decorView)?.isPlaying == false) }
-        rule.onNodeWithContentDescription("動画を再生").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.media_action_play, appString(R.string.media_video))).performClick()
         waitForPlayback()
     }
 
     @Test fun fullScreenGifLoopsWithCommonControls() {
         val media = video(seconds = 1).copy(type = "gifv")
         rule.setContent { MaterialTheme { MediaViewerScreen(listOf(media), 0, {}) } }
-        waitForVideoState("再生中")
+        waitForVideoState(appString(R.string.media_playing))
         Thread.sleep(1500)
-        rule.onNodeWithContentDescription("動画を一時停止").performClick()
-        waitForVideoState("一時停止")
+        rule.onNodeWithContentDescription(appString(R.string.media_action_pause, appString(R.string.media_video))).performClick()
+        waitForVideoState(appString(R.string.media_paused))
         rule.onNodeWithTag("media_seek").assertIsEnabled()
     }
 
@@ -524,19 +541,19 @@ class VideoPlaybackDeviceTest {
         instrumentation.context.assets.open("audio/tone.wav").use { input -> file.outputStream().use(input::copyTo) }
         val audio = MediaAttachment("audio", "audio", file.toURI().toString(), null, "audio")
         rule.setContent { MaterialTheme { MediaViewerScreen(listOf(video, audio), 0, {}) } }
-        waitForVideoState("再生中")
+        waitForVideoState(appString(R.string.media_playing))
         rule.onNodeWithTag("media_viewer").performTouchInput { swipe(Offset(width * 0.9f, height * 0.25f), Offset(width * 0.1f, height * 0.25f), 500) }
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.media_action_play, appString(R.string.media_audio))).performClick()
         rule.waitUntil(10_000) {
-            rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "再生中")
+            rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, appString(R.string.media_playing))
                 and hasTestTag("audio_attachment")).fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithTag("media_viewer").performTouchInput { swipe(Offset(width * 0.1f, height * 0.25f), Offset(width * 0.9f, height * 0.25f), 500) }
         rule.waitUntil(5_000) {
-            rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "一時停止")
+            rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, appString(R.string.media_paused))
                 and hasTestTag("video_player")).fetchSemanticsNodes().isNotEmpty()
         }
-        rule.onNodeWithContentDescription("動画を再生").assertIsEnabled()
+        rule.onNodeWithContentDescription(appString(R.string.media_action_play, appString(R.string.media_video))).assertIsEnabled()
     }
 
     private fun waitForPlayback() = rule.waitUntil(10_000) {

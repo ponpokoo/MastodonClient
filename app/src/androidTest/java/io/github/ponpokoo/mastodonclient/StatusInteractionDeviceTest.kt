@@ -93,25 +93,26 @@ class StatusInteractionDeviceTest {
                 }
             }
         }
-        composeRule.onNodeWithContentDescription("リアクション").assertDoesNotExist()
+        val reactionLabel = appString(R.string.post_reaction)
+        composeRule.onNodeWithContentDescription(reactionLabel).assertDoesNotExist()
         composeRule.onNodeWithTag("displayed_reaction").assertHasNoClickAction()
         composeRule.runOnIdle {
             capabilities.value = io.github.ponpokoo.mastodonclient.domain.model.ServerCapabilities(
                 supportsEmojiReactions = true, reactionApi = io.github.ponpokoo.mastodonclient.domain.model.EmojiReactionApi.Pleroma)
         }
-        composeRule.onNodeWithContentDescription("リアクション").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(reactionLabel).assertDoesNotExist()
         composeRule.runOnIdle {
             capabilities.value = io.github.ponpokoo.mastodonclient.domain.model.ServerCapabilities(
                 reactionApi = io.github.ponpokoo.mastodonclient.domain.model.EmojiReactionApi.Fedibird)
         }
-        composeRule.onNodeWithContentDescription("リアクション").assertExists()
+        composeRule.onNodeWithContentDescription(reactionLabel).assertExists()
         composeRule.onNodeWithTag("displayed_reaction").assertHasClickAction().performClick()
         composeRule.runOnIdle {
             assertEquals(1, reactions)
             capabilities.value = io.github.ponpokoo.mastodonclient.domain.model.ServerCapabilities(
                 reactionApi = io.github.ponpokoo.mastodonclient.domain.model.EmojiReactionApi.Unsupported)
         }
-        composeRule.onNodeWithContentDescription("リアクション").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(reactionLabel).assertDoesNotExist()
         composeRule.onNodeWithTag("displayed_reaction").assertHasNoClickAction()
     }
 
@@ -138,12 +139,16 @@ class StatusInteractionDeviceTest {
         }
         for (mode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
             for (fontScale in listOf(1f, 1.3f, 2f)) {
-                for ((value, label) in listOf("public" to "公開", "unlisted" to "ひかえめな公開",
-                    "private" to "フォロワー限定", "direct" to "指定した相手のみ")) {
+                for ((value, label) in listOf(
+                    "public" to appString(R.string.post_visibility_public),
+                    "unlisted" to appString(R.string.post_visibility_unlisted),
+                    "private" to appString(R.string.post_visibility_followers_only),
+                    "direct" to appString(R.string.post_visibility_direct),
+                )) {
                     composeRule.runOnIdle { theme.value = mode; scale.value = fontScale; visibility.value = value }
                     val icon = composeRule.onNodeWithContentDescription(label, useUnmergedTree = true)
                     icon.assertIsDisplayed()
-                    val menu = composeRule.onNodeWithContentDescription("投稿メニュー")
+                    val menu = composeRule.onNodeWithContentDescription(appString(R.string.post_menu_title))
                     menu.assertIsDisplayed()
                     assertTrue("Visibility overlaps menu at $mode / $fontScale / $value",
                         icon.fetchSemanticsNode().boundsInRoot.right <= menu.fetchSemanticsNode().boundsInRoot.left)
@@ -185,7 +190,7 @@ class StatusInteractionDeviceTest {
             )
         }
         composeRule.onNodeWithTag("displayed_reaction").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("リアクション").assertExists()
+        composeRule.onNodeWithContentDescription(appString(R.string.post_reaction)).assertExists()
         composeRule.runOnIdle {
             preferences.value = preferences.value.copy(
                 timelineDisplay = preferences.value.timelineDisplay.copy(showReactions = true),
@@ -225,7 +230,7 @@ class StatusInteractionDeviceTest {
         for ((index, appearance) in appearances.withIndex()) {
             val (mode, size) = appearance
             composeRule.runOnIdle { theme.value = mode; iconSize.value = size }
-            val action = composeRule.onNodeWithContentDescription("お気に入り")
+            val action = composeRule.onNodeWithContentDescription(appString(R.string.post_favourite))
             val count = composeRule.onNodeWithText("12", useUnmergedTree = true)
             val before = action.captureToImage().toPixelMap()
             val countBefore = count.captureToImage().toPixelMap()
@@ -264,6 +269,7 @@ class StatusInteractionDeviceTest {
     @Test
     fun narrowStatusWrapsActionsWithCountsAndKeepsEveryTargetReachable() {
         var shareRequests = 0
+        val shareLabel = appString(R.string.action_share)
         showContent {
             MastodonClientTheme {
                 Box(Modifier.width(320.dp)) {
@@ -277,7 +283,7 @@ class StatusInteractionDeviceTest {
                             onBookmark = {},
                             onReact = { _, _ -> },
                         ),
-                        onUnavailableAction = { if (it == "共有") shareRequests++ },
+                        onUnavailableAction = { if (it == shareLabel) shareRequests++ },
                         preferences = StatusDisplayPreferences(
                             timelineDisplay = TimelineDisplayPreferences(actionIconSize = ActionIconSize.Large),
                         ),
@@ -286,7 +292,14 @@ class StatusInteractionDeviceTest {
             }
         }
 
-        val labels = listOf("返信", "ブースト", "お気に入り", "リアクション", "ブックマーク", "共有")
+        val labels = listOf(
+            appString(R.string.action_reply),
+            appString(R.string.post_boost),
+            appString(R.string.post_favourite),
+            appString(R.string.post_reaction),
+            appString(R.string.post_bookmark),
+            shareLabel,
+        )
         val bounds = labels.map { label ->
             composeRule.onNodeWithContentDescription(label).assertIsDisplayed()
                 .assertHasClickAction().getUnclippedBoundsInRoot()
@@ -302,7 +315,7 @@ class StatusInteractionDeviceTest {
             val height = target.bottom - target.top
             assertTrue("Each action must retain its touch area", width >= 47.5.dp && height >= 47.5.dp)
         }
-        composeRule.onNodeWithContentDescription("共有").performTouchInput { click(center) }
+        composeRule.onNodeWithContentDescription(shareLabel).performTouchInput { click(center) }
         composeRule.runOnIdle { assertEquals(1, shareRequests) }
     }
 
@@ -325,7 +338,7 @@ class StatusInteractionDeviceTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("お気に入り（長押しで一覧）")
+        composeRule.onNodeWithContentDescription(appString(R.string.post_favourite_list_hint))
             .performTouchInput { longClick() }
         composeRule.runOnIdle {
             assertEquals(0, favourites.get())
@@ -385,8 +398,8 @@ class StatusInteractionDeviceTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("リアクション").performClick()
-        composeRule.onNodeWithText("履歴").assertExists()
+        composeRule.onNodeWithContentDescription(appString(R.string.post_reaction)).performClick()
+        composeRule.onNodeWithText(appString(R.string.emoji_category_history)).assertExists()
         composeRule.onNodeWithTag("reaction_search").performTextInput(":custom:")
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithContentDescription(":custom:").fetchSemanticsNodes().isNotEmpty()
@@ -418,15 +431,15 @@ class StatusInteractionDeviceTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("リアクション").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.post_reaction)).performClick()
         composeRule.onAllNodesWithText("👍")[0].performTouchInput { longClick() }
-        composeRule.onNodeWithText("履歴から削除").assertExists()
+        composeRule.onNodeWithText(appString(R.string.emoji_remove_history_title)).assertExists()
         composeRule.runOnIdle { assertEquals(listOf("👍"), saved.get()) }
-        composeRule.onNodeWithText("キャンセル").performClick()
+        composeRule.onNodeWithText(appString(R.string.action_cancel)).performClick()
         composeRule.runOnIdle { assertEquals(listOf("👍"), saved.get()) }
 
         composeRule.onAllNodesWithText("👍")[0].performTouchInput { longClick() }
-        composeRule.onNodeWithText("削除").performClick()
+        composeRule.onNodeWithText(appString(R.string.action_delete)).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { saved.get().isEmpty() }
     }
 
@@ -451,10 +464,10 @@ class StatusInteractionDeviceTest {
         composeRule.onNodeWithText("映画の結末").assertExists()
         composeRule.onNodeWithText("結末の本文").assertDoesNotExist()
         composeRule.onNodeWithText("記事の見出し").assertDoesNotExist()
-        composeRule.onNodeWithText("内容を表示").performClick()
+        composeRule.onNodeWithText(appString(R.string.content_warning_show)).performClick()
         composeRule.onNodeWithText("結末の本文").assertExists()
         composeRule.onNodeWithText("記事の見出し").assertExists()
-        composeRule.onNodeWithText("内容を隠す").performClick()
+        composeRule.onNodeWithText(appString(R.string.content_warning_hide)).performClick()
         composeRule.onNodeWithText("結末の本文").assertDoesNotExist()
         composeRule.onNodeWithText("記事の見出し").assertDoesNotExist()
     }
@@ -479,7 +492,7 @@ class StatusInteractionDeviceTest {
 
         val shortBadge = composeRule.onNodeWithText("CW", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val shortText = composeRule.onNodeWithText("映画の結末", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val shortToggle = composeRule.onNodeWithText("内容を表示", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val shortToggle = composeRule.onNodeWithText(appString(R.string.content_warning_show), useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(shortText.left >= shortBadge.right)
         assertTrue(shortText.right <= shortToggle.left)
         assertTrue(shortText.top < shortToggle.bottom && shortText.bottom > shortToggle.top)
@@ -488,11 +501,11 @@ class StatusInteractionDeviceTest {
         composeRule.runOnIdle { spoiler.value = longWarning }
         val longBadge = composeRule.onNodeWithText("CW", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val longText = composeRule.onNodeWithText(longWarning, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val longToggle = composeRule.onNodeWithText("内容を表示", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val longToggle = composeRule.onNodeWithText(appString(R.string.content_warning_show), useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(longText.top >= longBadge.bottom)
         assertTrue(longText.top >= longToggle.bottom)
 
-        composeRule.onNodeWithText("内容を表示").performClick()
+        composeRule.onNodeWithText(appString(R.string.content_warning_show)).performClick()
         composeRule.onNodeWithText("本文").assertExists()
     }
 
@@ -558,17 +571,17 @@ class StatusInteractionDeviceTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("ブースト（長押しで引用を選択）")
+        composeRule.onNodeWithContentDescription(appString(R.string.post_boost_quote_hint))
             .performTouchInput { longClick() }
-        composeRule.onNodeWithText("引用").performClick()
+        composeRule.onNodeWithText(appString(R.string.action_quote)).performClick()
 
         composeRule.runOnIdle {
             assertEquals(0, boosts.get())
             assertEquals(QuoteMode.Native, quoteMode.get())
         }
-        composeRule.onNodeWithContentDescription("ブースト（長押しで引用を選択）")
+        composeRule.onNodeWithContentDescription(appString(R.string.post_boost_quote_hint))
             .performTouchInput { longClick() }
-        composeRule.onNodeWithText("引用（リンク）").performClick()
+        composeRule.onNodeWithText(appString(R.string.post_quote_with_link)).performClick()
         composeRule.runOnIdle {
             assertEquals(0, boosts.get())
             assertEquals(QuoteMode.Link, quoteMode.get())
@@ -590,10 +603,10 @@ class StatusInteractionDeviceTest {
                 )
             }
         }
-        composeRule.onNodeWithContentDescription("ブースト（長押しで引用を選択）")
+        composeRule.onNodeWithContentDescription(appString(R.string.post_boost_quote_hint))
             .performTouchInput { longClick() }
-        composeRule.onNodeWithText("引用").assertDoesNotExist()
-        composeRule.onNodeWithText("引用（リンク）").performClick()
+        composeRule.onNodeWithText(appString(R.string.action_quote)).assertDoesNotExist()
+        composeRule.onNodeWithText(appString(R.string.post_quote_with_link)).performClick()
         composeRule.runOnIdle { assertEquals(QuoteMode.Link, quoteMode.get()) }
     }
 
@@ -613,18 +626,18 @@ class StatusInteractionDeviceTest {
                 )
             }
         }
-        composeRule.onNodeWithContentDescription("ブースト（長押しで引用を選択）")
+        composeRule.onNodeWithContentDescription(appString(R.string.post_boost_quote_hint))
             .performTouchInput { longClick() }
-        composeRule.onNodeWithText("引用（承認申請）").performClick()
+        composeRule.onNodeWithText(appString(R.string.post_quote_with_approval)).performClick()
         composeRule.runOnIdle {
             assertEquals(QuoteMode.Native, quoteMode.get())
             approval.value = "denied"
             quoteMode.set(null)
         }
-        composeRule.onNodeWithContentDescription("ブースト（長押しで引用を選択）")
+        composeRule.onNodeWithContentDescription(appString(R.string.post_boost_quote_hint))
             .performTouchInput { longClick() }
-        composeRule.onNodeWithText("引用").assertIsNotEnabled()
-        composeRule.onNodeWithText("引用（リンク）").performClick()
+        composeRule.onNodeWithText(appString(R.string.action_quote)).assertIsNotEnabled()
+        composeRule.onNodeWithText(appString(R.string.post_quote_with_link)).performClick()
         composeRule.runOnIdle { assertEquals(QuoteMode.Link, quoteMode.get()) }
     }
 
@@ -645,9 +658,9 @@ class StatusInteractionDeviceTest {
                 )
             }
         }
-        composeRule.onNodeWithContentDescription("この公開範囲ではブーストできません").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(appString(R.string.post_boost_visibility_blocked)).assertIsNotEnabled()
         composeRule.runOnIdle { isDetail.value = true }
-        composeRule.onNodeWithContentDescription("この公開範囲ではブーストできません").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(appString(R.string.post_boost_visibility_blocked)).assertIsNotEnabled()
         composeRule.runOnIdle { assertEquals(0, boosts.get()) }
     }
 
@@ -694,7 +707,7 @@ class StatusInteractionDeviceTest {
             }
         }
 
-        composeRule.onNodeWithText("返信先: @bob@social.example").performClick()
+        composeRule.onNodeWithText(appString(R.string.post_replying_to, "bob@social.example")).performClick()
         composeRule.runOnIdle { assertEquals("author", openedAccount.get()) }
     }
 

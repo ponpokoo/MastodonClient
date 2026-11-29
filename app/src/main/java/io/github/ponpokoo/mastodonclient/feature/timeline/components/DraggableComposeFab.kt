@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline.components
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -82,6 +84,10 @@ internal fun DraggableComposeFab(
     LaunchedEffect(loaded) {
         if (loaded == pending) pending = null
     }
+    val moveBottomStart = stringResource(R.string.compose_fab_move_bottom_start)
+    val moveBottomEnd = stringResource(R.string.compose_fab_move_bottom_end)
+    val moveTopStart = stringResource(R.string.compose_fab_move_top_start)
+    val moveTopEnd = stringResource(R.string.compose_fab_move_top_end)
     fun save(value: FabPosition?) {
         val request = LoadedFabPosition(value)
         pending = request
@@ -142,10 +148,10 @@ internal fun DraggableComposeFab(
                     .mediaComposeButton()
                     .semantics {
                         customActions = listOf(
-                            CustomAccessibilityAction("投稿ボタンを開始側の下へ移動") { save(FabPosition(0f, 1f)); true },
-                            CustomAccessibilityAction("投稿ボタンを終了側の下へ移動") { save(FabPosition()); true },
-                            CustomAccessibilityAction("投稿ボタンを開始側の上へ移動") { save(FabPosition(0f, 0f)); true },
-                            CustomAccessibilityAction("投稿ボタンを終了側の上へ移動") { save(FabPosition(1f, 0f)); true },
+                            CustomAccessibilityAction(moveBottomStart) { save(FabPosition(0f, 1f)); true },
+                            CustomAccessibilityAction(moveBottomEnd) { save(FabPosition()); true },
+                            CustomAccessibilityAction(moveTopStart) { save(FabPosition(0f, 0f)); true },
+                            CustomAccessibilityAction(moveTopEnd) { save(FabPosition(1f, 0f)); true },
                         )
                     }
                     .pointerInput(bounds, visible) {
@@ -189,7 +195,7 @@ internal fun DraggableComposeFab(
                         )
                     },
             ) {
-                Icon(Icons.Outlined.Edit, contentDescription = "新規投稿")
+                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.compose_new_post))
             }
         }
     }

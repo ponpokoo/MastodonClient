@@ -159,7 +159,7 @@ class ConversationLoadingPositionDeviceTest {
     }
 
     @Test fun toolbarBackDismissesSelectionBeforeTheDetailExitAnimationFinishes() {
-        assertSelectionClosesOnBack { rule.onNodeWithContentDescription("戻る").performClick() }
+        assertSelectionClosesOnBack { rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick() }
     }
 
     @Test fun systemBackClearsSelectionThenReturnsToTimeline() {
@@ -278,7 +278,7 @@ class ConversationLoadingPositionDeviceTest {
         assertNoBoostAttributionInDetail()
 
         rule.runOnIdle { assertTrue(response.trySend(Result.failure(IllegalStateException("offline"))).isSuccess) }
-        rule.onNodeWithText("会話を更新できませんでした").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.post_conversation_refresh_failed)).assertIsDisplayed()
         target().assertIsDisplayed()
         assertNoBoostAttributionInDetail()
     }
@@ -382,7 +382,7 @@ class ConversationLoadingPositionDeviceTest {
 
         rule.onNodeWithTag("status_detail").performScrollToNode(hasText("Author selected"))
         val beforeManualRefresh = targetTop()
-        rule.onNodeWithContentDescription("会話を更新").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_detail_refresh)).performClick()
         rule.runOnIdle { assertEquals(2, detailRequests) }
         assertEquals(beforeManualRefresh, targetTop(), 3f)
     }
@@ -431,7 +431,7 @@ class ConversationLoadingPositionDeviceTest {
             swipeDown(startY = height * 0.5f, endY = height * 0.6f, durationMillis = 1_000)
         }
         val before = targetTop()
-        rule.onNodeWithContentDescription("Author selectedのプロフィール画像").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.account_profile_image, "Author selected")).performClick()
         rule.onNodeWithText("Return to conversation").performClick()
         val after = targetTop()
         assertEquals(before, after, 3f)
@@ -440,12 +440,12 @@ class ConversationLoadingPositionDeviceTest {
     @Test fun failedRefreshKeepsCachedReplyVisibleAndAllowsAnotherRefresh() {
         val response = show(cached = true)
         val before = targetTop()
-        rule.onNodeWithContentDescription("会話を更新中").assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.post_detail_refreshing)).assertIsDisplayed()
         rule.runOnIdle { response.trySend(Result.failure(IllegalStateException("offline"))) }
-        rule.onNodeWithText("会話を更新できませんでした").assertIsDisplayed()
-        rule.onNodeWithContentDescription("会話を更新中").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.post_conversation_refresh_failed)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.post_detail_refreshing)).assertDoesNotExist()
         assertEquals(before, targetTop(), 3f)
-        rule.onNodeWithContentDescription("会話を更新").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_detail_refresh)).performClick()
         complete(response)
         assertEquals(before, targetTop(), 3f)
     }
@@ -455,7 +455,7 @@ class ConversationLoadingPositionDeviceTest {
         rule.runOnIdle { response.trySend(Result.failure(IllegalStateException("offline"))) }
         rule.onNodeWithText("offline").assertIsDisplayed()
         target().assertDoesNotExist()
-        rule.onNodeWithText("再試行").performClick()
+        rule.onNodeWithText(appString(R.string.action_retry)).performClick()
         assertLoading()
         complete(response)
         assertNearCenter()

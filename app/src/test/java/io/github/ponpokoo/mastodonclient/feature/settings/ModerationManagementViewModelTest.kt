@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.domain.repository.*
 import io.github.ponpokoo.mastodonclient.feature.common.*
@@ -125,7 +127,7 @@ class ModerationManagementViewModelTest : ScreenViewModelTestBase() {
         repository.serverSettings.value = repository.serverSettings.value.mapValues { (_, value) -> value.copy(filters = listOf(saved), pendingCreation = null) }
         advanceUntilIdle()
         assertNull(model.state.value.editor); assertNull(model.state.value.error)
-        assertEquals("フィルターの作成を確認しました", model.state.value.notice!!.message)
+        assertEquals(UiMessage.Resource(R.string.settings_filter_creation_confirmed), model.state.value.notice!!.message)
         assertEquals(2, calls)
     }
     @Test fun sharedAccountOrderKeepsManagementSelectionAndPendingPage() = runTest(dispatcher) {

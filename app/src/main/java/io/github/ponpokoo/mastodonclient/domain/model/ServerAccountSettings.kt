@@ -4,7 +4,27 @@ import kotlinx.serialization.Serializable
 import java.time.Instant
 
 @Serializable enum class ServerSetting { Preferences, Mutes, Blocks, Filters }
-@Serializable data class SettingFetch(val loading: Boolean = false, val fetchedAt: Long? = null, val error: String? = null, val unsupported: Boolean = false)
+@Serializable
+enum class SettingFetchFailure { Unsupported, PermissionDenied, FetchFailed, LocalSaveFailed }
+
+@Serializable
+data class SettingFetch(
+    val loading: Boolean = false,
+    val fetchedAt: Long? = null,
+    val error: String? = null,
+    val unsupported: Boolean = false,
+    val failure: SettingFetchFailure? = null,
+) {
+    val hasError: Boolean get() = failure != null || error != null
+}
+
+enum class ServerSettingWriteFailure {
+    InvalidFilter, InvalidVisibility, VisibilityNotConfirmed, VisibilityPermissionDenied, VisibilityUnsupported,
+    FilterCreationNotConfirmed,
+}
+
+class ServerSettingWriteException(val failure: ServerSettingWriteFailure, cause: Throwable? = null) :
+    IllegalArgumentException(failure.name, cause)
 @Serializable data class PostingDefaults(val visibility: String? = null, val quotePolicy: String? = null,
     val language: String? = null, val languageKnown: Boolean = false, val quotePolicySupported: Boolean = false)
 @Serializable data class ServerAccountSettings(val instanceUrl: String, val accountId: String,

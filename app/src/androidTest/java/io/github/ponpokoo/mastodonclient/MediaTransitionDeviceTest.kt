@@ -111,16 +111,16 @@ class MediaTransitionDeviceTest {
     @Test fun overviewSelectionReturnsToTheChosenThumbnailInTheProductionOverlay() {
         render()
         openFirst()
-        rule.onNodeWithContentDescription("画像一覧を開く").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.media_viewer_open_overview)).performClick()
         rule.onNodeWithTag("media_overview_image_0").assertIsSelected()
         rule.onNodeWithTag("media_overview_image_1").performClick()
         rule.waitUntil(5_000) { motion.page == 1 }
         assertEquals(1, viewerConfig()[MediaViewerPage])
-        rule.onNodeWithContentDescription("画像一覧を開く").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.media_viewer_open_overview)).performClick()
         androidx.test.espresso.Espresso.pressBackUnconditionally()
         rule.onNodeWithTag("media_image_overview").assertDoesNotExist()
         assertEquals(MediaPhase.Viewing, phase())
-        rule.onNodeWithContentDescription("閉じる").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.action_close)).performClick()
         rule.waitUntil(5_000) { phase() == MediaPhase.Closed }
     }
 
@@ -359,11 +359,13 @@ class MediaTransitionDeviceTest {
 
     @Test fun profileAvatarAndHeaderOpenFromTheirOwnSources() {
         render(profile = true)
-        for (description in listOf("プロフィール画像", "ヘッダー画像")) {
+        val avatarDescription = appString(R.string.profile_avatar_image)
+        val headerDescription = appString(R.string.profile_header_image)
+        for (description in listOf(avatarDescription, headerDescription)) {
             rule.onNodeWithContentDescription(description).performClick()
             rule.waitUntil(5_000) { phase() == MediaPhase.Viewing }
             assertNotNull(motion.transitionThumbnail)
-            assertEquals(if (description == "プロフィール画像") "profile-avatar" else "profile-header", motion.media[0].id)
+            assertEquals(if (description == avatarDescription) "profile-avatar" else "profile-header", motion.media[0].id)
             rule.onNodeWithTag("media_viewer_close").performClick()
             rule.waitForIdle()
         }
@@ -378,7 +380,7 @@ class MediaTransitionDeviceTest {
         }
         val monitor = instrumentation.addMonitor(filter, ActivityResult(Activity.RESULT_CANCELED, null), true)
         try {
-            rule.onNodeWithContentDescription("メディアを保存").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.media_viewer_save)).performClick()
             rule.waitUntil(5_000) { monitor.hits > 0 }
             assertEquals(MediaPhase.Viewing, phase())
         } finally { instrumentation.removeMonitor(monitor) }

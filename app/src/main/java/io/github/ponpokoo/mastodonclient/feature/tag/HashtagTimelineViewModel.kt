@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.tag
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.session.applyStatusUpdateTo
 import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
 import io.github.ponpokoo.mastodonclient.feature.common.moderated
@@ -19,9 +22,9 @@ import kotlinx.coroutines.launch
 data class HashtagTimelineUiState(
     val statuses: List<TimelineStatus> = emptyList(), val isLoading: Boolean = true,
     val isLoadingMore: Boolean = false, val nextMaxId: String? = null, val endReached: Boolean = false,
-    val errorMessage: String? = null, val actionMessage: String? = null,
+    val errorMessage: UiMessage? = null, val actionMessage: UiMessage? = null,
     val tag: SearchTag? = null, val isChangingSubscription: Boolean = false,
-    val subscriptionError: String? = null, val sessionKey: String? = null,
+    val subscriptionError: UiMessage? = null, val sessionKey: String? = null,
 )
 
 class HashtagTimelineViewModel(private val hashtag: String, private val timelineRepository: TimelineRepository,
@@ -95,7 +98,7 @@ class HashtagTimelineViewModel(private val hashtag: String, private val timeline
                 isLoading = false, isLoadingMore = false, nextMaxId = page.nextMaxId,
                 endReached = page.endReached || (append && page.nextMaxId == cursor),
             ) } }, onFailure = { mutableState.update { it.copy(isLoading = false, isLoadingMore = false,
-                errorMessage = "投稿を取得できませんでした。もう一度お試しください。") } })
+                errorMessage = messageResource(R.string.hashtag_timeline_load_failed)) } })
         }
     }
 
@@ -151,7 +154,7 @@ class HashtagTimelineViewModel(private val hashtag: String, private val timeline
         val pending = begin(snapshot.account!!, status) ?: return
         requestScope.launch {
             statusActionManager.complete(pending) { snapshot == currentSnapshot() }.forSession(snapshot).onFailure { mutableState.update {
-                it.copy(actionMessage = "投稿を更新できませんでした")
+                it.copy(actionMessage = messageResource(R.string.post_update_failed))
             } }
         }
     }

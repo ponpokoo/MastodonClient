@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.ProfileStatusTab
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
 import io.github.ponpokoo.mastodonclient.domain.model.UserProfile
@@ -19,7 +23,7 @@ data class ProfileTabUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val error: String? = null,
+    val error: UiMessage? = null,
     val errorIsPagination: Boolean = false,
     val isPullRefreshing: Boolean = false,
     val isSlowLoading: Boolean = false,
@@ -43,7 +47,7 @@ internal fun ProfileTabUiState.replacePage(page: TimelinePage) = copy(
 
 internal fun ProfileTabUiState.pageFailed(error: Throwable) = copy(
     isLoading = false, isLoadingMore = false, isRefreshing = false,
-    error = error.message ?: "投稿を取得できませんでした",
+    error = error.messageOrResource(messageResource(R.string.post_load_failed)),
     errorIsPagination = false,
     isPullRefreshing = false, isSlowLoading = false,
 )

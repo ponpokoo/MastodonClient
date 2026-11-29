@@ -84,7 +84,7 @@ class DefaultServerAccountSettingsRepository(
 
     private suspend fun fetch(session: AccountSession, item: ServerSetting, epoch: Long?): Result<Unit> {
         val version = writes.withLock {
-            mutable.update { values -> values + (session.sessionId to snapshot(session).let { it.copy(fetch = it.fetch + (item to (it.fetch[item] ?: SettingFetch()).copy(loading = true, error = null))) }) }
+            mutable.update { values -> values + (session.sessionId to snapshot(session).let { it.copy(fetch = it.fetch + (item to (it.fetch[item] ?: SettingFetch()).copy(loading = true, error = null, failure = null))) }) }
             versions[session.sessionId to item] ?: 0L
         }
         val result = runCatchingCancellable {
@@ -126,8 +126,12 @@ class DefaultServerAccountSettingsRepository(
             // These codes on the collection endpoint mean unavailable; never try v1 filters.
             val unsupported = error is HttpException && error.code() in setOf(404, 405, 501)
             commit(session, epoch, item, version) { old -> old.copy(fetch = old.fetch + (item to (old.fetch[item] ?: SettingFetch()).copy(loading = false,
-                unsupported = unsupported, error = if (unsupported && item == ServerSetting.Filters) null
-                else if (unsupported) "このサーバーは未対応です" else if (error is HttpException && error.code() in setOf(401, 403)) "認証・読み取り権限を確認してください。必要なら再ログインしてください" else "取得できませんでした。取得済みの設定があれば引き続き使用します"))) }
+                unsupported = unsupported, error = null, failure = when {
+                    unsupported && item == ServerSetting.Filters -> null
+                    unsupported -> SettingFetchFailure.Unsupported
+                    error is HttpException && error.code() in setOf(401, 403) -> SettingFetchFailure.PermissionDenied
+                    else -> SettingFetchFailure.FetchFailed
+                }))) }
         }
         return result
     }
@@ -147,7 +151,7 @@ class DefaultServerAccountSettingsRepository(
             if (old.filters != value.filters) filtersChanged(session)
             val persisted = runCatchingCancellable { store?.saveServerSettings(session.sessionId, value) }
             if (persisted.isFailure) mutable.update { values -> values + (session.sessionId to value.copy(fetch = value.fetch +
-                ((item ?: ServerSetting.Filters) to (value.fetch[item ?: ServerSetting.Filters] ?: SettingFetch()).copy(error = "サーバー反映済みですが、端末への保存に失敗しました")))) }
+                ((item ?: ServerSetting.Filters) to (value.fetch[item ?: ServerSetting.Filters] ?: SettingFetch()).copy(error = null, failure = SettingFetchFailure.LocalSaveFailed)))) }
             if (old.mutes != value.mutes) value.mutes?.let { applyAccounts(session, ModerationListKind.Mutes, it) }
             if (old.blocks != value.blocks) value.blocks?.let { applyAccounts(session, ModerationListKind.Blocks, it) }
         }
@@ -180,7 +184,9 @@ class DefaultServerAccountSettingsRepository(
         }
         val result = try {
             runCatchingCancellable {
-                require(edit.title.isNotBlank() && edit.context.isNotEmpty() && edit.keywords.none { it.keyword.isBlank() }) { "名前・適用画面・キーワードを確認してください" }
+                if (edit.title.isBlank() || edit.context.isEmpty() || edit.keywords.any { it.keyword.isBlank() }) {
+                    throw ServerSettingWriteException(ServerSettingWriteFailure.InvalidFilter)
+                }
                 prepareServerSettings(session)
                 check(original != null || snapshot(session).pendingCreation == null) { "以前の作成結果を確認中です" }
                 val api = clients.create(session.instanceUrl, session.accessToken)
@@ -203,23 +209,25 @@ class DefaultServerAccountSettingsRepository(
         return result
     }
     override suspend fun savePostingVisibility(session: AccountSession, visibility: String): Result<Unit> = runCatchingCancellable {
-        require(visibility in setOf("public", "unlisted", "private")) { "サーバーに保存できない公開範囲です" }
+        if (visibility !in setOf("public", "unlisted", "private")) throw ServerSettingWriteException(ServerSettingWriteFailure.InvalidVisibility)
         prepareServerSettings(session)
         val epoch = registration?.registrationEpoch()
         val saved = clients.create(session.instanceUrl, session.accessToken).updatePostingVisibility(visibility)
-        require(saved.id == session.accountId && saved.source?.privacy == visibility) { "サーバーの保存結果を確認できませんでした。再起動またはアカウント切り替えで確認してください" }
+        if (saved.id != session.accountId || saved.source?.privacy != visibility) {
+            throw ServerSettingWriteException(ServerSettingWriteFailure.VisibilityNotConfirmed)
+        }
         // Keep an earlier preferences response from overwriting the successful change.
         withContext(NonCancellable) {
             writes.withLock { versions[session.sessionId to ServerSetting.Preferences] = (versions[session.sessionId to ServerSetting.Preferences] ?: 0L) + 1 }
             commit(session, epoch, ServerSetting.Preferences) { old -> old.copy(
                 defaults = (old.defaults ?: PostingDefaults()).copy(visibility = visibility),
-                fetch = old.fetch + (ServerSetting.Preferences to (old.fetch[ServerSetting.Preferences] ?: SettingFetch()).copy(error = null)),
+                fetch = old.fetch + (ServerSetting.Preferences to (old.fetch[ServerSetting.Preferences] ?: SettingFetch()).copy(error = null, failure = null)),
             ) }
         }
     }.recoverCatching { error ->
         when {
-            error is HttpException && error.code() in setOf(401, 403) -> throw IllegalArgumentException("公開範囲の保存権限を確認してください。必要なら再ログインしてください", error)
-            error is HttpException && error.code() in setOf(404, 405, 501) -> throw IllegalArgumentException("このサーバーは公開範囲の保存に対応していません", error)
+            error is HttpException && error.code() in setOf(401, 403) -> throw ServerSettingWriteException(ServerSettingWriteFailure.VisibilityPermissionDenied, error)
+            error is HttpException && error.code() in setOf(404, 405, 501) -> throw ServerSettingWriteException(ServerSettingWriteFailure.VisibilityUnsupported, error)
             else -> throw error
         }
     }

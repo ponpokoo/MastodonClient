@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,11 +76,15 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
             ?.size(256)?.allowHardware(false)?.build()
             ?: ImageRequest.Builder(context).data(avatarModel).size(256).allowHardware(false).build()
     }
+    val playbackDescription = mediaPlaybackStatus(playback, stringResource(R.string.media_audio))
+    val attachmentDescription = attachment.description?.takeIf(String::isNotBlank)
+        ?: stringResource(R.string.media_audio_attachment)
+    val seekDescription = stringResource(R.string.media_playback_position)
     Surface(modifier.fillMaxWidth().testTag("audio_attachment").then(playback.visibilityModifier)
-        .semantics { stateDescription = mediaPlaybackStatus(playback, "音声") },
+        .semantics { stateDescription = playbackDescription },
         shape = RoundedCornerShape(16.dp), color = background, contentColor = Color.White) {
         BoxWithConstraints(Modifier.fillMaxWidth()
-            .semantics { contentDescription = attachment.description?.takeIf(String::isNotBlank) ?: "添付音声" }) {
+            .semantics { contentDescription = attachmentDescription }) {
             // Combining heightIn and aspectRatio can centre a shorter layout inside the card.
             // Give the artwork and bottom controls the same actual height instead.
             val cardHeight = (maxWidth / 1.67f).coerceAtLeast(220.dp).coerceAtMost(maxHeight)
@@ -89,10 +95,10 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
                     AudioSkipButton(5, backwards = true, enabled = canSeek) { playback.skip(-5_000) }
                     Box(Modifier.size(avatarSize).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)),
                         contentAlignment = Alignment.Center) {
-                        if (artwork == null) Icon(Icons.Outlined.Person, contentDescription = "投稿者アイコンの代替表示",
+                        if (artwork == null) Icon(Icons.Outlined.Person, contentDescription = stringResource(R.string.media_audio_avatar_placeholder),
                             modifier = Modifier.size(56.dp).testTag("audio_avatar_placeholder"), tint = Color.White.copy(alpha = 0.6f))
                         if (!authorAvatarUrl.isNullOrBlank()) AsyncImage(
-                            model = avatarRequest, contentDescription = "音声の投稿者アイコン",
+                            model = avatarRequest, contentDescription = stringResource(R.string.media_audio_author_avatar),
                             modifier = Modifier.size(avatarSize).testTag("audio_author_avatar"), contentScale = ContentScale.Crop,
                             onSuccess = { artwork = it.result.image }, onError = { artwork = null },
                         )
@@ -100,7 +106,7 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
                         IconButton(onClick = playback::togglePlayback,
                             enabled = playback.url != null && playback.controlsEnabled,
                             modifier = Modifier.size(64.dp)) {
-                            MediaPlaybackIcon(playing = playback.requested, label = "音声")
+                            MediaPlaybackIcon(playing = playback.requested, label = stringResource(R.string.media_audio))
                         }
                     }
                     AudioSkipButton(10, backwards = false, enabled = canSeek) { playback.skip(10_000) }
@@ -113,7 +119,7 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
                             seekFraction = null
                         }, enabled = canSeek, trackOffset = 18.dp,
                         wavy = true, playing = playback.playing && seekFraction == null,
-                        modifier = Modifier.fillMaxWidth().testTag("media_seek").semantics { contentDescription = "再生位置" },
+                        modifier = Modifier.fillMaxWidth().testTag("media_seek").semantics { contentDescription = seekDescription },
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically) {
@@ -124,10 +130,10 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             )
                             if (playback.failed || playback.url == null) {
-                                Text(mediaPlaybackStatus(playback, "音声"), style = MaterialTheme.typography.labelSmall)
+                                Text(mediaPlaybackStatus(playback, stringResource(R.string.media_audio)), style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        MediaVolumeControl(playback, background, label = "音声", popupTag = "audio_volume_popup")
+                        MediaVolumeControl(playback, background, label = stringResource(R.string.media_audio), popupTag = "audio_volume_popup")
                     }
                 }
             }

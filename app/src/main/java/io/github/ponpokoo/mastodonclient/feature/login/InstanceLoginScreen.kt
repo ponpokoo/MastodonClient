@@ -166,7 +166,7 @@ internal fun InstanceLoginContent(
                 TopAppBar(
                     expandedHeight = AppTopBarHeight,
                     colors = appTopBarColors(scrolled = false),
-                    title = { Text("アカウントを追加", style = MainTopBarTitleStyle) },
+                    title = { Text(stringResource(R.string.login_add_account), style = MainTopBarTitleStyle) },
                     navigationIcon = {
                         AppTopBarBackButton(
                             onClick = onBack,
@@ -195,19 +195,19 @@ internal fun InstanceLoginContent(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "利用しているサーバーのドメインを入力してください。",
+                    stringResource(R.string.login_server_prompt),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                 )
             } else {
                 Text(
-                    "ログイン",
+                    stringResource(R.string.login_title),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "利用しているサーバーのドメインを入力してください。",
+                    stringResource(R.string.login_server_prompt),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                 )
@@ -226,7 +226,7 @@ internal fun InstanceLoginContent(
                         .focusRequester(inputFocus)
                         .onFocusChanged { inputFocused = it.isFocused }
                         .testTag("instance_input"),
-                    label = { Text("サーバーのドメイン") },
+                    label = { Text(stringResource(R.string.login_server_domain)) },
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         unfocusedContainerColor = colors.surfaceContainerLow,
@@ -240,8 +240,10 @@ internal fun InstanceLoginContent(
                     ),
                     singleLine = true,
                     enabled = !inputLocked,
-                    isError = state.inputErrorMessage != null,
-                    supportingText = { Text(state.inputErrorMessage ?: "（https:// も入力できます）") },
+                    isError = state.inputErrorMessageRes != null,
+                    supportingText = {
+                        Text(stringResource(state.inputErrorMessageRes ?: R.string.login_server_domain_hint))
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri,
                         autoCorrectEnabled = false, imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { if (!inputLocked) primaryAction() }),
@@ -279,7 +281,10 @@ internal fun InstanceLoginContent(
                     ) {
                         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 6.dp)) {
                             Text(
-                                text = "${instance.title?.takeIf { it.isNotBlank() } ?: instance.host} に接続できました。",
+                                text = stringResource(
+                                    R.string.login_server_connected,
+                                    instance.title?.takeIf { it.isNotBlank() } ?: instance.host,
+                                ),
                                 modifier = Modifier.testTag("instance_success"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
@@ -300,7 +305,7 @@ internal fun InstanceLoginContent(
                                 ),
                                 modifier = Modifier.align(Alignment.End).testTag("change_instance"),
                                 enabled = !state.isLoading,
-                            ) { Text("サーバーを変更") }
+                            ) { Text(stringResource(R.string.login_change_server)) }
                         }
                     }
                 }
@@ -318,22 +323,23 @@ internal fun InstanceLoginContent(
                         modifier = Modifier.size(20.dp), strokeWidth = 2.dp,
                         color = colors.onPrimary,
                     )
+                    val actionLabel = when (state.operation) {
+                        LoginOperation.Discover -> R.string.login_checking_server
+                        LoginOperation.PrepareAuthorization -> R.string.login_preparing_authorization
+                        LoginOperation.CompleteAuthorization -> R.string.login_completing_authorization
+                        LoginOperation.Logout -> R.string.login_processing
+                        null -> if (state.instance == null) R.string.login_check_connection else R.string.login_open_browser
+                    }
                     Text(
-                        when (state.operation) {
-                            LoginOperation.Discover -> "サーバーを確認中…"
-                            LoginOperation.PrepareAuthorization -> "ログインを準備中…"
-                            LoginOperation.CompleteAuthorization -> "ログイン処理中…"
-                            LoginOperation.Logout -> "処理中…"
-                            null -> if (state.instance == null) "接続を確認" else "ブラウザーでログイン"
-                        },
+                        stringResource(actionLabel),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
-            state.errorMessage?.let { message ->
+            state.errorMessageRes?.let { messageRes ->
                 Spacer(Modifier.height(12.dp))
-                Text(message, color = colors.error, modifier = Modifier.testTag("login_error"))
+                Text(stringResource(messageRes), color = colors.error, modifier = Modifier.testTag("login_error"))
             }
         }
     }

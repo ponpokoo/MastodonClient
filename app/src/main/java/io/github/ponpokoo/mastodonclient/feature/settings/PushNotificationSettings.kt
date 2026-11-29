@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.domain.repository.PushControlMessage
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,15 +29,16 @@ internal fun PushNotificationSettings(viewModel: PushSettingsViewModel, sessions
         pendingPermission = null
     }
     Column(Modifier.fillMaxWidth().padding(20.dp).testTag("push_settings")) {
-        Text("プッシュ通知", style = MaterialTheme.typography.titleMedium)
-        Text("アプリを表示していない間も通知を受信します。ストリーミングがオフでも動作します。", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_push_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_push_description), style = MaterialTheme.typography.bodySmall)
         if (busy) Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             AppLoadingIndicator(size = 28.dp, strokeWidth = 2.5.dp, wavelength = 10.dp)
             Spacer(Modifier.width(8.dp))
-            Text("処理中…", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.login_processing), style = MaterialTheme.typography.bodySmall)
         }
         sessions.forEach { session ->
             val state = states[session.sessionId] ?: PushControlState()
+            val accountDescription = stringResource(R.string.settings_push_account_description, session.username)
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("@${session.username}")
@@ -48,25 +52,32 @@ internal fun PushNotificationSettings(viewModel: PushSettingsViewModel, sessions
                 },
                     enabled = !busy && state.status !in setOf(PushControlStatus.REGISTERING, PushControlStatus.REMOVING) &&
                         (state.status != PushControlStatus.PREPARING || state.enabled),
-                    modifier = Modifier.testTag("push_switch_${session.sessionId}").semantics { contentDescription = "@${session.username} のリアルタイム通知" })
+                    modifier = Modifier.testTag("push_switch_${session.sessionId}").semantics { contentDescription = accountDescription })
             }
-            Text(state.message ?: when (state.status) {
-                PushControlStatus.PREPARING -> "準備中：通知サービスへの接続設定が完了していません。"
-                PushControlStatus.OFF -> "オフ"
-                PushControlStatus.NEEDS_AUTH -> "通知の権限を取得するため、再認証が必要です。"
-                PushControlStatus.REGISTERING -> "登録中…"
-                PushControlStatus.ACTIVE -> "有効（端末の通知許可に従います）"
-                PushControlStatus.REMOVING -> "解除待ち"
-                PushControlStatus.ERROR -> "登録できませんでした。再試行してください。"
+            val overrideMessage = when (state.message) {
+                PushControlMessage.CleanupPending -> R.string.settings_push_cleanup_pending
+                PushControlMessage.RefreshFailed -> R.string.settings_push_refresh_failed
+                PushControlMessage.WaitingForService -> R.string.settings_push_waiting_for_service
+                PushControlMessage.RegistrationFailed -> R.string.settings_push_register_failed
+                null -> null
+            }
+            Text(overrideMessage?.let { stringResource(it) } ?: when (state.status) {
+                PushControlStatus.PREPARING -> stringResource(R.string.settings_push_preparing)
+                PushControlStatus.OFF -> stringResource(R.string.settings_push_off)
+                PushControlStatus.NEEDS_AUTH -> stringResource(R.string.settings_push_needs_auth)
+                PushControlStatus.REGISTERING -> stringResource(R.string.settings_push_registering)
+                PushControlStatus.ACTIVE -> stringResource(R.string.settings_push_active)
+                PushControlStatus.REMOVING -> stringResource(R.string.settings_push_removing)
+                PushControlStatus.ERROR -> stringResource(R.string.settings_push_registration_failed)
             }, style = MaterialTheme.typography.bodySmall)
-            if (state.status == PushControlStatus.NEEDS_AUTH) TextButton(onClick = { viewModel.authorize(session.sessionId) }, enabled = !busy) { Text("再認証する") }
-            if (state.status in setOf(PushControlStatus.ERROR, PushControlStatus.REMOVING)) TextButton(onClick = viewModel::retry) { Text("再試行") }
+            if (state.status == PushControlStatus.NEEDS_AUTH) TextButton(onClick = { viewModel.authorize(session.sessionId) }, enabled = !busy) { Text(stringResource(R.string.settings_push_reauthorize)) }
+            if (state.status in setOf(PushControlStatus.ERROR, PushControlStatus.REMOVING)) TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
         }
         // Includes cleanup of accounts already logged out, without retaining their profile in UI.
         if (states.any { (id, value) -> sessions.none { it.sessionId == id } && value.status == PushControlStatus.REMOVING }) {
-            Text("ログアウト済みアカウントの通知は解除待ちです。", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = viewModel::retry) { Text("解除を再試行") }
+            Text(stringResource(R.string.settings_push_signed_out_removing), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.settings_push_retry_removal)) }
         }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = viewModel::retry) { Text("再試行") } }
+        error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error); TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) } }
     }
 }

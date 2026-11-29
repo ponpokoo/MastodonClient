@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
+import io.github.ponpokoo.mastodonclient.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,19 +27,22 @@ import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.navigation.animatedScreen
 import io.github.ponpokoo.mastodonclient.navigation.ScreenNavHost
 
-internal enum class SettingsPage(val title: String, val description: String) {
-    Root("設定", ""),
-    Appearance("外観", "ライト・ダーク・端末のテーマ"),
-    Timeline("タイムライン表示", "文字・アイコン・操作の並びとプレビュー"),
-    Media("メディア", "GIF・動画の自動再生"),
-    Connection("タイムラインと通信", "ストリーミング・更新時の動作"),
-    Notifications("通知", "通知の受け取り方・Android通知の表示"),
-    Composer("投稿", "公開範囲・ALT確認・ボタンの並び"),
-    Moderation("ミュート・ブロックの管理", "ワードミュート・ミュート中・ブロック中・サーバーのフィルター"),
-    Accounts("アカウント管理", "登録済みアカウント・並び替え・追加・削除"),
-    Storage("ストレージ", "画像キャッシュの削除"),
-    About("このアプリについて", "バージョン・ライセンス・プライバシーポリシー"),
-    Licenses("ライセンス", ""),
+internal enum class SettingsPage(
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int? = null,
+) {
+    Root(R.string.settings_root_title),
+    Appearance(R.string.settings_appearance_title, R.string.settings_appearance_description),
+    Timeline(R.string.settings_timeline_title, R.string.settings_timeline_description),
+    Media(R.string.settings_media_title, R.string.settings_media_description),
+    Connection(R.string.settings_connection_title, R.string.settings_connection_description),
+    Notifications(R.string.settings_notifications_title, R.string.settings_notifications_description),
+    Composer(R.string.settings_composer_title, R.string.settings_composer_description),
+    Moderation(R.string.settings_moderation_title, R.string.settings_moderation_description),
+    Accounts(R.string.settings_accounts_title, R.string.settings_accounts_description),
+    Storage(R.string.settings_storage_title, R.string.settings_storage_description),
+    About(R.string.settings_about_title, R.string.settings_about_description),
+    Licenses(R.string.settings_licenses_title),
 }
 
 @Composable
@@ -114,9 +120,9 @@ internal fun CacheSettings(viewModel: SettingsMaintenanceViewModel) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     val pillShapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp))
     Column(Modifier.padding(20.dp)) {
-        Text("画像キャッシュ", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_storage_cache_title), style = MaterialTheme.typography.titleMedium)
         Text(
-            "読み込んだ画像の一時データを削除します。アカウント・設定・下書きは保持されます。画像は表示時に再取得します。",
+            stringResource(R.string.settings_storage_cache_description),
             Modifier.padding(vertical = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -133,22 +139,22 @@ internal fun CacheSettings(viewModel: SettingsMaintenanceViewModel) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(if (state.isClearing) "削除中…" else "キャッシュを削除")
+            Text(if (state.isClearing) stringResource(R.string.settings_storage_clearing) else stringResource(R.string.settings_storage_clear_cache))
         }
-        state.message?.let { Text(it, Modifier.padding(top = 12.dp)) }
+        state.messageRes?.let { Text(stringResource(it), Modifier.padding(top = 12.dp)) }
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("画像キャッシュを削除") },
-            text = { Text("画像キャッシュを削除しますか？アカウント・設定・下書きは削除されません。画像の再取得には通信が発生します。") },
+            title = { Text(stringResource(R.string.settings_storage_clear_cache_title)) },
+            text = { Text(stringResource(R.string.settings_storage_clear_cache_confirmation)) },
             confirmButton = {
                 DestructiveConfirmButton(
-                    text = "削除",
+                    text = stringResource(R.string.action_delete),
                     onClick = { confirm = false; viewModel.clearCache() },
                 )
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("キャンセル") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

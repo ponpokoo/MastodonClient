@@ -78,20 +78,24 @@ class ComposePostingCloseDeviceTest {
                 else Text("Composer closed")
             }
         }
-        rule.waitUntil(5_000) { !model.uiState.value.isLoading }
+        rule.waitUntil(5_000) {
+            val state = model.uiState.value
+            state.selectedSession != null && !state.isLoading && (!editing || state.text == "before edit")
+        }
         rule.onNodeWithTag("compose_text").performTextReplacement("keep this input")
     }
 
     private fun startSending() {
-        rule.onNodeWithTag("compose_submit").performClick()
+        rule.waitUntil(5_000) { model.uiState.value.canSubmit }
+        rule.onNodeWithTag("compose_submit").assertIsEnabled().performClick()
         rule.waitUntil(5_000) { requests.get() == 1 }
-        rule.onNodeWithContentDescription("閉じる").assertIsNotEnabled()
+        rule.onNodeWithContentDescription(appString(R.string.action_close)).assertIsNotEnabled()
     }
 
     private fun attemptCloseWhileSending() {
         val handle = rule.onNodeWithTag("compose_dismiss_handle")
         val before = handle.fetchSemanticsNode().boundsInRoot.top
-        rule.onNodeWithContentDescription("閉じる").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.action_close)).performClick()
         rule.runOnIdle { rule.activity.onBackPressedDispatcher.onBackPressed() }
         handle.performTouchInput {
             swipe(Offset(centerX, centerY), Offset(centerX, centerY + 600f), 300)
@@ -131,7 +135,7 @@ class ComposePostingCloseDeviceTest {
             rule.waitUntil(5_000) { !model.uiState.value.isPosting }
             rule.onNodeWithTag("compose_text").assertTextContains("keep this input")
             rule.onNodeWithText("Simulated send failure").performScrollTo().assertIsDisplayed()
-            rule.onNodeWithContentDescription("閉じる").assertIsEnabled().performClick()
+            rule.onNodeWithContentDescription(appString(R.string.action_close)).assertIsEnabled().performClick()
             rule.onNodeWithText("Composer closed").assertIsDisplayed()
             rule.runOnIdle {
                 assertEquals(1, manualCloses)

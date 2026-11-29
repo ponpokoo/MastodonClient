@@ -1,5 +1,11 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
+import io.github.ponpokoo.mastodonclient.domain.model.HomeTimelineLoadFailure
+import io.github.ponpokoo.mastodonclient.domain.model.HomeTimelineLoadException
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.RequestFailure
 import io.github.ponpokoo.mastodonclient.domain.model.requestFailure
 import io.github.ponpokoo.mastodonclient.domain.model.requiresAuthentication
@@ -42,11 +48,11 @@ data class TimelineUiState(
     val isLoadingMore: Boolean = false,
     val endReached: Boolean = false,
     val nextMaxId: String? = null,
-    val errorMessage: String? = null,
+    val errorMessage: UiMessage? = null,
     val announcements: List<ServerAnnouncement> = emptyList(),
     val announcementsVisible: Boolean = false,
     val isLoadingAnnouncements: Boolean = false,
-    val announcementsError: String? = null,
+    val announcementsError: UiMessage? = null,
     val refreshNewStatusCount: Int? = null,
     val selectedFeed: TimelineFeed = TimelineFeed.Home,
     val unseenStreamIds: Set<String> = emptySet(),
@@ -62,7 +68,7 @@ data class TimelineUiState(
     val homeIndex: HomeTimelineIndex? = null,
     val loadingGapId: String? = null,
     val automaticGapCheck: HomeTimelineGap? = null,
-    val gapErrors: Map<String, String> = emptyMap(),
+    val gapErrors: Map<String, UiMessage> = emptyMap(),
 ) {
     val pendingNewStatusIds: Set<String> get() = unseenStreamIds + unseenRefreshIds
     val hasUnreadAnnouncements: Boolean get() = announcements.any { it.read == false }
@@ -144,7 +150,7 @@ class TimelineViewModel(
                         nextMaxId = page.nextMaxId, endReached = page.endReached, loadingGapId = null) }
                 }.onFailure { error ->
                     _uiState.update { it.copy(loadingGapId = null, gapErrors = it.gapErrors +
-                        (beforeId to (error.message ?: "読み込めませんでした。再試行してください。"))) }
+                        (beforeId to error.timelineMessage(R.string.timeline_gap_load_failed))) }
                 }
         }
     }
@@ -380,7 +386,7 @@ class TimelineViewModel(
                         it.copy(
                             isLoadingAnnouncements = false,
                             announcementsError = if (manual || it.announcementsVisible)
-                                error.message ?: "お知らせを取得できませんでした" else null,
+                                error.messageOrResource(messageResource(R.string.timeline_announcements_load_failed)) else null,
                         )
                     }
                 }
@@ -638,7 +644,7 @@ class TimelineViewModel(
             if (automatic && !timelineRepository.isNetworkAvailable()) {
                 _uiState.update { it.copy(isShowingSavedStatuses = it.statuses.isNotEmpty()) }
                 return cached?.let { Result.success(applyPending(it)) }
-                    ?: Result.failure(java.io.IOException("通信できません。接続後に再試行してください。"))
+                    ?: Result.failure(HomeTimelineLoadException(HomeTimelineLoadFailure.Offline))
             }
             val result = (if (gap != null) requestGapPage(snapshot, feed, gap, limit)
                 else timelineRepository.getTimeline(session, feed, maxId, limit)).forSession(snapshot)
@@ -646,7 +652,7 @@ class TimelineViewModel(
                 blockedAutomaticCursor = null
                 val page = result.getOrThrow()
                 if (keepsHomePosition) {
-                    if (page.homeIndex?.partial == true) return Result.failure(java.io.IOException("ホームを準備中です。再試行してください。"))
+                    if (page.homeIndex?.partial == true) return Result.failure(HomeTimelineLoadException(HomeTimelineLoadFailure.Partial))
                     var previous = homeWindow()
                     if (anchorId != null && maxId != null && maxId !in previous.homeIndex().ids && previous.homeIndex().ids.isNotEmpty())
                         previous = previous.copy(homeIndex = previous.homeIndex().copy(ids = listOf(maxId) + previous.homeIndex().ids))
@@ -829,9 +835,9 @@ class TimelineViewModel(
         automatic: Boolean = false,
     ) {
         val message = when (error.requestFailure) {
-            RequestFailure.Unauthorized -> "ログインの有効期限が切れました。ログインし直してください。"
-            RequestFailure.RateLimited -> "サーバーへのアクセス回数の上限に達しました。"
-            else -> error.message ?: "ホームタイムラインを取得できませんでした。"
+            RequestFailure.Unauthorized -> messageResource(R.string.timeline_auth_expired)
+            RequestFailure.RateLimited -> messageResource(R.string.timeline_rate_limited)
+            else -> error.timelineMessage(R.string.timeline_home_load_failed)
         }
         _uiState.update {
             it.copy(
@@ -845,6 +851,14 @@ class TimelineViewModel(
     }
 
 }
+
+private fun Throwable.timelineMessage(@androidx.annotation.StringRes fallback: Int): UiMessage =
+    if (this is HomeTimelineLoadException) messageResource(when (failure) {
+        HomeTimelineLoadFailure.Offline -> R.string.timeline_home_offline
+        HomeTimelineLoadFailure.Partial -> R.string.timeline_home_partial
+        HomeTimelineLoadFailure.Preparing -> R.string.timeline_home_preparing
+        HomeTimelineLoadFailure.EmptyResponse -> R.string.timeline_home_empty_response
+    }) else messageOrResource(messageResource(fallback))
 
 private fun TimelineStatus.isActivityBy(accountId: String?): Boolean =
     accountId != null && (boostedBy ?: author).id == accountId

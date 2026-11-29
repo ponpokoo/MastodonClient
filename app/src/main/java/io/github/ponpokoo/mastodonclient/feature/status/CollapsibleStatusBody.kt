@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.status
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,6 +86,7 @@ internal fun CollapsibleStatusBody(
             val interaction = remember { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
             val focused by interaction.collectIsFocusedAsState()
+            val bodyState = stringResource(if (expanded) R.string.post_body_expanded else R.string.post_body_collapsed)
             Box(
                 modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
                     .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
@@ -95,12 +98,12 @@ internal fun CollapsibleStatusBody(
                         }
                     }
                     .testTag("status_body_toggle").semantics {
-                        stateDescription = if (expanded) "本文を展開中" else "本文を省略中"
+                        stateDescription = bodyState
                     }.padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (expanded) "閉じる" else "続きを読む",
+                    if (expanded) stringResource(R.string.action_close) else stringResource(R.string.post_body_read_more),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.background(

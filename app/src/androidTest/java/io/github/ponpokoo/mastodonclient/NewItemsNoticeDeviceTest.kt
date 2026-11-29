@@ -48,7 +48,8 @@ class NewItemsNoticeDeviceTest {
         }
         compose.runOnIdle { state.updateNotificationCount(setOf("new")) }
         compose.mainClock.advanceTimeBy(300)
-        compose.onNodeWithText("新着1件").assertExists()
+        val new1 = appQuantityString(R.plurals.timeline_new_items_notice, 1, 1)
+        compose.onNodeWithText(new1).assertExists()
         compose.runOnIdle {
             state.updateNotificationCount(emptySet())
             visible.value = false
@@ -56,7 +57,7 @@ class NewItemsNoticeDeviceTest {
         compose.mainClock.advanceTimeBy(1_800)
         compose.runOnIdle { assertNull(state.notice); visible.value = true }
         compose.mainClock.advanceTimeBy(240)
-        compose.onNodeWithText("新着1件").assertDoesNotExist()
+        compose.onNodeWithText(new1).assertDoesNotExist()
     }
 
     @Test fun recreatedNotificationReceiptKeepsItsOriginalExpiryAfterAcknowledgement() {
@@ -73,11 +74,12 @@ class NewItemsNoticeDeviceTest {
             }
         }
         compose.mainClock.advanceTimeBy(850)
-        compose.onNodeWithText("新着1件").assertExists()
+        val new1 = appQuantityString(R.plurals.timeline_new_items_notice, 1, 1)
+        compose.onNodeWithText(new1).assertExists()
         compose.runOnIdle { pending.value = emptySet() }
         restoration.emulateSavedInstanceStateRestore()
-        compose.mainClock.advanceTimeBy(1_200)
-        compose.onNodeWithText("新着1件").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(1_300)
+        compose.onNodeWithText(new1).assertDoesNotExist()
     }
 
     @Test fun pendingCountStaysFixedAndDisappearsOnlyAfterArrival() {
@@ -92,15 +94,16 @@ class NewItemsNoticeDeviceTest {
         }
         compose.runOnIdle { state.update(6, false) }
         compose.mainClock.advanceTimeBy(240)
-        compose.onNodeWithText("↑ 新着6件").assertHasClickAction().performClick()
+        val above6 = appQuantityString(R.plurals.timeline_new_items_above_notice, 6, 6)
+        compose.onNodeWithText(above6).assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, clicks); state.update(9, false) }
         compose.mainClock.advanceTimeBy(2_000)
-        compose.onNodeWithText("↑ 新着6件").assertExists()
+        compose.onNodeWithText(above6).assertExists()
         compose.runOnIdle { state.update(0, true) }
         compose.mainClock.advanceTimeBy(400)
-        compose.onNodeWithText("↑ 新着6件").assertExists()
+        compose.onNodeWithText(above6).assertExists()
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("↑ 新着6件").assertDoesNotExist()
+        compose.onNodeWithText(above6).assertDoesNotExist()
     }
 
     @Test fun atTopNoticeLastsForItsOwnTimerWhenAnotherResultArrives() {
@@ -114,12 +117,13 @@ class NewItemsNoticeDeviceTest {
         }
         compose.runOnIdle { state.update(0, true, resultKey = 1, resultCount = 2) }
         compose.mainClock.advanceTimeBy(1_600)
-        compose.onNodeWithText("新着2件").assertExists()
+        compose.onNodeWithText(appQuantityString(R.plurals.timeline_new_items_notice, 2, 2)).assertExists()
         compose.runOnIdle { state.update(0, true, resultKey = 2, resultCount = 3) }
         compose.mainClock.advanceTimeBy(1_600)
-        compose.onNodeWithText("新着3件").assertExists()
+        val new3 = appQuantityString(R.plurals.timeline_new_items_notice, 3, 3)
+        compose.onNodeWithText(new3).assertExists()
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("新着3件").assertDoesNotExist()
+        compose.onNodeWithText(new3).assertDoesNotExist()
     }
 
     @Test fun errorAndPendingNoticeAreBothVisibleAndNoticeRemainsActionable() {
@@ -138,11 +142,12 @@ class NewItemsNoticeDeviceTest {
             LaunchedEffect(pending.value) { state.update(pending.value, false) }
             MaterialTheme { TimelineNoticeStack(state.notice, SnackbarHostState(), {}) }
         }
-        compose.onNodeWithText("↑ 新着6件").assertExists()
+        val above6 = appQuantityString(R.plurals.timeline_new_items_above_notice, 6, 6)
+        compose.onNodeWithText(above6).assertExists()
         compose.runOnIdle { pending.value = 9 }
         restoration.emulateSavedInstanceStateRestore()
-        compose.onNodeWithText("↑ 新着6件").assertExists()
-        compose.onNodeWithText("↑ 新着9件").assertDoesNotExist()
+        compose.onNodeWithText(above6).assertExists()
+        compose.onNodeWithText(appQuantityString(R.plurals.timeline_new_items_above_notice, 9, 9)).assertDoesNotExist()
     }
 
     private fun errorScenario(dark: Boolean) {
@@ -158,13 +163,14 @@ class NewItemsNoticeDeviceTest {
             }
         }
         val error = compose.onNodeWithText("更新に失敗しました").fetchSemanticsNode().boundsInRoot
-        val notice = compose.onNodeWithText("↑ 新着3件").fetchSemanticsNode().boundsInRoot
+        val above3 = appQuantityString(R.plurals.timeline_new_items_above_notice, 3, 3)
+        val notice = compose.onNodeWithText(above3).fetchSemanticsNode().boundsInRoot
         assertTrue(error.bottom < notice.top)
         val screenshot = compose.onRoot().captureToImage().asAndroidBitmap()
         val output = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),
             "new-items-notice-${if (dark) "dark" else "light"}.png")
         output.outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        compose.onNodeWithText("↑ 新着3件").performClick()
+        compose.onNodeWithText(above3).performClick()
         compose.runOnIdle { assertTrue(clicked) }
     }
 }

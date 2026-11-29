@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerSheetMotion
 import io.github.ponpokoo.mastodonclient.feature.timeline.components.DraggableComposeFab
 import io.github.ponpokoo.mastodonclient.core.preferences.FabPositionStore
@@ -120,6 +123,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -211,11 +215,13 @@ fun HomeTimelineScreen(
     val actionsState by actionsViewModel.uiState.collectAsStateWithLifecycle()
     val moderationMenu by actionsViewModel.moderationMenuState.collectAsStateWithLifecycle()
     val snackbarHostState = remember(mainState.session?.sessionId) { SnackbarHostState() }
-    LaunchedEffect(exploreState.actionMessage) {
-        exploreState.actionMessage?.let { snackbarHostState.showTwoSecondSnackbar(it); searchViewModel.consumeExploreMessage() }
+    val exploreActionMessage = exploreState.actionMessage?.resolve()
+    LaunchedEffect(exploreActionMessage) {
+        exploreActionMessage?.let { snackbarHostState.showTwoSecondSnackbar(it); searchViewModel.consumeExploreMessage() }
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val preferencesStore = remember(context) { UserPreferencesStore(context) }
     val allNotificationRows = rememberNotificationDisplayRows(
         notificationsState.notifications,
@@ -453,11 +459,11 @@ fun HomeTimelineScreen(
         if (mainState.requiresLogin) onLoggedOut()
     }
     LaunchedEffect(mainState.errorMessage) {
-        mainState.errorMessage?.let { snackbarHostState.showTwoSecondSnackbar(it) }
+        mainState.errorMessage?.let { snackbarHostState.showTwoSecondSnackbar(it.resolve(resources)) }
     }
     LaunchedEffect(state.errorMessage, state.statuses.isNotEmpty()) {
         if (state.statuses.isNotEmpty()) {
-            state.errorMessage?.let { snackbarHostState.showTwoSecondSnackbar(it) }
+            state.errorMessage?.let { snackbarHostState.showTwoSecondSnackbar(it.resolve(resources)) }
         }
     }
     LaunchedEffect(homeAtTop, state.pendingNewStatusIds, state.selectedFeed, mainState.session?.sessionId) {
@@ -487,7 +493,7 @@ fun HomeTimelineScreen(
     }
     LaunchedEffect(actionsState.actionMessage) {
         actionsState.actionMessage?.let {
-            snackbarHostState.showTwoSecondSnackbar(it)
+            snackbarHostState.showTwoSecondSnackbar(it.resolve(resources))
             actionsViewModel.consumeActionMessage()
         }
     }
@@ -582,7 +588,7 @@ fun HomeTimelineScreen(
                         .onSizeChanged { topBarHeights[destination] = it.height },
                     scrollBehavior = scrollBehaviors[destination.ordinal],
                     colors = appTopBarColors(scrolled = topBarScrolled),
-                    title = { Text(destination.label, style = MainTopBarTitleStyle) },
+                    title = { Text(stringResource(destination.labelRes), style = MainTopBarTitleStyle) },
                     actions = {
                         if (destination == MainDestination.Notifications) NotificationDisplaySettings(
                             grouped = mainState.preferences.groupNotifications,
@@ -699,7 +705,7 @@ fun HomeTimelineScreen(
                     onVotePoll = actionsViewModel::votePoll,
                     onMoreClick = openStatusMenu,
                     onUnavailableAction = { label ->
-                        scope.launch { snackbarHostState.showTwoSecondSnackbar("${label}は現在利用できません") }
+                        scope.launch { snackbarHostState.showTwoSecondSnackbar(resources.getString(R.string.timeline_action_unavailable, label)) }
                     },
                     preferences = mainState.preferences,
                 )
@@ -894,7 +900,7 @@ fun HomeTimelineScreen(
         AnnouncementsSheet(
             announcements = state.announcements,
             isLoading = state.isLoadingAnnouncements,
-            errorMessage = state.announcementsError,
+            errorMessage = state.announcementsError?.resolve(),
             onRetry = viewModel::showAnnouncements,
             onDismiss = viewModel::dismissAnnouncements,
             onOpenLink = onOpenLink,
@@ -974,9 +980,9 @@ internal fun TimelineTopBar(
                 ) {
                     Text(
                         when (selectedFeed) {
-                            TimelineFeed.Home -> "ホーム"
-                            TimelineFeed.Local -> "ローカル"
-                            TimelineFeed.Federated -> "連合"
+                            TimelineFeed.Home -> stringResource(R.string.navigation_home)
+                            TimelineFeed.Local -> stringResource(R.string.timeline_feed_local)
+                            TimelineFeed.Federated -> stringResource(R.string.timeline_feed_federated)
                         },
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 18.sp,
@@ -991,7 +997,7 @@ internal fun TimelineTopBar(
                     )
                     Icon(
                         Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = "フィードを切り替える",
+                        contentDescription = stringResource(R.string.timeline_switch_feed),
                         modifier = Modifier.size(20.dp).graphicsLayer {
                             rotationZ = chevronRotation
                         },
@@ -1001,9 +1007,9 @@ internal fun TimelineTopBar(
                     TimelineFeed.entries.forEach { feed ->
                         AppDropdownMenuItem(
                             label = when (feed) {
-                                TimelineFeed.Home -> "ホーム"
-                                TimelineFeed.Local -> "ローカル"
-                                TimelineFeed.Federated -> "連合"
+                                TimelineFeed.Home -> stringResource(R.string.navigation_home)
+                                TimelineFeed.Local -> stringResource(R.string.timeline_feed_local)
+                                TimelineFeed.Federated -> stringResource(R.string.timeline_feed_federated)
                             },
                             isSelected = feed == selectedFeed,
                             onClick = {
@@ -1022,7 +1028,7 @@ internal fun TimelineTopBar(
                     identity = listOf(activeSession?.sessionId, activeSession?.instanceUrl,
                         activeSession?.accountId, "timeline-account-switcher"),
                     retainPreviousImage = true,
-                    contentDescription = "アカウントを切り替える",
+                    contentDescription = stringResource(R.string.account_switch_title),
                     modifier = Modifier.size(36.dp).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface),
                     contentScale = ContentScale.Crop,
@@ -1035,18 +1041,18 @@ internal fun TimelineTopBar(
                     Icon(
                         Icons.Outlined.Campaign,
                         contentDescription = if (hasUnreadAnnouncements)
-                            "サーバーからのお知らせ（未読あり）" else "サーバーからのお知らせ",
+                            stringResource(R.string.timeline_announcements_unread) else stringResource(R.string.timeline_announcements_title),
                         modifier = Modifier.testTag("server_announcements"),
                     )
                 }
             }
-            AppTopBarIconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = "設定") }
+            AppTopBarIconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_root_title)) }
         },
     )
 
     if (accountDialogOpen) {
         AccountSwitchDialog(
-            title = "アカウントを切り替える",
+            title = stringResource(R.string.account_switch_title),
             sessions = sessions,
             selectedSessionId = activeSession?.sessionId,
             onSelected = { sessionId ->
@@ -1082,7 +1088,7 @@ private fun AnnouncementsSheet(
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
-            "サーバーからのお知らせ",
+            stringResource(R.string.timeline_announcements_title),
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             style = MaterialTheme.typography.titleLarge,
         )
@@ -1096,10 +1102,10 @@ private fun AnnouncementsSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onRetry) { Text("再試行") }
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
             }
             announcements.isEmpty() -> Text(
-                "現在のお知らせはありません",
+                stringResource(R.string.timeline_announcements_empty),
                 modifier = Modifier.padding(20.dp, 20.dp, 20.dp, 48.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1196,14 +1202,14 @@ internal fun TimelineContent(
     when {
         state.isInitialLoading -> ListLoadingContent(Modifier.padding(padding))
         rows.isEmpty() && state.errorMessage != null -> CenteredMessage(padding) {
-            Text(state.errorMessage, color = MaterialTheme.colorScheme.error)
+            Text(state.errorMessage.resolve(), color = MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(12.dp))
-            TextButton(onClick = onRetry) { Text("再試行") }
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
         rows.isEmpty() -> CenteredMessage(padding) {
-            Text("投稿がありません")
+            Text(stringResource(R.string.timeline_home_empty))
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onRetry) { Text("再読み込み") }
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_reload)) }
         }
         else -> AppPullToRefreshBox(
             isRefreshing = state.isRefreshing,
@@ -1238,7 +1244,7 @@ internal fun TimelineContent(
                         TimelineGapRow(
                             loading = state.loadingGapId == row.gap.beforeId,
                             unavailable = row.gap.unavailable,
-                            error = state.gapErrors[row.gap.beforeId],
+                            error = state.gapErrors[row.gap.beforeId]?.resolve(),
                             enabled = !state.isRefreshing && !state.isHomeSyncing && state.loadingGapId == null,
                             onClick = { onLoadGap(row.gap.beforeId) },
                         )
@@ -1275,13 +1281,13 @@ internal fun TimelineContent(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TextButton(onClick = onRetry) { Text("続きを再試行") }
+                            TextButton(onClick = onRetry) { Text(stringResource(R.string.timeline_retry_pagination)) }
                         }
                     }
                 }
                 if (state.isShowingSavedStatuses) {
                     item(key = "home_cache_notice", contentType = "cache_notice") {
-                        Text("保存済みのタイムラインを表示しています",
+                        Text(stringResource(R.string.timeline_showing_saved_feed),
                             modifier = Modifier.fillMaxWidth().padding(12.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)

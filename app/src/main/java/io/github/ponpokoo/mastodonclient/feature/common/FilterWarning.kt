@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,12 +25,14 @@ internal fun FilterWarning(
         onToggle = onToggle,
         modifier = Modifier.testTag("filter_warning"),
         toggleModifier = Modifier.testTag("filter_reveal"),
-        showLabel = if (media) "メディアを表示" else "内容を表示",
-        hideLabel = if (media) "メディアを隠す" else "内容を隠す",
+        showLabel = if (media) stringResource(R.string.filter_warning_show_media) else stringResource(R.string.content_warning_show),
+        hideLabel = if (media) stringResource(R.string.filter_warning_hide_media) else stringResource(R.string.content_warning_hide),
         nested = nested,
     ) {
+        val untitled = stringResource(R.string.filter_warning_untitled)
+        val names = filters.joinToString(stringResource(R.string.filter_warning_separator)) { it.title.ifBlank { untitled } }
         Text(
-            "フィルター：" + filters.joinToString("、") { it.title.ifBlank { "名前なし" } },
+            stringResource(R.string.filter_warning_title, names),
             style = textStyle,
             fontWeight = FontWeight.SemiBold,
         )

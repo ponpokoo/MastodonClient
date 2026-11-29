@@ -69,7 +69,7 @@ class ComposeReferenceDeviceTest {
             show(reply = true)
             rule.onNodeWithTag("compose_text").performTextInput("comment")
             val text = model.uiState.value.text
-            rule.onNodeWithContentDescription("返信を解除").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_remove_reply)).performClick()
             rule.onNodeWithText("Target body").assertDoesNotExist()
             rule.runOnIdle {
                 assertEquals(text, model.uiState.value.text)
@@ -88,20 +88,20 @@ class ComposeReferenceDeviceTest {
             val input = rule.onNodeWithTag("compose_text")
             val submit = rule.onNodeWithTag("compose_submit")
             input.performTextReplacement("返信の本文")
-            rule.onNodeWithText("返信先の投稿").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.compose_reply_source)).assertIsDisplayed()
             submit.assertIsNotEnabled()
 
             rule.runOnIdle { pending.complete(Result.failure(IllegalStateException("offline fixture"))) }
-            rule.onNodeWithText("取得失敗").assertIsDisplayed()
-            rule.onNodeWithText("返信先の投稿").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.compose_reference_fetch_failed)).assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.compose_reply_source)).assertDoesNotExist()
             rule.onNodeWithText("offline fixture").assertDoesNotExist()
-            rule.onAllNodesWithText("再取得", substring = true).assertCountEquals(0)
-            rule.onAllNodesWithText("再試行", substring = true).assertCountEquals(0)
+            rule.onAllNodesWithText(appString(R.string.compose_reload_server_config)).assertCountEquals(0)
+            rule.onAllNodesWithText(appString(R.string.action_retry), substring = true).assertCountEquals(0)
             submit.assertIsNotEnabled()
             input.assertTextContains("返信の本文")
 
-            rule.onNodeWithContentDescription("返信を解除").performClick()
-            rule.onNodeWithText("取得失敗").assertDoesNotExist()
+            rule.onNodeWithContentDescription(appString(R.string.compose_remove_reply)).performClick()
+            rule.onNodeWithText(appString(R.string.compose_reference_fetch_failed)).assertDoesNotExist()
             submit.assertIsEnabled()
             input.assertTextContains("返信の本文")
         } finally {
@@ -115,7 +115,7 @@ class ComposeReferenceDeviceTest {
         try {
             show(quoteMode = QuoteMode.Native, pending = pending)
             rule.onNodeWithTag("compose_text").performTextInput("comment")
-            rule.onNodeWithContentDescription("引用を解除").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_remove_quote)).performClick()
             rule.runOnIdle {
                 assertNull(model.uiState.value.quoteStatusId)
                 assertFalse(model.uiState.value.quotingNative)
@@ -123,8 +123,8 @@ class ComposeReferenceDeviceTest {
             }
             rule.waitForIdle()
             rule.onNodeWithText("Target body").assertDoesNotExist()
-            rule.onNodeWithContentDescription("引用を解除").assertDoesNotExist()
-            rule.onNodeWithContentDescription("アンケートを追加").performScrollTo().performClick()
+            rule.onNodeWithContentDescription(appString(R.string.compose_remove_quote)).assertDoesNotExist()
+            rule.onNodeWithContentDescription(appString(R.string.compose_add_poll)).performScrollTo().performClick()
             rule.runOnIdle {
                 assertEquals("comment", model.uiState.value.text)
                 assertEquals(2, model.uiState.value.pollOptions.size)
@@ -140,7 +140,7 @@ class ComposeReferenceDeviceTest {
             show(quoteMode = QuoteMode.Link)
             rule.onNodeWithText("Target body").assertExists()
             rule.onNodeWithTag("compose_text").performTextReplacement("comment https://other.example/post")
-            rule.onNodeWithContentDescription("引用を解除").assertDoesNotExist()
+            rule.onNodeWithContentDescription(appString(R.string.compose_remove_quote)).assertDoesNotExist()
             rule.onNodeWithText("Target body").assertDoesNotExist()
             rule.runOnIdle {
                 assertEquals("comment https://other.example/post", model.uiState.value.text)

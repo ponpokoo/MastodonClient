@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
+import androidx.annotation.StringRes
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -58,6 +62,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,14 +72,14 @@ import io.github.ponpokoo.mastodonclient.core.preferences.BottomTabBarStyle
 import io.github.ponpokoo.mastodonclient.ui.theme.glassSurface
 
 internal enum class MainDestination(
-    val label: String,
+    @StringRes val labelRes: Int,
     val icon: ImageVector,
     val selectedIcon: ImageVector,
 ) {
-    Home("ホーム", Icons.Outlined.Home, Icons.Filled.Home),
-    Explore("探索", Icons.Outlined.Search, Icons.Filled.Search),
-    Notifications("通知", Icons.Outlined.NotificationsNone, Icons.Filled.Notifications),
-    Profile("プロフィール", Icons.Outlined.PersonOutline, Icons.Filled.Person),
+    Home(R.string.navigation_home, Icons.Outlined.Home, Icons.Filled.Home),
+    Explore(R.string.navigation_explore, Icons.Outlined.Search, Icons.Filled.Search),
+    Notifications(R.string.navigation_notifications, Icons.Outlined.NotificationsNone, Icons.Filled.Notifications),
+    Profile(R.string.navigation_profile, Icons.Outlined.PersonOutline, Icons.Filled.Person),
 }
 
 @Composable
@@ -158,10 +163,18 @@ private fun FullWidthMainTabBar(
                             item = item,
                             selected = isSelected,
                             unreadNotifications = unreadNotifications,
+                            iconModifier = Modifier.testTag("main_tab_${item.name.lowercase()}_icon"),
                         )
                     },
                     label = {
-                        Text(item.label, modifier = Modifier.padding(horizontal = 4.dp), textAlign = TextAlign.Center)
+                        Text(
+                            stringResource(item.labelRes),
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     },
                 )
             }
@@ -264,7 +277,7 @@ private fun FloatingMainTabBar(
                         )
                         .testTag("main_tab_${item.name.lowercase()}")
                     Column(
-                        modifier = itemModifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                        modifier = itemModifier.padding(horizontal = 2.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -276,7 +289,7 @@ private fun FloatingMainTabBar(
                             iconModifier = Modifier.size(22.dp),
                         )
                         Text(
-                            text = item.label,
+                            text = stringResource(item.labelRes),
                             modifier = Modifier.padding(top = 2.dp),
                             color = contentColor,
                             style = MaterialTheme.typography.labelSmall.copy(
@@ -285,6 +298,9 @@ private fun FloatingMainTabBar(
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             ),
                             textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -311,7 +327,11 @@ private fun MainTabIcon(
     }
     if (item == MainDestination.Notifications && unreadNotifications > 0) {
         val badgeText = if (unreadNotifications > 99) "99+" else unreadNotifications.toString()
-        val badgeDescription = if (unreadNotifications > 99) "未読通知99件以上" else "未読通知${unreadNotifications}件"
+        val badgeDescription = if (unreadNotifications > 99) {
+            stringResource(R.string.navigation_unread_notifications_over_limit)
+        } else {
+            pluralStringResource(R.plurals.navigation_unread_notifications, unreadNotifications, unreadNotifications)
+        }
         BadgedBox(
             badge = {
                 Badge(modifier = Modifier.clearAndSetSemantics { contentDescription = badgeDescription }) {

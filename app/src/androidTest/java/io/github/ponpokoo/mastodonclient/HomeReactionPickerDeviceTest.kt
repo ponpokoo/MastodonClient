@@ -73,7 +73,7 @@ class HomeReactionPickerDeviceTest {
                 }
             }
         }
-        rule.onNodeWithContentDescription("リアクション").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_reaction)).performClick()
         val sheet = rule.onNodeWithTag("reaction_picker_sheet")
         val header = rule.onNodeWithTag("reaction_picker_header")
         val list = rule.onNodeWithTag("reaction_emoji_list")
@@ -88,13 +88,13 @@ class HomeReactionPickerDeviceTest {
         rule.runOnIdle { assertEquals(null, selection) }
 
         // Reopening still allows category selection and sends the selected reaction.
-        rule.onNodeWithContentDescription("リアクション").performClick()
-        rule.onNodeWithContentDescription("カテゴリ：標準").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_reaction)).performClick()
+        rule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_standard))).performClick()
         rule.onNodeWithText("👍").performClick()
         sheet.assertDoesNotExist()
         rule.runOnIdle { assertEquals("👍", selection); home.value = false }
 
-        rule.onNodeWithContentDescription("リアクション").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_reaction)).performClick()
         val otherTop = sheet.fetchSemanticsNode().boundsInWindow.top
         list.performTouchInput { swipeDown() }
         assertEquals(otherTop, sheet.fetchSemanticsNode().boundsInWindow.top, 1f)

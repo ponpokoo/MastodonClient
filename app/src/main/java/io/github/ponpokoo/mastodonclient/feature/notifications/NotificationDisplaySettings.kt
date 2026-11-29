@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.notifications
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +43,7 @@ internal fun NotificationDisplaySettings(
     DisposableEffect(Unit) { onDispose { onMenuVisibilityChanged(false) } }
     Box {
         AppTopBarIconButton(onClick = { expanded = true }, modifier = Modifier.testTag("notification_display_settings")) {
-            Icon(Icons.Outlined.Tune, contentDescription = "通知メニュー")
+            Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.notifications_menu))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Row(
@@ -51,11 +53,11 @@ internal fun NotificationDisplaySettings(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("まとめて表示する", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.notifications_grouping), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = grouped, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
             }
             Text(
-                "すべてのアカウントで共通",
+                stringResource(R.string.notifications_grouping_shared),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -63,7 +65,7 @@ internal fun NotificationDisplaySettings(
             if (onOpenFollowRequests != null) {
                 HorizontalDivider()
                 DropdownMenuItem(
-                    text = { Text("フォローリクエスト") },
+                    text = { Text(stringResource(R.string.notifications_follow_requests_title)) },
                     onClick = { expanded = false; onOpenFollowRequests() },
                     modifier = Modifier.testTag("notification_follow_requests_menu"),
                 )

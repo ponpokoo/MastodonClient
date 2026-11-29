@@ -121,8 +121,8 @@ class SearchInputDeviceTest {
             SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")),
         )
         rule.onNodeWithTag("reaction_search_clear").assertDoesNotExist()
-        rule.onNodeWithTag("reaction_search").performTextInput("笑顔")
-        rule.onNodeWithTag("reaction_search").assertTextEquals("笑顔")
+        rule.onNodeWithTag("reaction_search").performTextInput(appString(R.string.emoji_name_smile))
+        rule.onNodeWithTag("reaction_search").assertTextEquals(appString(R.string.emoji_name_smile))
         rule.onNodeWithTag("reaction_search_clear").performClick()
         rule.onNodeWithText("😊").assertExists()
     }
@@ -142,7 +142,7 @@ class SearchInputDeviceTest {
         }
         waitForPickerKeyboard(false)
         val original = sheet.fetchSemanticsNode().boundsInWindow
-        rule.onNodeWithTag("reaction_search").performTextInput("笑顔")
+        rule.onNodeWithTag("reaction_search").performTextInput(appString(R.string.emoji_name_smile))
         waitForPickerKeyboard(true)
         rule.waitForIdle()
         var keyboardTop = 0f
@@ -175,7 +175,7 @@ class SearchInputDeviceTest {
             assertEquals(original.height, withKeyboard.height, 1f)
         }
         assertTrue(rule.onNodeWithTag("reaction_emoji_list").fetchSemanticsNode().boundsInWindow.height > 0f)
-        rule.onNodeWithContentDescription("カテゴリ：履歴").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_history))).performClick()
         val emptyCategory = sheet.fetchSemanticsNode().boundsInWindow
         assertEquals(withKeyboard.top, emptyCategory.top, 1f)
         assertEquals(withKeyboard.height, emptyCategory.height, 1f)
@@ -230,8 +230,8 @@ class SearchInputDeviceTest {
             val list = rule.onNodeWithTag("reaction_emoji_list").fetchSemanticsNode().boundsInWindow
             assertTrue("The emoji list $list must fit above the keyboard at $keyboardTop",
                 list.height > 0f && list.bottom <= keyboardTop + 1f)
-            search.performTextInput("笑顔")
-            search.assertTextEquals("笑顔")
+            search.performTextInput(appString(R.string.emoji_name_smile))
+            search.assertTextEquals(appString(R.string.emoji_name_smile))
             androidx.test.espresso.Espresso.pressBackUnconditionally()
             waitForPickerKeyboard(false)
             assertTrue("Hiding the keyboard must keep the sheet expanded",
@@ -317,7 +317,7 @@ class SearchInputDeviceTest {
             exploreState = ExploreUiState(selectedFeed = ExploreFeed.Followed,
                 tabs = mapOf(ExploreFeed.Followed to ExploreTabState(page = ExplorePage()))),
         ) } }
-        rule.onNodeWithText("タグを検索").performClick()
+        rule.onNodeWithText(appString(R.string.explore_find_tags)).performClick()
         rule.onNodeWithTag("search_input").assertIsFocused().performTextInput("写真")
         waitForKeyboard(true)
         rule.onNodeWithTag("search_target_hashtags").assertIsSelected()
@@ -326,7 +326,7 @@ class SearchInputDeviceTest {
         waitForKeyboard(false)
         rule.runOnIdle { assertEquals(1, searches); assertEquals(SearchTarget.Hashtags, state.value.selectedTarget) }
         rule.onNodeWithTag("search_back").performClick()
-        rule.onNodeWithText("タグを検索").performClick()
+        rule.onNodeWithText(appString(R.string.explore_find_tags)).performClick()
         rule.onNodeWithTag("search_input").assertIsFocused().performTextInput("館")
         waitForKeyboard(true)
         rule.runOnIdle { assertEquals("写真館", state.value.searchQuery) }

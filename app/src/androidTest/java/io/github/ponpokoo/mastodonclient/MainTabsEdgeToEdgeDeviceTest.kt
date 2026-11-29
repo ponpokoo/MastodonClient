@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -191,7 +190,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
     @Test fun reverseScrollRevealsBarAndHomeStateSurvivesAnotherTab() = withHome {
         val expanded = topBar().fetchSemanticsNode().boundsInRoot
         val navigation = nav().fetchSemanticsNode().boundsInRoot
-        val fab = rule.onNodeWithContentDescription("新規投稿").fetchSemanticsNode().boundsInRoot
+        val fab = rule.onNodeWithContentDescription(appString(R.string.compose_new_post)).fetchSemanticsNode().boundsInRoot
         val viewportBottom = list().fetchSemanticsNode().boundsInRoot.bottom
         savePreview("expanded")
         readOlderPosts()
@@ -201,7 +200,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
         nav().assertIsDisplayed()
         assertEquals("The footer must stay fixed while the header collapses", navigation,
             nav().fetchSemanticsNode().boundsInRoot)
-        assertEquals(fab, rule.onNodeWithContentDescription("新規投稿").fetchSemanticsNode().boundsInRoot)
+        assertEquals(fab, rule.onNodeWithContentDescription(appString(R.string.compose_new_post)).fetchSemanticsNode().boundsInRoot)
         assertEquals(viewportBottom, list().fetchSemanticsNode().boundsInRoot.bottom, 1f)
         savePreview("collapsed")
 
@@ -229,7 +228,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
 
         assertEquals(expanded.height, topBar().fetchSemanticsNode().boundsInRoot.height, 1f)
         rule.onNodeWithTag("feed_selector").performClick()
-        rule.onNodeWithText("連合", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.timeline_feed_federated), useUnmergedTree = true).assertIsDisplayed()
         androidx.test.espresso.Espresso.pressBack()
 
         readOlderPosts()
@@ -243,7 +242,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
 
     @Test fun savedComposeFabPositionStaysFixedWhenHeaderCollapsesAndReappears() =
         withHome(savedFabPosition = FabPosition(.8f, .25f)) {
-            val fab = rule.onNodeWithContentDescription("新規投稿").assertIsDisplayed()
+            val fab = rule.onNodeWithContentDescription(appString(R.string.compose_new_post)).assertIsDisplayed()
             val position = fab.fetchSemanticsNode().boundsInRoot
             val expandedHeight = topBar().fetchSemanticsNode().boundsInRoot.height
 
@@ -282,7 +281,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
                     BrowsingSession.Change.Stream(TimelineStreamEvent.StatusAdded(incoming)))
             }
         }
-        val notice = rule.onNodeWithText("↑ 新着1件")
+        val notice = rule.onNodeWithText(appQuantityString(R.plurals.timeline_new_items_above_notice, 1, 1))
         notice.assertIsDisplayed()
         val hiddenBarNoticeTop = notice.fetchSemanticsNode().boundsInRoot.top
         list().performTouchInput {
@@ -326,7 +325,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
         val last = rule.onAllNodesWithTag("timeline_status").fetchSemanticsNodes().last().boundsInRoot
         assertTrue("The complete final post and its actions must clear the footer: $last vs $navigation",
             last.bottom <= navigation.top + 1f)
-        val fab = rule.onNodeWithContentDescription("新規投稿").fetchSemanticsNode().boundsInRoot
+        val fab = rule.onNodeWithContentDescription(appString(R.string.compose_new_post)).fetchSemanticsNode().boundsInRoot
         assertTrue("Compose FAB must stay above the footer", fab.bottom <= navigation.top)
         savePreview("end")
     }
@@ -342,19 +341,19 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
         withHome(preferences) {
             val floatingBounds = nav().fetchSemanticsNode().boundsInRoot
             measureFooterScroll("Floating")
-            rule.onNodeWithContentDescription("設定").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.settings_root_title)).performClick()
             rule.onNodeWithTag("settings_category_Appearance").performScrollTo().performClick()
-            rule.onNodeWithText("下部タブバー").performClick()
-            rule.onNode(hasText("Liquid Glass") and hasAnyAncestor(isPopup())).performClick()
-            rule.onNodeWithText("Liquid Glass").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.settings_appearance_bottom_bar)).performClick()
+            rule.onNode(hasText(appString(R.string.settings_appearance_bottom_bar_liquid_glass)) and hasAnyAncestor(isPopup())).performClick()
+            rule.onNodeWithText(appString(R.string.settings_appearance_bottom_bar_liquid_glass)).assertIsDisplayed()
             val preview = hasTestTag("bottom_tab_bar_preview")
             rule.onNode(hasTestTag("main_navigation_bar") and hasAnyAncestor(preview), useUnmergedTree = true)
                 .assertIsDisplayed()
             rule.onAllNodes(hasClickAction() and hasAnyAncestor(preview)).assertCountEquals(0)
-            repeat(2) { rule.onNodeWithContentDescription("戻る").performClick() }
+            repeat(2) { rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick() }
 
             assertEquals(floatingBounds, nav().fetchSemanticsNode().boundsInRoot)
-            rule.onNode(hasTestTag("main_tab_notifications") and hasContentDescription("未読通知2件")).assertIsDisplayed()
+            rule.onNode(hasTestTag("main_tab_notifications") and hasContentDescription(appQuantityString(R.plurals.navigation_unread_notifications, 2, 2))).assertIsDisplayed()
             list().performScrollToIndex(10)
             val before = nav().captureToImage().toPixelMap()
             list().performSemanticsAction(SemanticsActions.ScrollBy) { assertTrue(it(0f, 48f)) }
@@ -476,7 +475,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
             assertTrue(floatingBar.left > viewport.left + edgeOffset)
             assertTrue(floatingBar.right < viewport.right - edgeOffset)
             assertEquals(expectedFloatingWidth(viewport.width), floatingBar.width, 1f)
-            val notificationBadge = rule.onNode(hasTestTag("main_tab_notifications") and hasContentDescription("未読通知2件"))
+            val notificationBadge = rule.onNode(hasTestTag("main_tab_notifications") and hasContentDescription(appQuantityString(R.plurals.navigation_unread_notifications, 2, 2)))
             notificationBadge.assertIsDisplayed()
             list().performScrollToIndex(10)
             val edgePoints = listOf(
@@ -484,7 +483,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
                 viewport.right - edgeOffset,
             )
             // Hit the top strip of the full-width surface, just above the tab controls.
-            val y = floatingBar.top + with(rule.density) { 8.dp.roundToPx() } + 1f
+            val y = floatingBar.top + 1f
             fun tapEdges(y: Float) {
                 list().performTouchInput {
                     edgePoints.forEach { x -> click(Offset(x - viewport.left, y - viewport.top)) }
@@ -494,7 +493,7 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
             tapEdges(y)
             assertEquals("Both taps in the floating bar's gaps should reach the post", 2, openedPosts.size)
 
-            rule.onNodeWithContentDescription("設定").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.settings_root_title)).performClick()
             rule.onNodeWithTag("settings_category_Appearance").performScrollTo().performClick()
             val preview = hasTestTag("bottom_tab_bar_preview")
             val previewBar = rule.onNode(hasTestTag("main_navigation_bar") and hasAnyAncestor(preview),
@@ -506,19 +505,26 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
                 1f,
             )
             rule.onAllNodes(hasClickAction() and hasAnyAncestor(preview)).assertCountEquals(0)
-            rule.onNodeWithText("下部タブバー").performClick()
-            rule.onNode(hasText("従来型（全幅）") and hasAnyAncestor(isPopup())).performClick()
-            rule.onNodeWithText("従来型（全幅）").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.settings_appearance_bottom_bar)).performClick()
+            rule.onNode(hasText(appString(R.string.settings_appearance_bottom_bar_full_width)) and hasAnyAncestor(isPopup())).performClick()
+            rule.onNodeWithText(appString(R.string.settings_appearance_bottom_bar_full_width)).assertIsDisplayed()
             assertEquals(previewWidth, previewBar.fetchSemanticsNode().boundsInRoot.width, 1f)
-            repeat(2) { rule.onNodeWithContentDescription("戻る").performClick() }
+            repeat(2) { rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick() }
 
             val fullWidthBar = nav().fetchSemanticsNode().boundsInRoot
             notificationBadge.assertIsDisplayed()
             assertEquals(viewport.left, fullWidthBar.left, 1f)
             assertEquals(viewport.right, fullWidthBar.right, 1f)
             assertTrue("Use the same taps inside both sides of the new bar", y in fullWidthBar.top..fullWidthBar.bottom)
+            val homeTab = rule.onNodeWithTag("main_tab_home")
+            val profileTab = rule.onNodeWithTag("main_tab_profile")
+            assertTrue(
+                "Edge taps must be above the Home and Profile controls",
+                y < minOf(homeTab.fetchSemanticsNode().boundsInRoot.top, profileTab.fetchSemanticsNode().boundsInRoot.top),
+            )
             tapEdges(y)
             assertEquals("The full-width surface should cover the post at both edges", 2, openedPosts.size)
+            homeTab.assertIsSelected()
 
             fun tapTab(name: String) {
                 rule.onNodeWithTag("main_tab_$name")
@@ -526,12 +532,14 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
                     .performTouchInput { click(center) }
                     .assertIsSelected()
             }
-            tapTab("home")
+            rule.onNodeWithTag("main_tab_home_icon", useUnmergedTree = true)
+                .assertIsDisplayed()
+                .performTouchInput { click(center) }
             rule.waitUntil(5_000) { scrollPosition() == 0f }
             list().performScrollToIndex(39)
             val last = rule.onAllNodesWithTag("timeline_status").fetchSemanticsNodes().last().boundsInRoot
             assertTrue("The last post must clear the full-width footer", last.bottom <= fullWidthBar.top + 1f)
-            val fab = rule.onNodeWithContentDescription("新規投稿").fetchSemanticsNode().boundsInRoot
+            val fab = rule.onNodeWithContentDescription(appString(R.string.compose_new_post)).fetchSemanticsNode().boundsInRoot
             assertTrue("The FAB must clear the full-width footer", fab.bottom <= fullWidthBar.top)
 
             tapTab("notifications")
@@ -865,7 +873,6 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
                     override suspend fun clearImageCache() = Unit
                 }).also { store.put("settings", it) }
             }
-            var showSettings by mutableStateOf(false)
             val content: @Composable () -> Unit = {
                 MastodonClientTheme(themeMode = if (dark) ThemeMode.Dark else ThemeMode.Light) {
                     val navigation = rememberNavController()
@@ -882,21 +889,23 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
                                 }, onCompose = {}, onQuote = { _, _ -> },
                                 onOpenLink = {}, openLinksInApp = true, onOpenLinksInAppChange = {},
                                 onAccountClick = {}, onMediaClick = { _, _ -> },
-                                onSettings = { showSettings = testPreferences != null }, onFollowers = {},
+                                onSettings = { if (testPreferences != null) navigation.navigate(Route.Settings()) }, onFollowers = {},
                                 onFollowing = {}, onEditStatus = {}, onOpenLists = {}, onOpenBookmarks = {},
                                 onOpenFavourites = {}, tabBackEnabled = currentEntry?.id == entry.id)
                         }
                         animatedScreen<Route.StatusDetail> {
                             Text("Detail ${it.toRoute<Route.StatusDetail>().statusId}")
                         }
-                    }
-                    if (showSettings && testPreferences != null && maintenance != null) {
-                        val preferences by testPreferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
-                        SettingsScreen(
-                            store = testPreferences, preferences = preferences,
-                            activeSession = session, sessions = listOf(session), maintenance = maintenance,
-                            onBack = { showSettings = false }, onLogout = {}, onAddAccount = {},
-                        )
+                        if (testPreferences != null && maintenance != null) {
+                            animatedScreen<Route.Settings> {
+                                val preferences by testPreferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
+                                SettingsScreen(
+                                    store = testPreferences, preferences = preferences,
+                                    activeSession = session, sessions = listOf(session), maintenance = maintenance,
+                                    onBack = { navigation.popBackStack() }, onLogout = {}, onAddAccount = {},
+                                )
+                            }
+                        }
                     }
                 }
             }

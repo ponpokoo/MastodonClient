@@ -14,7 +14,7 @@ internal class ComposeMediaTransfer(
     private val scope: CoroutineScope,
     private val selectedSession: () -> AccountSession?,
     private val attachment: (String) -> DraftAttachment?,
-    private val validationError: (String) -> String?,
+    private val validationError: (String) -> DraftMediaFailure?,
     private val updateAttachment: (String, (DraftAttachment) -> DraftAttachment) -> Unit,
     private val posting: Flow<Boolean>,
     private val logMediaFailure: (String) -> Unit,
@@ -43,7 +43,7 @@ internal class ComposeMediaTransfer(
     fun schedule(uri: String, retry: Boolean = false) {
         validationError(uri)?.let { error ->
             updateAttachment(uri) { it.copy(transferState = MediaTransferState.Failed,
-                errorMessage = error, errorDetail = null, validationError = true) }
+                failure = error, errorDetail = null, validationError = true) }
             return
         }
         if (mediaJobs[uri]?.isActive == true) return
@@ -58,7 +58,7 @@ internal class ComposeMediaTransfer(
                 updateAttachment(uri, transform)
             }
         }
-        update { it.copy(transferState = MediaTransferState.Waiting, errorMessage = null, errorDetail = null, validationError = false) }
+        update { it.copy(transferState = MediaTransferState.Waiting, failure = null, errorDetail = null, validationError = false) }
         mediaJobs[uri] = scope.launch {
             try {
                 if (!retry) withTimeoutOrNull(1_000) { posting.first { it } }
@@ -67,7 +67,7 @@ internal class ComposeMediaTransfer(
                     if (generation != this@ComposeMediaTransfer.generation || selectedSession()?.sessionId != session.sessionId) return@withLock
                     validationError(uri)?.let { error ->
                         update { it.copy(transferState = MediaTransferState.Failed,
-                            errorMessage = error, errorDetail = null, validationError = true) }
+                            failure = error, errorDetail = null, validationError = true) }
                         return@withLock
                     }
                     var attachment = attachment(uri) ?: return@withLock
@@ -115,13 +115,13 @@ internal class ComposeMediaTransfer(
                         } ?: false
                         if (!ready) {
                             update { it.copy(transferState = MediaTransferState.CheckAgain,
-                                errorMessage = "サーバーでの処理に時間がかかっています") }
+                                failure = DraftMediaFailure.Transfer.ProcessingDelayed) }
                             return@withLock
                         }
                     } else update { it.copy(uploadedDescription = media.description.orEmpty(), serverType = media.type) }
                     validationError(uri)?.let { error ->
                         update { it.copy(transferState = MediaTransferState.Failed,
-                            errorMessage = error, errorDetail = null, validationError = true) }
+                            failure = error, errorDetail = null, validationError = true) }
                         return@withLock
                     }
                     while (true) {
@@ -140,14 +140,14 @@ internal class ComposeMediaTransfer(
                 val detail = (error as? RequestException)?.diagnostic ?: error.javaClass.simpleName
                 logMediaFailure(detail)
                 val message = when {
-                    error.requestFailure == RequestFailure.Timeout -> "メディアの通信がタイムアウトしました"
-                    error.requiresAuthentication -> "メディア操作の権限を確認してください"
-                    error.requestFailure == RequestFailure.Unprocessable -> "サーバーでメディアを処理できませんでした"
-                    error.requestFailure == RequestFailure.Server -> "サーバーでエラーが発生しました"
-                    error.requestFailure == RequestFailure.Connection -> "通信できませんでした。接続を確認してください"
-                    else -> "メディア操作に失敗しました"
+                    error.requestFailure == RequestFailure.Timeout -> DraftMediaFailure.Transfer.Timeout
+                    error.requiresAuthentication -> DraftMediaFailure.Transfer.Authorization
+                    error.requestFailure == RequestFailure.Unprocessable -> DraftMediaFailure.Transfer.Unprocessable
+                    error.requestFailure == RequestFailure.Server -> DraftMediaFailure.Transfer.Server
+                    error.requestFailure == RequestFailure.Connection -> DraftMediaFailure.Transfer.Connection
+                    else -> DraftMediaFailure.Transfer.Unknown
                 }
-                update { it.copy(transferState = MediaTransferState.Failed, errorMessage = message, errorDetail = detail) }
+                update { it.copy(transferState = MediaTransferState.Failed, failure = message, errorDetail = detail) }
             }
         }
     }

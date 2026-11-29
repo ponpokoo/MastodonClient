@@ -71,7 +71,7 @@ class AccountManagementDeviceTest {
         compose.onNodeWithTag("remove_account").performClick()
         compose.onNodeWithText("Bob", substring = true).assertIsDisplayed()
         compose.onNodeWithText("https://two.example").assertIsDisplayed()
-        compose.onNodeWithText("キャンセル").performClick()
+        compose.onNodeWithText(appString(R.string.action_cancel)).performClick()
         compose.runOnIdle {
             assertEquals(0, removals)
             runBlocking { assertEquals(listOf(alice, bob), store.getSessions()); assertEquals(bob, store.getSession()) }

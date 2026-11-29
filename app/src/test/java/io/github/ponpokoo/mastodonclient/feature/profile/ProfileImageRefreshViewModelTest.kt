@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.AccountAvatarRepository
@@ -158,7 +160,7 @@ class ProfileImageRefreshViewModelTest : ScreenViewModelTestBase() {
         advanceUntilIdle()
         assertEquals(listOf("https://images.example/avatar"), urls)
         assertEquals(main.uiState.value.profile!!.author, detail.uiState.value.profile!!.author)
-        assertEquals("プロフィールを更新しました", main.uiState.value.message)
+        assertEquals(UiMessage.Resource(R.string.profile_updated), main.uiState.value.message)
         assertFalse(main.profileImageEditState.value.isSaving)
     }
 

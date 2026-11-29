@@ -126,9 +126,9 @@ class HashtagNavigationDeviceTest {
         timelineResponses.addLast(Result.success(TimelinePage(emptyList(), null, true)))
         render(themeMode)
 
-        val error = rule.onNodeWithText("投稿を取得できませんでした。もう一度お試しください。")
-        val empty = rule.onNodeWithText("投稿はありません")
-        val retry = rule.onNodeWithText("再試行")
+        val error = rule.onNodeWithText(appString(R.string.hashtag_timeline_load_failed))
+        val empty = rule.onNodeWithText(appString(R.string.tag_timeline_empty))
+        val retry = rule.onNodeWithText(appString(R.string.action_retry))
         error.assertIsDisplayed()
         empty.assertDoesNotExist()
         retry.assertIsDisplayed().performClick()
@@ -156,14 +156,14 @@ class HashtagNavigationDeviceTest {
         rule.runOnIdle { assertNotSame(originalModel, currentModel) }
 
         rule.onNodeWithTag("tag_menu").performClick()
-        rule.onNodeWithText("フォローする").performClick()
+        rule.onNodeWithText(appString(R.string.tag_follow)).performClick()
         rule.waitUntil(5_000) { currentModel.uiState.value.tag?.following == true }
         rule.runOnIdle {
             assertEquals(listOf("Other"), followedTags)
             currentModel.refresh()
         }
         rule.waitUntil(5_000) { !currentModel.uiState.value.isLoading }
-        rule.onNodeWithContentDescription("戻る").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         waitForTag("Photo")
 
         rule.onNodeWithText("Photo post 12").assertIsDisplayed()
@@ -174,7 +174,7 @@ class HashtagNavigationDeviceTest {
             assertEquals(listOf("Photo", "Other", "Other"), timelineRequests)
             assertEquals(listOf("Photo", "Other"), tagRequests)
         }
-        rule.onNodeWithContentDescription("戻る").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         rule.onNodeWithText("タグを開く").assertIsDisplayed()
     }
 
@@ -201,7 +201,7 @@ class HashtagNavigationDeviceTest {
             assertEquals(listOf("Photo"), timelineRequests)
             assertEquals(listOf("Photo"), tagRequests)
         }
-        rule.onNodeWithContentDescription("戻る").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         rule.onNodeWithText("タグを開く").assertIsDisplayed()
     }
 }

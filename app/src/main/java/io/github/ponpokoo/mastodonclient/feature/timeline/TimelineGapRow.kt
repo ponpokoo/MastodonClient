@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,10 +54,10 @@ internal fun TimelineGapRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AppLoadingIndicator(size = 28.dp, strokeWidth = 2.5.dp, wavelength = 10.dp)
-                Text("読み込み中…", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.status_loading), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
             }
             unavailable -> Text(
-                "この区間の投稿を取得できません",
+                stringResource(R.string.timeline_gap_unavailable),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -68,7 +70,7 @@ internal fun TimelineGapRow(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    if (error != null) "再試行" else "間の投稿を読み込む",
+                    if (error != null) stringResource(R.string.action_retry) else stringResource(R.string.timeline_gap_load),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.38f),
                     textAlign = TextAlign.Center,

@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.status
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -27,11 +29,11 @@ internal fun ListPickerDialog(
     val maxContentHeight = LocalWindowInfo.current.containerDpSize.height * 0.55f
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("追加するリストを選択") },
+        title = { Text(stringResource(R.string.post_list_picker_title)) },
         text = {
             when {
-                loading -> Text("読み込み中…")
-                lists.isEmpty() -> Text("利用できるリストがありません")
+                loading -> Text(stringResource(R.string.status_loading))
+                lists.isEmpty() -> Text(stringResource(R.string.post_list_picker_empty))
                 else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxContentHeight)) {
                     items(lists, key = MastodonList::id) { list ->
                         Text(
@@ -47,6 +49,6 @@ internal fun ListPickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
     )
 }

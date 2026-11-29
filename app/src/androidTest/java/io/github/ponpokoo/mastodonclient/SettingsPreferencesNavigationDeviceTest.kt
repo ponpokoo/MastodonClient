@@ -80,17 +80,17 @@ class SettingsPreferencesNavigationDeviceTest {
         }
 
         openPage("Appearance")
-        rule.onNodeWithText("ダーク").assertIsDisplayed()
-        rule.onNodeWithText("テーマ").performClick()
-        rule.onNode(hasText("ライト") and hasAnyAncestor(isPopup())).performClick()
-        rule.onNodeWithText("ライト").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_appearance_theme_dark)).assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_appearance_theme)).performClick()
+        rule.onNode(hasText(appString(R.string.settings_appearance_theme_light)) and hasAnyAncestor(isPopup())).performClick()
+        rule.onNodeWithText(appString(R.string.settings_appearance_theme_light)).assertIsDisplayed()
         back()
 
         openPage("Media")
-        rule.onNodeWithText("GIFの自動再生").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_media_gif_autoplay)).assertIsDisplayed()
         rule.onNode(isToggleable()).assertIsOn()
-        rule.onAllNodesWithText("再生しない").assertCountEquals(2)
-        rule.onNodeWithText("内容警告(CW)を常に展開する").performClick()
+        rule.onAllNodesWithText(appString(R.string.settings_media_autoplay_never)).assertCountEquals(2)
+        rule.onNodeWithText(appString(R.string.settings_media_expand_content_warning)).performClick()
         rule.onNode(isToggleable()).assertIsOff()
         // External changes must also reach the currently displayed page.
         runBlocking { store.setExpandSpoilers(account.sessionId, true) }
@@ -100,16 +100,16 @@ class SettingsPreferencesNavigationDeviceTest {
 
         rule.onNodeWithText("設定を開く").performClick()
         openPage("Appearance")
-        rule.onNodeWithText("ライト").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_appearance_theme_light)).assertIsDisplayed()
         back()
         openPage("Media")
         rule.onNode(isToggleable()).assertIsOn()
-        rule.onAllNodesWithText("再生しない").assertCountEquals(2)
+        rule.onAllNodesWithText(appString(R.string.settings_media_autoplay_never)).assertCountEquals(2)
     }
 
     private fun openPage(name: String) {
         rule.onNodeWithTag("settings_category_$name").performScrollTo().performClick()
     }
 
-    private fun back() { rule.onNodeWithContentDescription("戻る").performClick() }
+    private fun back() { rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick() }
 }

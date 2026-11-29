@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.status.SocialStatus
 import io.github.ponpokoo.mastodonclient.feature.status.StatusActions
 import io.github.ponpokoo.mastodonclient.feature.status.toStatusDisplayPreferences
@@ -117,7 +121,7 @@ internal fun ProfileContent(
     onReportProfile: (() -> Unit)? = null,
     onProfileMenuOpen: () -> Unit = {},
     moderationReady: Boolean = true,
-    moderationError: String? = null,
+    moderationError: UiMessage? = null,
     onRetryModeration: () -> Unit = {},
     isProfileMuted: Boolean = false,
     isProfileBlocked: Boolean = false,
@@ -134,9 +138,9 @@ internal fun ProfileContent(
     val profile = state.profile
     val mediaSourceGroup = io.github.ponpokoo.mastodonclient.feature.media.rememberMediaSourceGroup()
     val headerMedia = MediaAttachment("profile-header", "image", profile?.headerUrl, profile?.headerUrl,
-        "ヘッダー画像", cacheRevision = state.headerRefreshRevision)
+        stringResource(R.string.profile_header_image), cacheRevision = state.headerRefreshRevision)
     val avatarMedia = MediaAttachment("profile-avatar", "image", profile?.author?.avatarUrl, profile?.author?.avatarUrl,
-        "プロフィール画像", isAccountAvatar = true)
+        stringResource(R.string.profile_avatar_image), isAccountAvatar = true)
     val webLinks = profile?.let { profileWebLinks(it.url, instanceUrl) }
     val resolvedListStates = listStates ?: List(ProfileStatusTab.entries.size) { rememberLazyListState() }
     check(resolvedListStates.size == ProfileStatusTab.entries.size)
@@ -209,14 +213,14 @@ internal fun ProfileContent(
     }
     when {
         profile == null && state.profileError == null ->
-            ListLoadingContent(Modifier.padding(padding), label = "プロフィールを読み込み中…")
+            ListLoadingContent(Modifier.padding(padding), label = stringResource(R.string.profile_loading))
         profile == null -> Column(
             Modifier.fillMaxSize().padding(padding).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(state.profileError ?: "プロフィールを表示できませんでした")
-            TextButton(onClick = onRetry) { Text("再試行") }
+            Text(state.profileError?.resolve() ?: stringResource(R.string.profile_display_failed))
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
         else -> AppPullToRefreshBox(
             isRefreshing = isPullRefreshing,
@@ -288,7 +292,7 @@ internal fun ProfileContent(
                     divider = {
                         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }) {
-                    listOf("投稿", "投稿と返信", "メディア").forEachIndexed { index, label ->
+                    listOf(stringResource(R.string.profile_tab_posts), stringResource(R.string.profile_tab_posts_and_replies), stringResource(R.string.profile_tab_media)).forEachIndexed { index, label ->
                         val isTabSelected = profileTabs.selectedPage == index
                         AppTab(modifier = Modifier.heightIn(min = 44.dp)
                             .testTag("profile_status_tab_${ProfileStatusTab.entries[index].name.lowercase()}"),
@@ -339,7 +343,7 @@ internal fun ProfileContent(
                     (pageState == null && isSelectedPage && (state.isLoadingProfile || isLoadingMore))))
             val loadingMore = pageLoaded && (pageState?.isLoadingMore ?: (isSelectedPage && isLoadingMore))
             val slowLoadingLabel = if (state.selectedHashtag != null && pageState?.isSlowLoading == true)
-                "取得に時間がかかっています" else null
+                stringResource(R.string.profile_posts_loading_slow) else null
             val statusActions = StatusActions(
                 onReply = onReply,
                 onBoost = onBoost,
@@ -360,7 +364,7 @@ internal fun ProfileContent(
             ) {
             if (initialLoading) {
                 item(key = "profile_posts_loading", contentType = "loading") {
-                    ProfilePostsLoadingIndicator(slowLoadingLabel ?: "投稿を読み込み中…")
+                    ProfilePostsLoadingIndicator(slowLoadingLabel ?: stringResource(R.string.profile_posts_loading))
                 }
             }
             items(statuses, key = { it.timelineId }, contentType = { "status" }) { status ->
@@ -377,10 +381,10 @@ internal fun ProfileContent(
                 )
             }
                 if (statuses.isEmpty() && relationship?.let { it.muting || it.blocking } == true) {
-                    item(contentType = "message") { Text("ミュートまたはブロック中のため、投稿を表示していません", modifier = Modifier.padding(20.dp),
+                    item(contentType = "message") { Text(stringResource(R.string.profile_posts_hidden), modifier = Modifier.padding(20.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 } else if (statuses.isEmpty() && state.selectedHashtag != null && pageLoaded && pageState?.error == null) {
-                    item(contentType = "message") { Text("このタグの投稿はありません", modifier = Modifier.padding(20.dp),
+                    item(contentType = "message") { Text(stringResource(R.string.profile_hashtag_empty), modifier = Modifier.padding(20.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 if (loadingMore && !isPullRefreshing) {
@@ -388,12 +392,12 @@ internal fun ProfileContent(
                 } else if (pageState?.error != null) {
                     item(contentType = "error") {
                         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(pageState.error, color = MaterialTheme.colorScheme.error)
-                            if (isSelectedPage) TextButton(onClick = onRetryPosts) { Text("再試行") }
+                            Text(pageState.error.resolve(), color = MaterialTheme.colorScheme.error)
+                            if (isSelectedPage) TextButton(onClick = onRetryPosts) { Text(stringResource(R.string.action_retry)) }
                         }
                     }
                 } else if (isSelectedPage && !initialLoading && !isPullRefreshing && !profile.endReached) {
-                    item(contentType = "load_more") { TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) { Text("さらに読み込む") } }
+                    item(contentType = "load_more") { TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_load_more)) } }
                 }
             }
             }

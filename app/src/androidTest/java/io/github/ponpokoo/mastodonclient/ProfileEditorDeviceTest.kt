@@ -72,8 +72,8 @@ class ProfileEditorDeviceTest {
             }
         }
 
-        rule.onNodeWithText("アイコンを変更").performScrollTo().performClick()
-        rule.onNodeWithText("ヘッダーを変更").assertIsDisplayed().performClick()
+        rule.onNodeWithText(appString(R.string.profile_edit_change_avatar)).performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.profile_edit_change_header)).assertIsDisplayed().performClick()
         rule.runOnIdle {
             assertEquals(
                 listOf(ProfileImageSlot.Avatar to uri.toString(), ProfileImageSlot.Header to uri.toString()),
@@ -97,9 +97,9 @@ class ProfileEditorDeviceTest {
             }
         }
 
-        rule.onNodeWithText("プロフィール項目を追加").performScrollTo().performClick()
-        rule.onAllNodesWithText("項目名")[3].assertIsFocused().performTextInput("活動")
-        rule.onNodeWithText("保存").assertIsDisplayed().performClick()
+        rule.onNodeWithText(appString(R.string.profile_edit_add_field)).performScrollTo().performClick()
+        rule.onAllNodesWithText(appString(R.string.profile_edit_field_name))[3].assertIsFocused().performTextInput("活動")
+        rule.onNodeWithText(appString(R.string.action_save)).assertIsDisplayed().performClick()
         rule.runOnIdle {
             assertEquals(ProfileEditRequest(fields = existing + ("活動" to "")), saved)
         }
@@ -128,7 +128,7 @@ class ProfileEditorDeviceTest {
                     )
                 }
             }
-            val done = rule.onAllNodes(hasText("決定") and isEnabled())
+            val done = rule.onAllNodes(hasText(appString(R.string.action_confirm)) and isEnabled())
             try {
                 rule.waitUntil(8_000) { done.fetchSemanticsNodes().size == 1 }
             } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {

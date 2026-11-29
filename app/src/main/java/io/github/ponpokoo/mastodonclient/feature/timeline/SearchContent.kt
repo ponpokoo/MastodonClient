@@ -1,5 +1,11 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
+import io.github.ponpokoo.mastodonclient.feature.common.currentDisplayLocale
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import java.text.NumberFormat
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.status.SocialStatus
 import io.github.ponpokoo.mastodonclient.feature.status.StatusActions
 import io.github.ponpokoo.mastodonclient.feature.status.toStatusDisplayPreferences
@@ -149,6 +155,7 @@ internal fun SearchContent(
             }) { overlayPadding ->
             HorizontalPager(state = pager, key = { SearchTarget.entries[it] },
                 modifier = Modifier.fillMaxSize().testTag("search_target_pager")) { page ->
+                val displayLocale = currentDisplayLocale()
                 val target = SearchTarget.entries[page]
                 val tab = state.tabs[target] ?: SearchTabState()
                 val results = tab.results
@@ -163,7 +170,11 @@ internal fun SearchContent(
                                     .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.Center) {
                                     Text("#${tag.name}", color = MaterialTheme.colorScheme.primary)
-                                    tag.postingAccounts?.let { Text("${java.text.NumberFormat.getIntegerInstance().format(it)}人が投稿",
+                                    tag.postingAccounts?.let { Text(pluralStringResource(
+                                        R.plurals.tag_posting_accounts,
+                                        it.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+                                        NumberFormat.getIntegerInstance(displayLocale).format(it),
+                                    ),
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 }
                                 HorizontalDivider()
@@ -187,21 +198,27 @@ internal fun SearchContent(
                                 onMoreClick = onMoreClick,
                             ) }
                         }
-                        if (results.count(target) == 0 && !tab.isSearching) item { MessageContent("${target.searchLabel()}が見つかりませんでした") }
+                        if (results.count(target) == 0 && !tab.isSearching) item {
+                            MessageContent(stringResource(when (target) {
+                                SearchTarget.Posts -> R.string.search_posts_empty
+                                SearchTarget.Accounts -> R.string.search_accounts_empty
+                                SearchTarget.Hashtags -> R.string.search_hashtags_empty
+                            }))
+                        }
                     }
                     if (tab.error != null) item {
                         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(tab.error.message(), color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = onRetry) { Text("再試行") }
+                            Text(tab.error.message().resolve(), color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                         }
                     } else if (tab.isLoadingMore && !tab.isSearching) item { ListLoadingMoreIndicator() }
                     else if (results != null && !tab.isSearching && !tab.endReached && tab.nextOffset != null) item {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            TextButton(onClick = onLoadMore) { Text("さらに読み込む") }
+                            TextButton(onClick = onLoadMore) { Text(stringResource(R.string.action_load_more)) }
                         }
                     }
                     if (results == null && !tab.isSearching && tab.error == null) item {
-                        MessageContent("検索対象のタブを選び、キーボードの検索キーを押してください")
+                        MessageContent(stringResource(R.string.search_select_target_hint))
                     }
                 }
                 if (tab.isSearching) ListLoadingContent()
@@ -209,7 +226,7 @@ internal fun SearchContent(
             }
             }
         } else if (state.isSearchActive) Box(Modifier.fillMaxSize().padding(top = searchHeaderHeight)) {
-            MessageContent("キーワード、ユーザー名、URLを入力してください")
+            MessageContent(stringResource(R.string.search_enter_query_hint))
         }
         else ExploreContent(exploreState, onSelectExploreFeed, onRefreshExplore, onLoadMoreExplore, onRetryExplore,
             onOpenTag, onOpenLink, onUnfollowTag, modifier = Modifier.fillMaxSize(), post = { status ->
@@ -241,8 +258,9 @@ internal fun SearchContent(
     }
 }
 
+@Composable
 private fun SearchTarget.searchLabel(): String = when (this) {
-    SearchTarget.Posts -> "投稿"
-    SearchTarget.Accounts -> "アカウント"
-    SearchTarget.Hashtags -> "ハッシュタグ"
+    SearchTarget.Posts -> stringResource(R.string.search_posts)
+    SearchTarget.Accounts -> stringResource(R.string.search_accounts)
+    SearchTarget.Hashtags -> stringResource(R.string.search_hashtags)
 }

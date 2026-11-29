@@ -1,5 +1,10 @@
 package io.github.ponpokoo.mastodonclient.feature.emoji
 
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.annotation.StringRes
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -104,7 +109,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.SearchInput
 import kotlinx.coroutines.launch
 
-private data class StandardReaction(val emoji: String, val label: String, val category: String)
+private data class StandardReaction(val emoji: String, @StringRes val labelRes: Int, val category: String)
 private data class PickerEmoji(val name: String, val label: String, val custom: CustomEmoji? = null)
 
 private data class PickerCategory(
@@ -114,34 +119,36 @@ private data class PickerCategory(
     val representative: CustomEmoji? = null,
 )
 
-private val standardPickerCategories = listOf(
-    PickerCategory("all", "すべて", Icons.Outlined.Apps),
-    PickerCategory("history", "履歴", Icons.Outlined.History),
-    PickerCategory("favorites", "お気に入り", Icons.Outlined.StarBorder),
-    PickerCategory("standard:標準", "標準", Icons.Outlined.Home),
-    PickerCategory("standard:表情", "表情", Icons.Outlined.SentimentSatisfiedAlt),
-    PickerCategory("standard:しぐさ・記号", "しぐさ・記号", Icons.Outlined.WavingHand),
+@Composable
+private fun standardPickerCategories() = listOf(
+    PickerCategory("all", stringResource(R.string.emoji_category_all), Icons.Outlined.Apps),
+    PickerCategory("history", stringResource(R.string.emoji_category_history), Icons.Outlined.History),
+    PickerCategory("favorites", stringResource(R.string.emoji_category_favourites), Icons.Outlined.StarBorder),
+    PickerCategory("standard:標準", stringResource(R.string.emoji_category_standard), Icons.Outlined.Home),
+    PickerCategory("standard:表情", stringResource(R.string.emoji_category_faces), Icons.Outlined.SentimentSatisfiedAlt),
+    PickerCategory("standard:しぐさ・記号", stringResource(R.string.emoji_category_gestures), Icons.Outlined.WavingHand),
 )
 
+// Category strings here are saved selection keys. Display names come from standardPickerCategories.
 private val standardReactions = listOf(
-    StandardReaction("👍", "いいね", "標準"), StandardReaction("❤️", "ハート", "標準"),
-    StandardReaction("🎉", "お祝い", "標準"), StandardReaction("😂", "笑い", "標準"),
-    StandardReaction("😮", "驚き", "標準"), StandardReaction("🙏", "お願い", "標準"),
-    StandardReaction("👏", "拍手", "表情"), StandardReaction("😊", "笑顔", "表情"),
-    StandardReaction("🥰", "好き", "表情"), StandardReaction("😍", "大好き", "表情"),
-    StandardReaction("😢", "悲しい", "表情"), StandardReaction("😭", "泣く", "表情"),
-    StandardReaction("😆", "嬉しい", "表情"), StandardReaction("😅", "苦笑", "表情"),
-    StandardReaction("🤔", "考える", "表情"), StandardReaction("😎", "かっこいい", "表情"),
-    StandardReaction("🥳", "パーティー", "表情"), StandardReaction("😇", "天使", "表情"),
-    StandardReaction("😤", "怒る", "表情"), StandardReaction("😱", "怖い", "表情"),
-    StandardReaction("🥺", "お願い", "表情"), StandardReaction("🤗", "ハグ", "表情"),
-    StandardReaction("🔥", "炎", "しぐさ・記号"), StandardReaction("💯", "満点", "しぐさ・記号"),
-    StandardReaction("✨", "きらきら", "しぐさ・記号"), StandardReaction("💖", "キラキラハート", "しぐさ・記号"),
-    StandardReaction("💕", "ハート", "しぐさ・記号"), StandardReaction("💪", "力こぶ", "しぐさ・記号"),
-    StandardReaction("🤝", "握手", "しぐさ・記号"), StandardReaction("👀", "目", "しぐさ・記号"),
-    StandardReaction("🙌", "万歳", "しぐさ・記号"), StandardReaction("🍀", "クローバー", "しぐさ・記号"),
-    StandardReaction("🌸", "桜", "しぐさ・記号"), StandardReaction("⭐", "星", "しぐさ・記号"),
-    StandardReaction("🎂", "ケーキ", "しぐさ・記号"), StandardReaction("✅", "チェック", "しぐさ・記号"),
+    StandardReaction("👍", R.string.emoji_name_thumbs_up, "標準"), StandardReaction("❤️", R.string.emoji_name_heart, "標準"),
+    StandardReaction("🎉", R.string.emoji_name_celebration, "標準"), StandardReaction("😂", R.string.emoji_name_laugh, "標準"),
+    StandardReaction("😮", R.string.emoji_name_surprised, "標準"), StandardReaction("🙏", R.string.emoji_name_please, "標準"),
+    StandardReaction("👏", R.string.emoji_name_clap, "表情"), StandardReaction("😊", R.string.emoji_name_smile, "表情"),
+    StandardReaction("🥰", R.string.emoji_name_love, "表情"), StandardReaction("😍", R.string.emoji_name_heart_eyes, "表情"),
+    StandardReaction("😢", R.string.emoji_name_sad, "表情"), StandardReaction("😭", R.string.emoji_name_cry, "表情"),
+    StandardReaction("😆", R.string.emoji_name_happy, "表情"), StandardReaction("😅", R.string.emoji_name_nervous_laugh, "表情"),
+    StandardReaction("🤔", R.string.emoji_name_thinking, "表情"), StandardReaction("😎", R.string.emoji_name_cool, "表情"),
+    StandardReaction("🥳", R.string.emoji_name_party, "表情"), StandardReaction("😇", R.string.emoji_name_angel, "表情"),
+    StandardReaction("😤", R.string.emoji_name_angry, "表情"), StandardReaction("😱", R.string.emoji_name_scared, "表情"),
+    StandardReaction("🥺", R.string.emoji_name_pleading, "表情"), StandardReaction("🤗", R.string.emoji_name_hug, "表情"),
+    StandardReaction("🔥", R.string.emoji_name_fire, "しぐさ・記号"), StandardReaction("💯", R.string.emoji_name_perfect_score, "しぐさ・記号"),
+    StandardReaction("✨", R.string.emoji_name_sparkles, "しぐさ・記号"), StandardReaction("💖", R.string.emoji_name_sparkling_heart, "しぐさ・記号"),
+    StandardReaction("💕", R.string.emoji_name_two_hearts, "しぐさ・記号"), StandardReaction("💪", R.string.emoji_name_muscle, "しぐさ・記号"),
+    StandardReaction("🤝", R.string.emoji_name_handshake, "しぐさ・記号"), StandardReaction("👀", R.string.emoji_name_eyes, "しぐさ・記号"),
+    StandardReaction("🙌", R.string.emoji_name_raised_hands, "しぐさ・記号"), StandardReaction("🍀", R.string.emoji_name_clover, "しぐさ・記号"),
+    StandardReaction("🌸", R.string.emoji_name_cherry_blossom, "しぐさ・記号"), StandardReaction("⭐", R.string.emoji_name_star, "しぐさ・記号"),
+    StandardReaction("🎂", R.string.emoji_name_cake, "しぐさ・記号"), StandardReaction("✅", R.string.emoji_name_check, "しぐさ・記号"),
 )
 
 internal enum class EmojiPickerSheetMotion { HeaderOnly, Standard }
@@ -154,8 +161,8 @@ internal fun EmojiPickerSheet(
     canUndo: Boolean,
     onDismiss: () -> Unit,
     onSelected: (String?) -> Unit,
-    title: String = "リアクション",
-    selectionLabel: String = "この絵文字でリアクション",
+    title: String = stringResource(R.string.post_reaction),
+    selectionLabel: String = stringResource(R.string.emoji_action_react),
     motion: EmojiPickerSheetMotion = EmojiPickerSheetMotion.HeaderOnly,
 ) {
     val customEmojis = data.customEmojis
@@ -182,11 +189,19 @@ internal fun EmojiPickerSheet(
     val query = searchValue.text
     var selectedCategoryKey by rememberSaveable { mutableStateOf("all") }
     var categoryMenuOpen by remember { mutableStateOf(false) }
-    val categories = remember(customEmojis) {
-        standardPickerCategories + customEmojis
-            .groupBy { it.category?.takeIf(String::isNotBlank) ?: "その他" }
+    val context = LocalContext.current
+    val defaultCategory = stringResource(R.string.emoji_category_misc)
+    val standardCategories = standardPickerCategories()
+    val configuration = LocalConfiguration.current
+    val resources = LocalResources.current
+    val categories = remember(customEmojis, standardCategories, defaultCategory, configuration, resources) {
+        standardCategories + customEmojis
+            .groupBy { it.category?.takeIf(String::isNotBlank) ?: defaultCategory }
             .map { (category, emojis) ->
-                PickerCategory("custom:$category", "カスタム · $category", Icons.Outlined.EmojiEmotions, emojis.first())
+                PickerCategory(
+                    "custom:$category", resources.getString(R.string.emoji_category_custom, category),
+                    Icons.Outlined.EmojiEmotions, emojis.first(),
+                )
             }
     }
     val selectedCategory = categories.firstOrNull { it.key == selectedCategoryKey } ?: categories.first()
@@ -194,19 +209,22 @@ internal fun EmojiPickerSheet(
         if (categories.none { it.key == selectedCategoryKey }) selectedCategoryKey = "all"
     }
     val searchText = remember(query) { normalizeEmojiSearch(query.trim().trim(':')) }
-    val matchingStandardGroups = remember(searchText) {
+    val standardLabels = remember(configuration, resources) {
+        standardReactions.associate { it.emoji to resources.getString(it.labelRes) }
+    }
+    val matchingStandardGroups = remember(searchText, standardLabels) {
         standardReactions.filter {
-            searchText.isBlank() || it.emoji.contains(searchText) || it.label.contains(searchText, ignoreCase = true)
+            searchText.isBlank() || it.emoji.contains(searchText) || standardLabels.getValue(it.emoji).contains(searchText, ignoreCase = true)
         }.groupBy { it.category }
     }
     val customSearchIndex = remember(customEmojis) {
         customEmojis.map { it to customEmojiSearchKey(it) }
     }
     val customQuery = remember(query) { emojiSearchQuery(query) }
-    val matchingCustomGroups = remember(customQuery, customSearchIndex) {
+    val matchingCustomGroups = remember(customQuery, customSearchIndex, defaultCategory) {
         customSearchIndex.filter { (_, key) -> key.matches(customQuery) }
             .map { it.first }
-            .groupBy { it.category?.takeIf(String::isNotBlank) ?: "その他" }
+            .groupBy { it.category?.takeIf(String::isNotBlank) ?: defaultCategory }
     }
     val standardGroups = remember(matchingStandardGroups, selectedCategory.key) {
         matchingStandardGroups.filterKeys { selectedCategory.key == "all" || selectedCategory.key == "standard:$it" }
@@ -237,8 +255,7 @@ internal fun EmojiPickerSheet(
 
     fun openPreview(name: String) {
         val custom = customEmojis.firstOrNull { it.shortcode == name }
-        val standard = standardReactions.firstOrNull { it.emoji == name }
-        previewEmoji = PickerEmoji(name, custom?.let { ":${it.shortcode}:" } ?: standard?.label ?: name, custom)
+        previewEmoji = PickerEmoji(name, custom?.let { ":${it.shortcode}:" } ?: standardLabels[name] ?: name, custom)
     }
 
     fun changeFavorite(name: String, favorite: Boolean) {
@@ -247,13 +264,13 @@ internal fun EmojiPickerSheet(
             val saved = actions.setFavorite(name, favorite)
             if (saved && previewEmoji?.name == name) previewEmoji = null
             if (!saved) {
-                snackbarHostState.showTwoSecondSnackbar("お気に入りを保存できませんでした")
+                snackbarHostState.showTwoSecondSnackbar(resources.getString(R.string.emoji_favourite_save_failed))
             } else if (favorite) {
-                snackbarHostState.showTwoSecondSnackbar("お気に入りに追加しました")
-            } else if (snackbarHostState.showTwoSecondSnackbar("お気に入りから削除しました", "元に戻す")
+                snackbarHostState.showTwoSecondSnackbar(resources.getString(R.string.emoji_favourite_added))
+            } else if (snackbarHostState.showTwoSecondSnackbar(resources.getString(R.string.emoji_favourite_removed), resources.getString(R.string.action_undo))
                     == SnackbarResult.ActionPerformed) {
                 if (!actions.setFavorite(name, true))
-                    snackbarHostState.showTwoSecondSnackbar("お気に入りを保存できませんでした")
+                    snackbarHostState.showTwoSecondSnackbar(resources.getString(R.string.emoji_favourite_save_failed))
             }
         }
     }
@@ -261,7 +278,7 @@ internal fun EmojiPickerSheet(
     fun removeFromHistory(emoji: String) {
         scope.launch {
             val undo = actions.removeHistory(emoji) ?: return@launch
-            if (snackbarHostState.showTwoSecondSnackbar("履歴から削除しました", "元に戻す")
+            if (snackbarHostState.showTwoSecondSnackbar(resources.getString(R.string.emoji_history_removed), resources.getString(R.string.action_undo))
                 == SnackbarResult.ActionPerformed) undo.restore()
         }
     }
@@ -347,7 +364,7 @@ internal fun EmojiPickerSheet(
                 SearchInput(
                     value = searchValue,
                     onValueChange = { searchValue = it },
-                    placeholder = "絵文字を検索",
+                    placeholder = stringResource(R.string.emoji_search_placeholder),
                     onClear = { searchValue = TextFieldValue("") },
                     modifier = Modifier.weight(1f),
                     inputModifier = Modifier.onFocusChanged { searchFocused = it.isFocused }
@@ -357,9 +374,10 @@ internal fun EmojiPickerSheet(
                 )
             }
             PickerCategoryStrip(categories, selectedCategory, { selectedCategoryKey = it.key }, { categoryMenuOpen = true })
+            val favouriteHint = stringResource(R.string.emoji_favourite_hint)
             Text(buildAnnotatedString {
                 append(selectedCategory.label)
-                if (showFavorites) withStyle(categoryHintStyle) { append("  (長押しで登録できます)") }
+                if (showFavorites) withStyle(categoryHintStyle) { append(favouriteHint) }
             }, style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("reaction_selected_category"),
@@ -391,7 +409,7 @@ internal fun EmojiPickerSheet(
             ) {
                 val savedEmojis = if (showFavorites) visibleFavorites else if (showHistory) visibleHistory else emptyList()
                 if (savedEmojis.isNotEmpty()) {
-                    if (selectedCategory.key == "all") item(key = "history-header") { ReactionCategory("履歴") }
+                    if (selectedCategory.key == "all") item(key = "history-header") { ReactionCategory(stringResource(R.string.emoji_category_history)) }
                     items(savedEmojis.chunked(columns), key = { "saved-${it.first()}" }) { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             row.forEach { name ->
@@ -413,7 +431,7 @@ internal fun EmojiPickerSheet(
                     }
                 }
                 standardGroups.forEach { (category, emojis) ->
-                    if (selectedCategory.key == "all") item(key = "standard-$category") { ReactionCategory(category) }
+                    if (selectedCategory.key == "all") item(key = "standard-$category") { ReactionCategory(standardCategories.first { it.key == "standard:$category" }.label) }
                     items(emojis.chunked(columns), key = { "standard-${it.first().emoji}" }) { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             row.forEach { reaction ->
@@ -428,9 +446,9 @@ internal fun EmojiPickerSheet(
                         AppLoadingIndicator(size = 28.dp, strokeWidth = 2.5.dp, wavelength = 10.dp)
                     }
                 }
-                if (showCustomLoading) loadError?.let { message -> item(key = "error") { Text(message, Modifier.padding(12.dp)) } }
+                if (showCustomLoading) loadError?.let { message -> item(key = "error") { Text(stringResource(message), Modifier.padding(12.dp)) } }
                 customGroups.forEach { (category, emojis) ->
-                    if (selectedCategory.key == "all") item(key = "custom-header-$category") { ReactionCategory("カスタム · $category") }
+                    if (selectedCategory.key == "all") item(key = "custom-header-$category") { ReactionCategory(stringResource(R.string.emoji_category_custom, category)) }
                     items(emojis.chunked(columns), key = { "custom-${it.first().shortcode}" }) { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             row.forEach { emoji ->
@@ -442,8 +460,8 @@ internal fun EmojiPickerSheet(
                 }
                 if (showHistory && data.historyError != null) item(key = "history-error") {
                     Column {
-                        Text(data.historyError, Modifier.padding(12.dp))
-                        TextButton(onClick = actions.retryHistory, enabled = !data.historySaving) { Text("再試行") }
+                        Text(stringResource(data.historyError), Modifier.padding(12.dp))
+                        TextButton(onClick = actions.retryHistory, enabled = !data.historySaving) { Text(stringResource(R.string.action_retry)) }
                     }
                 }
                 if (showHistory && !data.historyLoaded && data.historyError == null) item(key = "history-loading") {
@@ -458,8 +476,8 @@ internal fun EmojiPickerSheet(
                 }
                 if (showFavorites && favoritesError != null) item(key = "favorites-error") {
                     Column {
-                        Text(favoritesError!!, Modifier.padding(12.dp))
-                        TextButton(onClick = { actions.retryFavorites() }) { Text("再試行") }
+                        Text(stringResource(favoritesError), Modifier.padding(12.dp))
+                        TextButton(onClick = { actions.retryFavorites() }) { Text(stringResource(R.string.action_retry)) }
                     }
                 }
                 if (!(loading && showCustomLoading) && (!showFavorites || favoritesLoaded) &&
@@ -467,15 +485,15 @@ internal fun EmojiPickerSheet(
                     standardGroups.isEmpty() && customGroups.isEmpty() && savedEmojis.isEmpty() &&
                     (!showFavorites || favoritesError == null)) {
                     item(key = "empty") {
-                        Text(if (selectedCategory.key == "history" && query.isBlank()) "履歴はまだありません"
-                            else if (showFavorites && query.isBlank()) "お気に入りはまだありません"
-                            else "該当する絵文字がありません", Modifier.padding(12.dp))
+                        Text(if (selectedCategory.key == "history" && query.isBlank()) stringResource(R.string.emoji_history_empty)
+                            else if (showFavorites && query.isBlank()) stringResource(R.string.emoji_favourites_empty)
+                            else stringResource(R.string.emoji_search_empty), Modifier.padding(12.dp))
                     }
                 }
             }
             if (canUndo) {
                 TextButton(onClick = { onSelected(null) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("リアクションを取り消す")
+                    Text(stringResource(R.string.emoji_action_cancel_reaction))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -486,7 +504,7 @@ internal fun EmojiPickerSheet(
     if (categoryMenuOpen) {
         AlertDialog(
             onDismissRequest = { categoryMenuOpen = false },
-            title = { Text("カテゴリ") },
+            title = { Text(stringResource(R.string.emoji_category_title)) },
             text = {
                 LazyColumn(Modifier.fillMaxWidth()
                     .heightIn(max = windowHeight * 0.5f)
@@ -507,7 +525,7 @@ internal fun EmojiPickerSheet(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { categoryMenuOpen = false }) { Text("閉じる") } },
+            confirmButton = { TextButton(onClick = { categoryMenuOpen = false }) { Text(stringResource(R.string.action_close)) } },
         )
     }
     previewEmoji?.let { emoji ->
@@ -525,16 +543,16 @@ internal fun EmojiPickerSheet(
                             contentScale = ContentScale.Fit,
                         ) else Text(emoji.name, fontSize = 80.sp)
                     }
-                    favoritesError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    favoritesError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { previewEmoji = null }) { Text("閉じる") }
+                        TextButton(onClick = { previewEmoji = null }) { Text(stringResource(R.string.action_close)) }
                         TextButton(onClick = { changeFavorite(emoji.name, true) },
                             enabled = favoritesLoaded && !favoriteSaving && data.canEditFavorites && emoji.name !in favorites) {
-                            Text(if (emoji.name in favorites) "お気に入り登録済み" else "お気に入りに追加")
+                            Text(if (emoji.name in favorites) stringResource(R.string.emoji_favourite_active) else stringResource(R.string.emoji_add_favourite))
                         }
                     }
                     TextButton(onClick = { previewEmoji = null; onSelected(emoji.name) },
@@ -546,11 +564,11 @@ internal fun EmojiPickerSheet(
     pendingDeletion?.let { emoji ->
         AlertDialog(
             onDismissRequest = { pendingDeletion = null },
-            title = { Text("履歴から削除") },
-            text = { Text("$emoji を履歴から削除しますか？") },
+            title = { Text(stringResource(R.string.emoji_remove_history_title)) },
+            text = { Text(stringResource(R.string.emoji_remove_history_confirmation, emoji)) },
             confirmButton = {
                 DestructiveConfirmButton(
-                    text = "削除",
+                    text = stringResource(R.string.action_delete),
                     onClick = {
                         pendingDeletion = null
                         removeFromHistory(emoji)
@@ -558,22 +576,22 @@ internal fun EmojiPickerSheet(
                     enabled = !data.historySaving,
                 )
             },
-            dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text("キャンセル") } },
+            dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
     pendingFavoriteDeletion?.let { emoji ->
         AlertDialog(
             onDismissRequest = { pendingFavoriteDeletion = null },
-            title = { Text("お気に入りから削除") },
-            text = { Text("$emoji をお気に入りから削除しますか？") },
+            title = { Text(stringResource(R.string.emoji_remove_favourite_title)) },
+            text = { Text(stringResource(R.string.emoji_remove_favourite_confirmation, emoji)) },
             confirmButton = {
                 DestructiveConfirmButton(
-                    text = "削除",
+                    text = stringResource(R.string.action_delete),
                     onClick = { pendingFavoriteDeletion = null; changeFavorite(emoji, false) },
                     enabled = !favoriteSaving,
                 )
             },
-            dismissButton = { TextButton(onClick = { pendingFavoriteDeletion = null }) { Text("キャンセル") } },
+            dismissButton = { TextButton(onClick = { pendingFavoriteDeletion = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }
@@ -596,12 +614,13 @@ private fun PickerCategoryStrip(
     Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(Modifier.weight(1f).selectableGroup(), state = state) {
             items(categories, key = { it.key }) { category ->
+                val categoryDescription = stringResource(R.string.emoji_category_description, category.label)
                 val isSelected = selected.key == category.key
                 val underline = MaterialTheme.colorScheme.primary
                 Box(Modifier.height(48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (isSelected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
                     .selectable(isSelected, role = Role.Tab, onClick = { onSelected(category) })
-                    .semantics { contentDescription = "カテゴリ：${category.label}" }
+                    .semantics { contentDescription = categoryDescription }
                     .drawWithContent {
                         drawContent()
                         if (isSelected) drawRoundRect(underline,
@@ -612,7 +631,7 @@ private fun PickerCategoryStrip(
                 }
             }
         }
-        IconButton(onClick = onOpenList) { Icon(Icons.AutoMirrored.Outlined.List, contentDescription = "カテゴリ一覧") }
+        IconButton(onClick = onOpenList) { Icon(Icons.AutoMirrored.Outlined.List, contentDescription = stringResource(R.string.emoji_category_list)) }
     }
 }
 

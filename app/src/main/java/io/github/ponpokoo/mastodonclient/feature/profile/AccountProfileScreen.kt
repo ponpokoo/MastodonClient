@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.media.mediaContentInsets
 
 import androidx.compose.foundation.layout.*
@@ -52,7 +54,7 @@ fun AccountProfileScreen(
             windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             title = {
                 val author = state.profile?.author
-                if (author == null) Text("プロフィール", style = MainTopBarTitleStyle) else CustomEmojiText(
+                if (author == null) Text(stringResource(R.string.navigation_profile), style = MainTopBarTitleStyle) else CustomEmojiText(
                     text = author.displayName, emojis = author.customEmojis,
                     style = MainTopBarTitleStyle,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,

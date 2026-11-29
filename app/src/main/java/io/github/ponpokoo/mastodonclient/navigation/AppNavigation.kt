@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.navigation
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.timeline.LocalReactionEmojiPickerConnection
 import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import android.content.Intent
@@ -27,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -168,6 +172,7 @@ fun AppNavigation(
     }
     val authorizationUrl by pushSettings.authorizationUrl.collectAsStateWithLifecycle()
     val browserContext = LocalContext.current
+    val resources = LocalResources.current
     val webLinkLauncher = remember(browserContext) { WebLinkLauncher(browserContext) }
     LaunchedEffect(authorizationUrl) {
         authorizationUrl?.let { url ->
@@ -348,7 +353,7 @@ fun AppNavigation(
                     if (statusId != null) {
                         navController.navigate(Route.StatusDetail(statusId))
                     } else if (!webLinkLauncher.open(uri, inApp = openLinksInApp, preferNonBrowser = true)) {
-                        Toast.makeText(browserContext, "リンクを開けるブラウザーが見つかりません", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(browserContext, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
                     }
                 }
                 if (postLinks != null) postLinks.resolve(url, openResolvedLink) else openResolvedLink(null)
@@ -494,9 +499,9 @@ fun AppNavigation(
                 onFollowing = { accountId -> navController.navigate(Route.AccountList(accountId, followers = false)) },
                 onEditStatus = { statusId -> navController.navigate(Route.ComposePost(editStatusId = statusId)) },
                 onOpenLists = { navController.navigate(Route.Lists) },
-                onOpenBookmarks = { navController.navigate(Route.SavedTimeline("bookmarks", title = "ブックマーク")) },
-                onOpenFavourites = { navController.navigate(Route.SavedTimeline("favourites", title = "お気に入り")) },
-                onOpenReactions = { navController.navigate(Route.SavedTimeline("reactions", title = "リアクションした投稿")) },
+                onOpenBookmarks = { navController.navigate(Route.SavedTimeline("bookmarks", title = resources.getString(R.string.post_bookmark))) },
+                onOpenFavourites = { navController.navigate(Route.SavedTimeline("favourites", title = resources.getString(R.string.post_favourite))) },
+                onOpenReactions = { navController.navigate(Route.SavedTimeline("reactions", title = resources.getString(R.string.profile_reacted_posts))) },
             )
             val mainState by mainViewModel.uiState.collectAsStateWithLifecycle()
             io.github.ponpokoo.mastodonclient.feature.settings.StartupGuide(
@@ -670,7 +675,7 @@ fun AppNavigation(
                 onLogout = pushSettings::logout,
                 onMoveAccount = mainModel::moveAccount,
                 changingAccountOrder = accountState.changingAccountOrder,
-                accountOrderError = accountState.accountOrderError,
+                accountOrderError = accountState.accountOrderError?.resolve(),
             )
         }
         // Older versions may restore a WebView entry. Replace it with a browser tab once.
@@ -679,7 +684,7 @@ fun AppNavigation(
             LaunchedEffect(backStackEntry.id) {
                 navController.popBackStack()
                 if (!webLinkLauncher.open(route.url.toUri(), inApp = true)) {
-                    Toast.makeText(browserContext, "リンクを開けるブラウザーが見つかりません", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(browserContext, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -705,9 +710,9 @@ fun AppNavigation(
                 onFollowers = { navController.navigate(Route.AccountList(it, followers = true)) },
                 onFollowing = { navController.navigate(Route.AccountList(it, followers = false)) },
                 onOpenLists = { navController.navigate(Route.Lists) },
-                onOpenBookmarks = { navController.navigate(Route.SavedTimeline("bookmarks", title = "ブックマーク")) },
-                onOpenFavourites = { navController.navigate(Route.SavedTimeline("favourites", title = "お気に入り")) },
-                onOpenReactions = { navController.navigate(Route.SavedTimeline("reactions", title = "リアクションした投稿")) },
+                onOpenBookmarks = { navController.navigate(Route.SavedTimeline("bookmarks", title = resources.getString(R.string.post_bookmark))) },
+                onOpenFavourites = { navController.navigate(Route.SavedTimeline("favourites", title = resources.getString(R.string.post_favourite))) },
+                onOpenReactions = { navController.navigate(Route.SavedTimeline("reactions", title = resources.getString(R.string.profile_reacted_posts))) },
                 onEditStatus = { navController.navigate(Route.ComposePost(editStatusId = it)) },
             )
         }
@@ -735,7 +740,7 @@ fun AppNavigation(
                 ),
             )
             AccountListScreen(
-                title = if (route.followers) "フォロワー" else "フォロー中",
+                title = if (route.followers) stringResource(R.string.profile_stats_followers) else stringResource(R.string.account_following),
                 viewModel = accountListViewModel,
                 onBack = { navController.popBackStack() },
                 onAccountClick = { navController.navigate(Route.AccountProfile(it)) },
@@ -790,7 +795,7 @@ fun AppNavigation(
                 },
             )
             SavedTimelinesScreen(
-                title = "リスト",
+                title = stringResource(R.string.profile_lists_title),
                 viewModel = savedViewModel,
                 actionsViewModel = actionsViewModel,
                 currentAccountId = mainState.session?.accountId,
@@ -827,7 +832,12 @@ fun AppNavigation(
                 },
             )
             SavedTimelinesScreen(
-                title = route.title,
+                title = when (route.kind) {
+                    "bookmarks" -> stringResource(R.string.post_bookmark)
+                    "favourites" -> stringResource(R.string.post_favourite)
+                    "reactions" -> stringResource(R.string.profile_reacted_posts)
+                    else -> route.title
+                },
                 viewModel = savedViewModel,
                 actionsViewModel = actionsViewModel,
                 currentAccountId = mainState.session?.accountId,
@@ -876,14 +886,14 @@ fun AppNavigation(
         androidx.compose.runtime.key(request) {
             StatusAccountsDialog(
                 title = when (request) {
-                    is StatusAccountsRequest.Favourites -> "お気に入りしたアカウント"
-                    is StatusAccountsRequest.Boosters -> "ブーストしたアカウント"
-                    is StatusAccountsRequest.Reaction -> if (request.reaction.accountIds.isEmpty()) "リアクションした人"
-                        else "${request.reaction.name} を付けた人"
+                    is StatusAccountsRequest.Favourites -> stringResource(R.string.post_favourited_accounts)
+                    is StatusAccountsRequest.Boosters -> stringResource(R.string.post_boosted_accounts)
+                    is StatusAccountsRequest.Reaction -> if (request.reaction.accountIds.isEmpty()) stringResource(R.string.post_reacted_accounts)
+                        else stringResource(R.string.post_reacted_with_accounts, request.reaction.name)
                 },
                 accounts = accountsState.accounts,
                 isLoading = accountsState.isLoading,
-                errorMessage = accountsState.error,
+                errorMessage = accountsState.error?.resolve(),
                 nextMaxId = accountsState.nextMaxId,
                 onLoadMore = { interactions?.loadMoreAccounts() },
                 onRetry = { interactions?.retryAccounts() },

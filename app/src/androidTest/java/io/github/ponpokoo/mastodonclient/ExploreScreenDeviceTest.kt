@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,10 +44,10 @@ class ExploreScreenDeviceTest {
         rule.onNodeWithTag("explore_tab_followed").performClick()
         rule.onNodeWithTag("unfollow_写真").performClick()
         rule.runOnIdle { assertEquals(0, unfollows) }
-        rule.onNodeWithText("キャンセル").performClick()
+        rule.onNodeWithText(appString(R.string.action_cancel)).performClick()
         rule.runOnIdle { assertEquals(0, unfollows) }
         rule.onNodeWithTag("unfollow_写真").performClick()
-        rule.onNodeWithText("解除する").performClick()
+        rule.onNode(hasText(appString(R.string.tag_unfollow_confirm)) and hasClickAction()).performClick()
         rule.runOnIdle { assertEquals(1, unfollows) }
         rule.onNodeWithText("#写真").performClick()
         rule.runOnIdle {
@@ -59,7 +61,7 @@ class ExploreScreenDeviceTest {
         val url = "https://news.example/article"
         val state = ExploreUiState(selectedFeed = ExploreFeed.News, tabs = mapOf(ExploreFeed.News to ExploreTabState(
             ExplorePage(news = listOf(ExploreNews(url, "街の図書館で週末の読書イベント", "地域のニュースを紹介します", "Culture Journal", null)), nextCursor = "20"),
-            error = "接続できませんでした", errorIsPagination = true,
+            error = UiMessage.Raw("接続できませんでした"), errorIsPagination = true,
         )))
         var opened: String? = null
         var retries = 0
@@ -67,7 +69,7 @@ class ExploreScreenDeviceTest {
             ExploreContent(state, {}, {}, {}, { retries++ }, { _, _ -> }, { opened = it }, {}, {}, modifier = Modifier.fillMaxSize())
         } } }
         rule.onNodeWithText("街の図書館で週末の読書イベント").performClick()
-        rule.onNodeWithText("再試行").performClick()
+        rule.onNodeWithText(appString(R.string.action_retry)).performClick()
         rule.runOnIdle { assertEquals(url, opened); assertEquals(1, retries) }
         screenshot("explore-news")
     }
@@ -82,12 +84,12 @@ class ExploreScreenDeviceTest {
         } } }
         rule.onNodeWithTag("tag_subscription").assertDoesNotExist()
         rule.onNodeWithTag("tag_menu").performClick()
-        rule.onNodeWithText("フォローする").performClick()
+        rule.onNodeWithText(appString(R.string.tag_follow)).performClick()
         rule.runOnIdle { assertEquals(1, calls); assertTrue(following.value); trend.value = true }
         rule.onNodeWithTag("tag_menu").assertDoesNotExist()
         rule.onNodeWithTag("tag_subscription").performClick()
         rule.runOnIdle { assertEquals(1, calls) }
-        rule.onNodeWithText("解除する").performClick()
+        rule.onNode(hasText(appString(R.string.tag_unfollow_confirm)) and hasClickAction()).performClick()
         rule.runOnIdle { assertEquals(2, calls); assertFalse(following.value) }
         screenshot("trend-tag-header")
     }

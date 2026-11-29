@@ -173,7 +173,7 @@ class StatusLinkHitMeasurementDeviceTest {
                 rule.runOnIdle { events.clear() }
                 node.performTouchInput { longClick(layout.getBoundingBox(links.first().start + 1).center) }
                 rule.runOnIdle { assertEquals("Long hold must not open the link before choosing an action", 0, events.size) }
-                rule.onNodeWithText("開く").performClick()
+                rule.onNodeWithText(appString(R.string.action_open)).performClick()
                 rule.runOnIdle { assertEquals(1, events.size) }
                 assertEquals(true, events.single().startsWith("link:"))
                 Log.i("NagisaLinkHitMeasurement", "fixture=${fixture.name} points=${points.size} overlayInvariant=true longHold=menu_then_open")

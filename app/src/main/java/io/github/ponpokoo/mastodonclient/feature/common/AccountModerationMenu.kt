@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
 import kotlinx.coroutines.*
@@ -10,7 +11,7 @@ data class AccountModerationMenuState(
     val relationship: AccountRelationship? = null,
     val loading: Boolean = false,
     val busy: Boolean = false,
-    val error: String? = null,
+    val error: UiMessage? = null,
 )
 
 /** Each screen owns its menu; requests never use another account or a superseded menu response. */
@@ -20,7 +21,7 @@ class AccountModerationMenu(
     private val session: () -> AccountSession?,
     private val context: () -> Any?,
     private val isCurrent: suspend (AccountSession) -> Boolean = { true },
-    private val message: (String) -> Unit,
+    private val message: (UiMessage) -> Unit,
     private val updated: (String, AccountRelationship) -> Unit = { _, _ -> },
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
@@ -80,7 +81,7 @@ class AccountModerationMenu(
             if (revision != generation || snapshot != context() || !isCurrent(current)) return@launch
             result.fold(
                 { loadedAt = nanoTime(); mutableState.update { state -> state.copy(relationship = it, loading = false) }; updated(accountId, it) },
-                { mutableState.update { state -> state.copy(loading = false, error = "関係状態を取得できませんでした") } },
+                { mutableState.update { state -> state.copy(loading = false, error = messageResource(R.string.account_relationship_load_failed)) } },
             )
         }
     }
@@ -90,20 +91,20 @@ class AccountModerationMenu(
         if (relationship.requested || relationship.following == following) return
         mutate(accountId, { result ->
             when {
-                !following -> "フォローを解除しました"
-                result.requested -> "フォローリクエストを送信しました"
-                else -> "フォローしました"
+                !following -> messageResource(R.string.account_unfollowed)
+                result.requested -> messageResource(R.string.account_follow_request_sent)
+                else -> messageResource(R.string.account_followed)
             }
         }) { repository.setFollowing(it, accountId, following) }
     }
 
     fun mute(accountId: String, enabled: Boolean) = mutate(accountId,
-        { if (enabled) "ミュートしました" else "ミュートを解除しました" }) { repository.setMuted(it, accountId, enabled) }
+        { if (enabled) messageResource(R.string.account_muted) else messageResource(R.string.account_unmuted) }) { repository.setMuted(it, accountId, enabled) }
 
     fun block(accountId: String, enabled: Boolean) = mutate(accountId,
-        { if (enabled) "ブロックしました" else "ブロックを解除しました" }) { repository.setBlocked(it, accountId, enabled) }
+        { if (enabled) messageResource(R.string.account_blocked) else messageResource(R.string.account_unblocked) }) { repository.setBlocked(it, accountId, enabled) }
 
-    private fun mutate(accountId: String, success: (AccountRelationship) -> String,
+    private fun mutate(accountId: String, success: (AccountRelationship) -> UiMessage.Resource,
         request: suspend (AccountSession) -> Result<AccountRelationship>) {
         if (mutationJob?.isActive == true) return
         val before = mutableState.value
@@ -126,10 +127,12 @@ class AccountModerationMenu(
                             mutableState.update { it.copy(relationship = relationship) }
                         }
                         updated(accountId, relationship)
-                        message(success(relationship) + if (repository.moderation.value.hasCleanupFailure(current, accountId))
-                            "。端末の保存内容を更新できませんでした。オンラインで一覧を更新してください。" else "")
+                        val resultMessage = success(relationship)
+                        message(if (repository.moderation.value.hasCleanupFailure(current, accountId)) {
+                            messageResource(R.string.account_moderation_cleanup_failed, resultMessage)
+                        } else resultMessage)
                     },
-                    { message(it.message ?: "操作に失敗しました") },
+                    { message(it.messageOrResource(messageResource(R.string.action_failed))) },
                 )
             } finally {
                 if (snapshot == context()) mutableState.update { it.copy(busy = false) }

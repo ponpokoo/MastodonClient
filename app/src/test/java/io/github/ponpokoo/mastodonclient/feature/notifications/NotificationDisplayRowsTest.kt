@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.notifications
 
+import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.feature.common.QuantityText
+import io.github.ponpokoo.mastodonclient.feature.timeline.RelativeTime
+import io.github.ponpokoo.mastodonclient.feature.timeline.relativeTimeValue
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
@@ -112,8 +116,11 @@ class NotificationDisplayRowsTest {
 
     @Test fun relativeTimeHandlesOldNotificationsClockSkewAndInvalidServerDates() {
         val now = Instant.parse("2026-10-22T12:00:00Z")
-        assertEquals("12日前", notificationRelativeTime("2026-10-10T12:00:00Z", now))
-        assertEquals("今", notificationRelativeTime("2026-10-22T12:01:00Z", now))
-        assertEquals("", notificationRelativeTime("unknown", now))
+        assertEquals(
+            RelativeTime.Elapsed(QuantityText(R.plurals.relative_time_days_ago, 12)),
+            relativeTimeValue("2026-10-10T12:00:00Z", now, calendarDates = false),
+        )
+        assertEquals(RelativeTime.Now, relativeTimeValue("2026-10-22T12:01:00Z", now, calendarDates = false))
+        assertEquals(null, relativeTimeValue("unknown", now, calendarDates = false))
     }
 }

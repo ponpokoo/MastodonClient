@@ -40,20 +40,22 @@ class MediaPlaybackControlsDeviceTest {
                 PlayerControls(playback)
             }
         }
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        val play = appString(R.string.media_action_play, appString(R.string.media_audio))
+        val pause = appString(R.string.media_action_pause, appString(R.string.media_audio))
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(10_000) { state.get()?.seekable == true && state.get()?.playing == true }
-        rule.onNodeWithContentDescription("音声を一時停止").performClick()
+        rule.onNodeWithContentDescription(pause).performClick()
         rule.onNodeWithTag("media_seek").performTouchInput {
             swipe(Offset(width * 0.05f, center.y), Offset(width * 0.75f, center.y), 500)
         }
         rule.waitUntil(5_000) { state.get().position in 3_500L..4_100L }
         rule.runOnIdle { assertFalse(state.get().player!!.playWhenReady) }
-        rule.onNodeWithContentDescription("5秒戻る").performClick()
+        rule.onNodeWithContentDescription(appQuantityString(R.plurals.media_skip_back_seconds, 5, 5)).performClick()
         rule.waitUntil(5_000) { state.get().position <= 100 }
-        rule.onNodeWithContentDescription("10秒進む").performClick()
+        rule.onNodeWithContentDescription(appQuantityString(R.plurals.media_skip_forward_seconds, 10, 10)).performClick()
         rule.waitUntil(5_000) { kotlin.math.abs(state.get().position - state.get().duration) <= 100 }
         rule.runOnIdle { assertFalse(state.get().player!!.playWhenReady) }
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         try {
             rule.waitUntil(5_000) { state.get().playing && state.get().position < 2_000 }
         } catch (failure: Throwable) {
@@ -67,6 +69,8 @@ class MediaPlaybackControlsDeviceTest {
     }
 
     @Test fun seekingToEndWhileLoopingDoesNotResetLaterResumePosition() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_audio))
+        val pause = appString(R.string.media_action_pause, appString(R.string.media_audio))
         val source = audio("tone.wav")
         val state = AtomicReference<MediaPlayback>()
         rule.setContent { MaterialTheme {
@@ -74,19 +78,21 @@ class MediaPlaybackControlsDeviceTest {
             SideEffect { state.set(playback) }
             PlayerControls(playback)
         } }
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(10_000) { state.get().playing && state.get().seekable }
-        rule.onNodeWithContentDescription("10秒進む").performClick()
+        rule.onNodeWithContentDescription(appQuantityString(R.plurals.media_skip_forward_seconds, 10, 10)).performClick()
         rule.waitUntil(5_000) { state.get().playing && state.get().position in 1_000L..2_000L }
-        rule.onNodeWithContentDescription("音声を一時停止").performClick()
+        rule.onNodeWithContentDescription(pause).performClick()
         var pausedAt = 0L
         rule.runOnIdle { pausedAt = state.get().player!!.currentPosition }
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(5_000) { state.get().playing }
         rule.runOnIdle { assertTrue(state.get().player!!.currentPosition >= pausedAt - 100) }
     }
 
     @Test fun volumeSetBeforePlaybackReachesPlayerAndMuteRestoresPreviousLevel() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_audio))
+        val adjustVolume = appString(R.string.media_action_adjust_volume, appString(R.string.media_audio))
         val source = audio("tone.wav")
         val state = AtomicReference<MediaPlayback>()
         val manager = rule.activity.getSystemService(AudioManager::class.java)
@@ -96,14 +102,14 @@ class MediaPlaybackControlsDeviceTest {
             SideEffect { state.set(playback) }
             PlayerControls(playback)
         } }
-        rule.onNodeWithContentDescription("音声の音量調整").performClick()
+        rule.onNodeWithContentDescription(adjustVolume).performClick()
         rule.onNodeWithTag("audio_volume_popup").assertIsDisplayed()
         rule.onNodeWithTag("media_volume").performTouchInput { click(Offset(center.x, height * .7f)) }
         val selected = state.get().volume
         assertTrue(selected in 0.2f..0.4f)
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.onNodeWithTag("audio_volume_popup").assertDoesNotExist()
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(10_000) { state.get().playing }
         rule.runOnIdle { assertEquals(selected, state.get().player!!.volume, 0.001f) }
         rule.runOnIdle {
@@ -116,6 +122,7 @@ class MediaPlaybackControlsDeviceTest {
     }
 
     @Test fun inactivePlayerDisablesSeekingAndDoesNotRestartOnReturn() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_audio))
         val source = audio("tone.wav")
         val active = mutableStateOf(true)
         val state = AtomicReference<MediaPlayback>()
@@ -125,7 +132,7 @@ class MediaPlaybackControlsDeviceTest {
             PlayerControls(playback)
         } }
         rule.onNodeWithTag("media_seek").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(10_000) { state.get().playing && state.get().seekable }
         rule.runOnIdle { active.value = false }
         rule.onNodeWithTag("media_seek").assertIsNotEnabled()
@@ -133,11 +140,12 @@ class MediaPlaybackControlsDeviceTest {
         rule.onNodeWithTag("media_seek").assertIsEnabled()
         rule.runOnIdle { assertFalse(state.get().player!!.playWhenReady) }
         rule.runOnIdle { state.get().seekTo(1_000) }
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(5_000) { state.get().playing && state.get().position >= 1_500 }
     }
 
     @Test fun pausedSeekAndProgressUpdatesStillWorkAfterReturningFromBackground() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_audio))
         val source = audio("tone.wav")
         val state = AtomicReference<MediaPlayback>()
         rule.setContent { MaterialTheme {
@@ -145,12 +153,12 @@ class MediaPlaybackControlsDeviceTest {
             SideEffect { state.set(playback) }
             PlayerControls(playback)
         } }
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(10_000) { state.get().playing && state.get().seekable }
 
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        rule.onNodeWithContentDescription("音声を再生").assertIsEnabled()
+        rule.onNodeWithContentDescription(play).assertIsEnabled()
         rule.runOnIdle {
             assertFalse(state.get().playing)
             assertFalse(state.get().player!!.playWhenReady)
@@ -159,7 +167,7 @@ class MediaPlaybackControlsDeviceTest {
         rule.waitUntil(5_000) { state.get().position in 900L..1_100L }
         rule.runOnIdle { assertFalse(state.get().player!!.playWhenReady) }
 
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(5_000) { state.get().playing && state.get().position >= 1_500 }
     }
 

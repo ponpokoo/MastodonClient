@@ -57,7 +57,7 @@ class ListPickerDeviceTest {
         list.performScrollToNode(hasText(lists.last().title))
         rule.onNodeWithText(lists.last().title).performClick()
         rule.runOnIdle { assertEquals(lists.last().id, selected) }
-        rule.onNodeWithText("閉じる").performClick()
+        rule.onNodeWithText(appString(R.string.action_close)).performClick()
     }
 
     @Test fun loadedListsCanBeScrolledAndSelectedByStringId() {
@@ -94,7 +94,7 @@ class ListPickerDeviceTest {
             }
         }
         rule.onNode(isDialog()).assertExists()
-        rule.onNodeWithText("閉じる").performClick()
+        rule.onNodeWithText(appString(R.string.action_close)).performClick()
         rule.onNode(isDialog()).assertDoesNotExist()
         rule.runOnIdle { assertNull(selected) }
     }

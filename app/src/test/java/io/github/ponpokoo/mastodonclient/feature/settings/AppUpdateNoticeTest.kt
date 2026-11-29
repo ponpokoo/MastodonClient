@@ -14,7 +14,7 @@ class AppUpdateNoticeTest {
         )
         assertTrue(
             "今回の変更点を1件以上記載してください。",
-            appUpdateNotice.highlights.isNotEmpty() && appUpdateNotice.highlights.none { it.isBlank() },
+            appUpdateNotice.highlightResources.isNotEmpty() && appUpdateNotice.highlightResources.none { it == 0 },
         )
     }
 }

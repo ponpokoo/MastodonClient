@@ -1,5 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.session.applyStatusUpdateTo
 import io.github.ponpokoo.mastodonclient.feature.common.ModerationTextCache
 import io.github.ponpokoo.mastodonclient.feature.common.moderated
@@ -36,19 +40,19 @@ data class ProfileUiState(
     val isMutating: Boolean = false,
     val lists: List<MastodonList> = emptyList(),
     val isLoadingLists: Boolean = false,
-    val message: String? = null,
+    val message: UiMessage? = null,
     val votingPollIds: Set<String> = emptySet(),
     val profile: UserProfile? = null,
     val isLoadingProfile: Boolean = false,
     val isRefreshingProfile: Boolean = false,
-    val profileError: String? = null,
+    val profileError: UiMessage? = null,
     val profileSelectedTab: ProfileStatusTab = ProfileStatusTab.Posts,
     val isLoadingMoreProfile: Boolean = false,
     val profileTabs: Map<ProfileStatusTab, ProfileTabUiState> = emptyMap(),
     val imageSessionKey: String? = null,
     val headerRefreshRevision: Long = 0,
     val featuredTags: List<io.github.ponpokoo.mastodonclient.domain.model.FeaturedTag> = emptyList(),
-    val featuredTagsError: String? = null,
+    val featuredTagsError: UiMessage? = null,
     val selectedHashtag: String? = null,
     val supportsReactionHistory: Boolean = false,
 )
@@ -180,7 +184,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
             val instance = snapshot.account.instanceUrl.trimEnd('/')
             if (targetInstanceUrl == null) targetInstanceUrl = instance
             if (targetInstanceUrl != instance) {
-                _uiState.update { it.copy(profileError = "閲覧アカウントが変更されました。プロフィールを開き直してください") }
+                _uiState.update { it.copy(profileError = messageResource(R.string.profile_viewing_account_changed)) }
                 return
             }
         }
@@ -219,7 +223,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
                 }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(isLoadingProfile = false, profileError = error.message ?: "プロフィールを取得できませんでした")
+                        it.copy(isLoadingProfile = false, profileError = error.messageOrResource(messageResource(R.string.profile_load_failed)))
                     }
                 }
         }
@@ -267,7 +271,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
             result.fold(
                 onSuccess = { tags -> _uiState.update { it.copy(featuredTags = tags) } },
                 onFailure = { error -> if (error !is UnsupportedOperationException) _uiState.update {
-                    it.copy(featuredTagsError = "注目のハッシュタグを取得できませんでした")
+                    it.copy(featuredTagsError = messageResource(R.string.profile_featured_tags_load_failed))
                 } },
             )
         }
@@ -302,10 +306,10 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
                         success = true
                         if (save.request.avatarFilePath != null) revalidateAvatar(snapshot, updated.author.avatarUrl)
                         browsing.publish(snapshot, BrowsingSession.Change.ProfileUpdated(updated))
-                        _uiState.update { it.copy(message = "プロフィールを更新しました") }
+                        _uiState.update { it.copy(message = messageResource(R.string.profile_updated)) }
                     },
                     onFailure = { error -> _uiState.update {
-                        it.copy(message = error.message ?: "プロフィールを更新できませんでした")
+                        it.copy(message = error.messageOrResource(messageResource(R.string.profile_update_failed)))
                     } },
                 )
             } finally { imageEditor.finishSave(save, success) }
@@ -356,7 +360,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
                         updateTab(tab) { it.appendPage(page, cursor) }
                     },
                     onFailure = { error -> updateTab(tab) { it.copy(isLoadingMore = false, isSlowLoading = false,
-                        error = error.message ?: "投稿の続きを取得できませんでした", errorIsPagination = true) } },
+                        error = error.messageOrResource(messageResource(R.string.profile_posts_load_more_failed)), errorIsPagination = true) } },
                 )
         }
     }
@@ -389,7 +393,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
                 val header = timelineRepository.getProfileHeader(session, profile.author.id).forSession(snapshot)
                     .getOrElse { error ->
                         updateTab(tab) { it.copy(isRefreshing = false, isPullRefreshing = false,
-                            error = error.message ?: "プロフィールを更新できませんでした") }
+                            error = error.messageOrResource(messageResource(R.string.profile_update_failed))) }
                         return@launch
                     }
                 if (generation != postsGeneration) return@launch
@@ -529,7 +533,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
     fun report(comment: String, forward: Boolean) {
         val profile = _uiState.value.profile ?: return
         if (profile.isOwnProfile) return
-        accountRequest("報告を送信しました") { timelineRepository.reportAccount(it, profile.author.id, comment, forward) }
+        accountRequest(messageResource(R.string.report_sent)) { timelineRepository.reportAccount(it, profile.author.id, comment, forward) }
     }
 
     fun toggleFavourite(status: TimelineStatus) = optimisticAction(status, statusActionManager::beginFavourite)
@@ -550,7 +554,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
                 timelineRepository.votePoll(snapshot.account!!, status.statusId, poll.id, choices).forSession(snapshot).fold(
                     { updated ->
                         browsing.publish(snapshot, BrowsingSession.Change.StatusUpdated(updated, StatusActionField.Poll))
-                        _uiState.update { it.copy(message = "投票しました") }
+                        _uiState.update { it.copy(message = messageResource(R.string.poll_vote_recorded)) }
                     }, ::showActionError,
                 )
             } finally {
@@ -560,7 +564,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
     }
     fun setPinned(status: TimelineStatus) = mutateStatus(
         field = StatusActionField.Pin,
-        successMessage = if (status.pinned) "プロフィールの固定を解除しました" else "プロフィールに固定しました",
+        successMessage = if (status.pinned) messageResource(R.string.post_unpinned_profile) else messageResource(R.string.post_pinned_profile),
     ) { timelineRepository.setPinned(it, status.statusId, !status.pinned) }
 
     fun deleteStatus(status: TimelineStatus) {
@@ -568,7 +572,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
         requestScope.launch {
             timelineRepository.deleteStatus(snapshot.account!!, status.statusId).forSession(snapshot).fold(
                 { browsing.publish(snapshot, BrowsingSession.Change.StatusDeleted(status.statusId))
-                    _uiState.update { it.copy(message = "投稿を削除しました") } }, ::showActionError,
+                    _uiState.update { it.copy(message = messageResource(R.string.post_deleted)) } }, ::showActionError,
             )
         }
     }
@@ -576,7 +580,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
     fun unfollowStatus(status: TimelineStatus) = moderationMenu.setFollowing(status.author.id, false)
     fun muteStatus(status: TimelineStatus, enabled: Boolean = true) = moderationMenu.mute(status.author.id, enabled)
     fun blockStatus(status: TimelineStatus, enabled: Boolean = true) = moderationMenu.block(status.author.id, enabled)
-    fun reportStatus(status: TimelineStatus, comment: String) = accountRequest("報告を送信しました") {
+    fun reportStatus(status: TimelineStatus, comment: String) = accountRequest(messageResource(R.string.report_sent)) {
         timelineRepository.reportStatus(it, status.author.id, status.statusId, comment)
     }
     fun loadLists() {
@@ -590,30 +594,30 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
             )
         }
     }
-    fun addToList(status: TimelineStatus, listId: String) = accountRequest("リストに追加しました") {
+    fun addToList(status: TimelineStatus, listId: String) = accountRequest(messageResource(R.string.list_added)) {
         timelineRepository.addAccountToList(it, listId, status.author.id)
     }
     fun addProfileToList(listId: String) {
         val target = _uiState.value.profile?.author?.id ?: return
-        accountRequest("リストに追加しました") { timelineRepository.addAccountToList(it, listId, target) }
+        accountRequest(messageResource(R.string.list_added)) { timelineRepository.addAccountToList(it, listId, target) }
     }
-    fun clearMessage(expected: String? = _uiState.value.message) = _uiState.update {
+    fun clearMessage(expected: UiMessage? = _uiState.value.message) = _uiState.update {
         if (it.message == expected) it.copy(message = null) else it
     }
     private fun showActionError(error: Throwable) {
         val message = if (error.requiresAuthentication) {
-            "もう一度ログインして、必要な権限を許可してください。"
-        } else error.message ?: "操作に失敗しました"
+            messageResource(R.string.authentication_required)
+        } else error.messageOrResource(messageResource(R.string.action_failed))
         _uiState.update { it.copy(message = message) }
     }
-    private fun accountRequest(message: String, request: suspend (AccountSession) -> Result<Unit>) {
+    private fun accountRequest(message: UiMessage.Resource, request: suspend (AccountSession) -> Result<Unit>) {
         val snapshot = currentSnapshot() ?: return
         requestScope.launch { request(snapshot.account!!).forSession(snapshot).fold(
             { _uiState.update { it.copy(message = message) } }, ::showActionError) }
     }
     private fun mutateStatus(
         field: StatusActionField,
-        successMessage: String? = null,
+        successMessage: UiMessage.Resource? = null,
         request: suspend (AccountSession) -> Result<TimelineStatus>,
     ) {
         val snapshot = currentSnapshot() ?: return

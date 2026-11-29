@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,7 +30,7 @@ import kotlinx.coroutines.delay
 
 internal data class NewItemsNotice(
     val id: Long,
-    val message: String,
+    val count: Int?,
     val actionable: Boolean,
     val dismissAfterMillis: Long? = null,
 )
@@ -50,7 +53,7 @@ internal class NewItemsNoticeState(private val clock: () -> Long = System::curre
         val hasArrivals = (pendingIds - observedNotificationIds).isNotEmpty()
         observedNotificationIds = pendingIds
         if (hasArrivals) {
-            notice = NewItemsNotice(++sequence, "新着${pendingIds.size}件", false, 1_800)
+            notice = NewItemsNotice(++sequence, pendingIds.size, false, 1_800)
             // Once shown, additional arrivals renew the running timer even while the tab is hidden.
             if (notificationExpiresAtMillis != null) notificationExpiresAtMillis = clock() + 1_800
         }
@@ -72,7 +75,7 @@ internal class NewItemsNoticeState(private val clock: () -> Long = System::curre
         val newResult = resultKey != null && resultKey != lastResultKey
         if (resultKey != null) lastResultKey = resultKey
         if (isRestored) {
-            if (!restoring) notice = NewItemsNotice(++sequence, "↑ 前回の位置を表示中", true)
+            if (!restoring) notice = NewItemsNotice(++sequence, null, true)
             restoring = true
             return
         }
@@ -86,14 +89,14 @@ internal class NewItemsNoticeState(private val clock: () -> Long = System::curre
             return
         }
         if (pendingCount > 0 && !atTop) {
-            notice = NewItemsNotice(++sequence, "↑ 新着${pendingCount}件", true)
+            notice = NewItemsNotice(++sequence, pendingCount, true)
         } else if (current?.dismissAfterMillis == 600L) {
             // An arrival must not turn into a fresh at-top result while it fades away.
             return
         } else if (newResult && resultCount != null && resultCount > 0) {
-            notice = NewItemsNotice(++sequence, "新着${resultCount}件", false, 1_800)
+            notice = NewItemsNotice(++sequence, resultCount, false, 1_800)
         } else if (pendingCount > 0 && atTop && current == null) {
-            notice = NewItemsNotice(++sequence, "新着${pendingCount}件", false, 1_800)
+            notice = NewItemsNotice(++sequence, pendingCount, false, 1_800)
         }
     }
 
@@ -110,15 +113,20 @@ internal class NewItemsNoticeState(private val clock: () -> Long = System::curre
 
         fun saver(clock: () -> Long): Saver<NewItemsNoticeState, Any> = listSaver<NewItemsNoticeState, Any?>(
             save = { listOf(it.sequence, it.lastResultKey, it.restoring, it.notice?.id,
-                it.notice?.message, it.notice?.actionable, it.notice?.dismissAfterMillis,
+                it.notice?.count, it.notice?.actionable, it.notice?.dismissAfterMillis,
                 it.observedNotificationIds.toList(), it.notificationExpiresAtMillis) },
             restore = { values -> NewItemsNoticeState(clock).apply {
                 sequence = values[0] as Long
                 lastResultKey = values[1] as Long?
                 restoring = values[2] as Boolean
                 observedNotificationIds = (values.getOrNull(7) as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
-                notice = (values[3] as Long?)?.let { id -> NewItemsNotice(id,
-                    values[4] as String, values[5] as Boolean, values[6] as Long?) }
+                notice = (values[3] as Long?)?.let { id ->
+                    val savedCount = values[4]
+                    // Previous versions saved the rendered Japanese label instead of the count.
+                    val count = (savedCount as? Int) ?: (savedCount as? String)
+                        ?.filter { it in '0'..'9' }?.toIntOrNull()
+                    NewItemsNotice(id, count, values[5] as Boolean, values[6] as Long?)
+                }
                 notificationExpiresAtMillis = values.getOrNull(8) as? Long
                 if (notificationExpiresAtMillis?.let { it <= clock() } == true) {
                     notice?.let { dismiss(it.id) }
@@ -183,8 +191,16 @@ internal fun TimelineNoticeStack(
                 slideOutVertically(motionScheme.fastSpatialSpec()) { -distance },
         ) {
             lastNotice?.let { shown ->
-                TimelineNotice(shown.message, onClick = onClick.takeIf { notice?.actionable == true },
-                    buttonAppearance = shown.actionable || shown.dismissAfterMillis == 600L)
+                val buttonAppearance = shown.actionable || shown.dismissAfterMillis == 600L
+                val message = shown.count?.let { count ->
+                    pluralStringResource(
+                        if (buttonAppearance) R.plurals.timeline_new_items_above_notice else R.plurals.timeline_new_items_notice,
+                        count,
+                        count,
+                    )
+                } ?: stringResource(R.string.timeline_restored_position_notice)
+                TimelineNotice(message, onClick = onClick.takeIf { notice?.actionable == true },
+                    buttonAppearance = buttonAppearance)
             }
         }
     }

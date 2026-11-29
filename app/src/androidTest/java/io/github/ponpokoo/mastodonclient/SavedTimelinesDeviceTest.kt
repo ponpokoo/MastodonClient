@@ -112,17 +112,17 @@ class SavedTimelinesDeviceTest {
     }
 
     private fun openAccountManagement() {
-        rule.onNodeWithContentDescription("リストのその他メニュー").performClick()
-        rule.onNodeWithText("リストのメンバー").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.list_more_menu)).performClick()
+        rule.onNodeWithText(appString(R.string.list_members_title)).performClick()
         rule.waitUntil(5_000) { model.state.value.listAccounts.loaded }
         rule.onNode(isDialog()).assertExists()
     }
 
     @Test fun statusMenuAddsTheAuthorThroughTheCenteredListPicker() {
         render(SavedTimelineKind.Bookmarks)
-        rule.onNodeWithContentDescription("投稿メニュー").performClick()
-        rule.onNodeWithText("リストに追加").performClick()
-        rule.onNode(hasText("追加するリストを選択") and hasAnyAncestor(isDialog())).assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
+        rule.onNodeWithText(appString(R.string.post_add_to_list)).performClick()
+        rule.onNode(hasText(appString(R.string.post_list_picker_title)) and hasAnyAncestor(isDialog())).assertIsDisplayed()
         rule.onNodeWithText("友だち").performClick()
         rule.onNode(isDialog()).assertDoesNotExist()
         rule.runOnIdle { assertEquals("friends" to post.author.id, addedToList) }
@@ -134,8 +134,8 @@ class SavedTimelinesDeviceTest {
         rule.onNodeWithTag("remove_list_account_member-0").performClick()
         rule.waitUntil(5_000) { model.state.value.listAccounts.removingId == null && removalCalls.get() == 1 }
         rule.onNodeWithTag("list_account_member-0").assertDoesNotExist()
-        rule.onNodeWithText("リストから削除しました").assertIsDisplayed()
-        rule.onNodeWithText("さらに読み込む").performClick()
+        rule.onNodeWithText(appString(R.string.list_account_removed)).assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_load_more)).performClick()
         rule.waitUntil(5_000) { model.state.value.listAccounts.accounts.size == 2 }
         rule.onNodeWithText("@member1@remote.example").assertIsDisplayed()
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
@@ -147,7 +147,7 @@ class SavedTimelinesDeviceTest {
         rule.onNode(isDialog()).assertDoesNotExist()
         rule.runOnIdle { assertEquals("member-1", openedAccount) }
         rule.onNodeWithText("Saved fixture post").assertDoesNotExist()
-        rule.onNodeWithText("投稿がありません").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.timeline_home_empty)).assertIsDisplayed()
         savePreview("Favourites")
         rule.runOnIdle { assertEquals(2, calls.get()) }
     }
@@ -156,14 +156,14 @@ class SavedTimelinesDeviceTest {
         failMembersOnce = true
         render(SavedTimelineKind.List)
         openAccountManagement()
-        rule.onNodeWithText("さらに読み込む").performClick()
-        rule.onNodeWithText("アカウントを取得できませんでした").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_load_more)).performClick()
+        rule.onNodeWithText(appString(R.string.list_accounts_load_failed)).assertIsDisplayed()
         rule.onNodeWithText("アカウント 0").assertIsDisplayed()
-        rule.onNodeWithText("再試行").performClick()
+        rule.onNodeWithText(appString(R.string.action_retry)).performClick()
         rule.waitUntil(5_000) { model.state.value.listAccounts.accounts.size == 3 }
         rule.runOnIdle { failRemoval = true }
         rule.onNodeWithTag("remove_list_account_member-0").performClick()
-        rule.onNodeWithText("リストから削除できませんでした").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.list_account_remove_failed)).assertIsDisplayed()
         rule.onNodeWithText("アカウント 0").assertIsDisplayed()
         rule.runOnIdle { failRemoval = false; removalResponse = CompletableDeferred() }
         rule.onNodeWithTag("remove_list_account_member-0").performClick()
@@ -179,9 +179,9 @@ class SavedTimelinesDeviceTest {
         members.clear()
         render(SavedTimelineKind.List)
         openAccountManagement()
-        rule.onNodeWithText("さらに読み込む").performClick()
-        rule.onNodeWithText("登録されているアカウントはありません").assertIsDisplayed()
-        rule.onNodeWithText("閉じる").performClick()
+        rule.onNodeWithText(appString(R.string.action_load_more)).performClick()
+        rule.onNodeWithText(appString(R.string.list_members_empty)).assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_close)).performClick()
         rule.onNode(isDialog()).assertDoesNotExist()
         openAccountManagement()
         rule.runOnIdle { browsing.activate(account.copy(sessionId = "another")) }
@@ -190,7 +190,7 @@ class SavedTimelinesDeviceTest {
 
     @Test fun listRefreshFailureKeepsRowsAndRetryAndNavigationWork() {
         render(null)
-        rule.onNodeWithContentDescription("リストのその他メニュー").assertDoesNotExist()
+        rule.onNodeWithContentDescription(appString(R.string.list_more_menu)).assertDoesNotExist()
         response = CompletableDeferred()
         rule.onNodeWithTag("saved_timelines_list").performTouchInput { swipeDown() }
         rule.waitUntil(5_000) { calls.get() == 2 }
@@ -199,7 +199,7 @@ class SavedTimelinesDeviceTest {
         rule.onNodeWithText("Fixture offline").assertIsDisplayed()
         rule.onNodeWithText("友だち").assertIsDisplayed()
         rule.runOnIdle { fail = false; response = null }
-        rule.onNodeWithText("再試行").performClick()
+        rule.onNodeWithText(appString(R.string.action_retry)).performClick()
         rule.waitUntil(5_000) { calls.get() == 3 }
         rule.onNodeWithText("友だち").performClick()
         rule.runOnIdle { assertEquals("friends", selectedList) }
@@ -207,16 +207,16 @@ class SavedTimelinesDeviceTest {
 
     @Test fun bookmarkReplyAndUnsaveAreConnectedAndRowRemainsVisible() {
         render(SavedTimelineKind.Bookmarks)
-        rule.onNodeWithContentDescription("リストのその他メニュー").assertDoesNotExist()
-        rule.onNodeWithContentDescription("返信").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.list_more_menu)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(appString(R.string.action_reply)).performClick()
         rule.runOnIdle { assertEquals("post", reply) }
-        rule.onNodeWithContentDescription("ブックマーク").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.post_bookmark)).performClick()
         rule.waitUntil(5_000) { bookmarks.get() == 1 && !model.state.value.statuses.single().bookmarked }
         rule.onNodeWithText("Saved fixture post").assertIsDisplayed()
-        rule.onNodeWithContentDescription("投稿メニュー").performClick()
-        rule.onNodeWithText("ブラウザーで開く").assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
+        rule.onNodeWithText(appString(R.string.action_open_in_browser)).assertIsDisplayed()
         rule.runOnIdle { browsing.activate(account.copy(sessionId = "another")) }
-        rule.onNodeWithText("ブラウザーで開く").assertDoesNotExist()
+        rule.onNodeWithText(appString(R.string.action_open_in_browser)).assertDoesNotExist()
     }
 
     @Test fun titleReturnsScrolledListToTop() {
@@ -238,12 +238,12 @@ class SavedTimelinesDeviceTest {
             MaterialTheme {
                 model = viewModel(factory = ScreenViewModelFactory { SavedTimelinesViewModel(SavedTimelineKind.Favourites, null, emptyRepository, browsing) })
                 val actions: StatusActionsViewModel = viewModel(factory = ScreenViewModelFactory { StatusActionsViewModel(emptyRepository, browsing) })
-                SavedTimelinesScreen("お気に入り", model, actions, account.accountId, AppPreferences(), false,
+                SavedTimelinesScreen(appString(R.string.post_favourite), model, actions, account.accountId, AppPreferences(), false,
                     {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }, {})
             }
         }
         rule.waitUntil(5_000) { ::model.isInitialized && model.state.value.loaded }
-        rule.onNodeWithText("投稿がありません").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.timeline_home_empty)).assertIsDisplayed()
         rule.onNodeWithTag("saved_timelines_list").performTouchInput { swipeDown() }
         rule.waitUntil(5_000) { calls.get() >= 2 }
     }

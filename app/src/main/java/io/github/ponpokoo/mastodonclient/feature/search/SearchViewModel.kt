@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.search
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.session.applyStatusUpdateTo
 import io.github.ponpokoo.mastodonclient.feature.common.ModerationTextCache
 import io.github.ponpokoo.mastodonclient.feature.common.moderated
@@ -43,17 +46,17 @@ data class SearchUiState(
     val selectedTab: SearchTabState get() = tabs[selectedTarget] ?: SearchTabState()
     val searchResults: SearchResults? get() = selectedTab.results
     val isSearching: Boolean get() = selectedTab.isSearching
-    val searchError: String? get() = selectedTab.error?.message()
+    val searchError: UiMessage? get() = selectedTab.error?.message()
 }
 
-internal fun SearchFailure.message(): String = when (this) {
-    SearchFailure.Timeout -> "時間内に検索結果を取得できませんでした。"
-    SearchFailure.Connection -> "サーバーに接続できませんでした。通信状態を確認してください。"
-    SearchFailure.Authentication -> "検索する権限を確認できませんでした。アカウントの再認証をお試しください。"
-    SearchFailure.RateLimited -> "検索回数の上限に達しました。少し待ってからお試しください。"
-    SearchFailure.Server -> "サーバーで問題が発生しました。少し待ってからお試しください。"
-    SearchFailure.Rejected -> "サーバーが検索を受け付けませんでした。検索語やサーバーの対応状況を確認してください。"
-    SearchFailure.Unknown -> "検索できませんでした。もう一度お試しください。"
+internal fun SearchFailure.message(): UiMessage.Resource = when (this) {
+    SearchFailure.Timeout -> messageResource(R.string.search_error_timeout)
+    SearchFailure.Connection -> messageResource(R.string.search_error_connection)
+    SearchFailure.Authentication -> messageResource(R.string.search_error_authentication)
+    SearchFailure.RateLimited -> messageResource(R.string.search_error_rate_limit)
+    SearchFailure.Server -> messageResource(R.string.search_error_server)
+    SearchFailure.Rejected -> messageResource(R.string.search_error_rejected)
+    SearchFailure.Unknown -> messageResource(R.string.search_error_unknown)
 }
 
 class SearchViewModel(private val repository: TimelineRepository, browsing: BrowsingSession) : SessionScopedViewModel(browsing) {

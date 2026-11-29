@@ -121,23 +121,23 @@ class PushReauthorizationNavigationDeviceTest {
         }
         if (restoration == null) rule.setContent(content) else restoration.setContent(content)
         rule.runOnIdle { nav.navigate(Route.Settings("Notifications")) }
-        rule.onNodeWithText("通知を受け取る方法").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_notifications_receive_title)).assertIsDisplayed()
     }
 
     @Test fun reauthorizationPreservesNotificationPageScrollAndBackHistory() {
         show()
-        rule.onNodeWithTag("settings_screen").performScrollToNode(hasText("アプリ表示中のAndroid通知"))
+        rule.onNodeWithTag("settings_screen").performScrollToNode(hasText(appString(R.string.settings_notifications_foreground)))
         val before = rule.onNodeWithTag("settings_screen").fetchSemanticsNode().config[
             androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
         rule.runOnIdle { model.complete("callback") }
-        rule.onNodeWithText("アプリ表示中のAndroid通知").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_notifications_foreground)).assertIsDisplayed()
         val after = rule.onNodeWithTag("settings_screen").fetchSemanticsNode().config[
             androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
         assertEquals(before, after, 0.01f)
         rule.runOnIdle { assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<Route.Settings>()) }
         rule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("push_settings"))
-        rule.onNodeWithText("有効（端末の通知許可に従います）").assertIsDisplayed()
-        rule.onNodeWithContentDescription("戻る").performClick()
+        rule.onNodeWithText(appString(R.string.settings_push_active)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         rule.onNodeWithTag("settings_category_Notifications").assertExists()
     }
 
@@ -146,7 +146,7 @@ class PushReauthorizationNavigationDeviceTest {
         fail = true
         rule.runOnIdle { model.complete("denied") }
         rule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("push_settings"))
-        rule.onNodeWithText("再認証を完了できませんでした。元のアカウントで再試行してください。").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_push_auth_finish_error)).assertIsDisplayed()
         rule.runOnIdle {
             assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<Route.Settings>())
             model.logout(account)
@@ -160,7 +160,7 @@ class PushReauthorizationNavigationDeviceTest {
         show(restoration)
         rule.runOnIdle { assertEquals(1, createdSessions.size) }
         restoration.emulateSavedInstanceStateRestore()
-        rule.onNodeWithText("通知を受け取る方法").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_notifications_receive_title)).assertIsDisplayed()
         rule.runOnIdle {
             assertEquals(2, createdSessions.size)
             assertNotSame(createdSessions.first(), createdSessions.last())
@@ -168,13 +168,13 @@ class PushReauthorizationNavigationDeviceTest {
             model.complete("callback")
         }
         rule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("push_settings"))
-        rule.onNodeWithText("有効（端末の通知許可に従います）").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.settings_push_active)).assertIsDisplayed()
         rule.runOnIdle {
             assertEquals("new", createdSessions.last().uiState.value.session?.accessToken)
         }
-        rule.onNodeWithContentDescription("戻る").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         rule.onNodeWithTag("settings_category_Notifications").assertExists()
-        rule.onNodeWithContentDescription("戻る").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         rule.onNodeWithText("Home").assertIsDisplayed()
         rule.runOnIdle { assertEquals(2, createdSessions.size) }
     }

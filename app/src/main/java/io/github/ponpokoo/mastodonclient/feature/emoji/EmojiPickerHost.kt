@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.emoji
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -16,8 +18,8 @@ internal fun EmojiPickerHost(
     canUndo: Boolean,
     onDismiss: () -> Unit,
     onSelected: (String?) -> Unit,
-    title: String = "リアクション",
-    selectionLabel: String = "この絵文字でリアクション",
+    title: String = stringResource(R.string.post_reaction),
+    selectionLabel: String = stringResource(R.string.emoji_action_react),
     motion: EmojiPickerSheetMotion = EmojiPickerSheetMotion.HeaderOnly,
 ) {
     key(connection) {

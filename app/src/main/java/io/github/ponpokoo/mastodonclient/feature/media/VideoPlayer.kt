@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.width
@@ -50,8 +52,9 @@ internal fun VideoPlayer(url: String?, loop: Boolean, active: Boolean,
         if (playback.failed) failed = true
         else if (playback.videoFrameRendered) failed = false
     }
+    val playbackDescription = mediaPlaybackStatus(playback, stringResource(R.string.media_video))
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).testTag("video_player").then(playback.visibilityModifier)
-        .semantics { stateDescription = mediaPlaybackStatus(playback, "動画") }) {
+        .semantics { stateDescription = playbackDescription }) {
         val landscape = maxWidth > maxHeight
         val bottomPadding = if (landscape) 0.dp else if (maxHeight < 360.dp) 8.dp else 56.dp
         playback.player?.let { player ->
@@ -78,7 +81,7 @@ internal fun VideoPlayer(url: String?, loop: Boolean, active: Boolean,
             detectTapGestures { if (active) onTap() }
         })
         if (failed) {
-            Text("動画が取得できませんでした",
+            Text(stringResource(R.string.media_video_load_failed),
                 modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.7f)).padding(8.dp),
                 color = Color.White, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
@@ -93,7 +96,7 @@ internal fun VideoPlayer(url: String?, loop: Boolean, active: Boolean,
                     detectTapGestures { }
                 }, color = Color.Black.copy(alpha = 0.8f), contentColor = Color.White) {
                 Box(Modifier.padding(horizontal = 8.dp)) {
-                    MediaPlaybackControls(playback, label = "動画", compact = true)
+                    MediaPlaybackControls(playback, label = stringResource(R.string.media_video), compact = true)
                 }
             }
         }

@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.emoji
 
+import androidx.annotation.StringRes
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.CustomEmoji
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +20,7 @@ import kotlinx.coroutines.launch
 internal data class EmojiPickerEmojis(
     val items: List<CustomEmoji> = emptyList(),
     val loading: Boolean = false,
-    val error: String? = null,
+    @StringRes val error: Int? = null,
 )
 
 /** Operations are bound to one session by the owning ViewModel. */
@@ -66,7 +68,7 @@ internal class EmojiPickerState(
                 throw cancelled
             } catch (_: Exception) {
                 ensureSession()
-                mutableState.update { it.copy(loading = false, loadError = "カスタム絵文字を取得できませんでした") }
+                mutableState.update { it.copy(loading = false, loadError = R.string.emoji_custom_load_failed) }
             }
         }
         retryHistory()
@@ -95,7 +97,7 @@ internal class EmojiPickerState(
                 throw cancelled
             } catch (_: Exception) {
                 ensureSession()
-                mutableState.update { it.copy(favoritesError = "お気に入りを読み込めませんでした") }
+                mutableState.update { it.copy(favoritesError = R.string.emoji_favourites_load_failed) }
             }
         }
     }
@@ -115,7 +117,7 @@ internal class EmojiPickerState(
                 throw cancelled
             } catch (_: Exception) {
                 ensureSession()
-                mutableState.update { it.copy(historyError = "履歴を読み込めませんでした") }
+                mutableState.update { it.copy(historyError = R.string.emoji_history_load_failed) }
             }
         }
     }
@@ -135,7 +137,7 @@ internal class EmojiPickerState(
             throw cancelled
         } catch (_: Exception) {
             ensureSession()
-            mutableState.update { it.copy(favoritesError = "お気に入りを保存できませんでした") }
+            mutableState.update { it.copy(favoritesError = R.string.emoji_favourite_save_failed) }
             false
         } finally {
             if (job.isActive) mutableState.update { it.copy(favoriteSaving = false) }
@@ -169,7 +171,7 @@ internal class EmojiPickerState(
             throw cancelled
         } catch (_: Exception) {
             ensureSession()
-            mutableState.update { it.copy(historyError = "履歴を保存できませんでした") }
+            mutableState.update { it.copy(historyError = R.string.emoji_history_save_failed) }
             false
         } finally {
             if (job.isActive) mutableState.update { it.copy(historySaving = false) }

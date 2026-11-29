@@ -10,8 +10,8 @@ internal val TimelineNotification.isFollowRequest: Boolean
 internal fun TimelineNotification.isFollowRequestFrom(accountId: String): Boolean =
     isFollowRequest && account.id == accountId
 
-enum class NotificationCategory(val label: String) {
-    All("すべて"), Mentions("メンション"), Reactions("リアクション");
+enum class NotificationCategory {
+    All, Mentions, Reactions;
 
     fun includes(notification: TimelineNotification): Boolean = when (this) {
         All -> true

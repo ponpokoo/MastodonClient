@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -213,12 +215,12 @@ class ComposeVisibilityInitializationTest : ScreenViewModelTestBase() {
         vm.post()
         runCurrent()
         assertEquals(1, postCalls)
-        assertEquals("post failed", vm.uiState.value.errorMessage)
+        assertEquals(UiMessage.Raw("post failed"), vm.uiState.value.errorMessage)
 
         emojis.complete(Result.failure(IllegalStateException("emoji failed")))
         runCurrent()
         assertFalse(vm.uiState.value.isLoading)
-        assertEquals("post failed", vm.uiState.value.errorMessage)
+        assertEquals(UiMessage.Raw("post failed"), vm.uiState.value.errorMessage)
         assertEquals("text only", vm.uiState.value.text)
         vm.post()
         runCurrent()

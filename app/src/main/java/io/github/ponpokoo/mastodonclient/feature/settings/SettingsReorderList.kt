@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -162,13 +164,16 @@ internal fun rememberSettingsReorderableState(
 internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
     state: DragAndDropListState<T, K>,
     reorderableState: ReorderableLazyListState,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     rowModifier: (T) -> Modifier = { Modifier },
     cardStyle: Boolean = false,
     isHighlighted: (T) -> Boolean = { false },
     content: @Composable RowScope.(T) -> Unit,
 ) {
     items(state.items, key = state::key) { item ->
+        val description = stringResource(R.string.settings_reorder_item, label(item))
+        val moveUp = stringResource(R.string.action_move_up)
+        val moveDown = stringResource(R.string.action_move_down)
         val detector = remember(state) {
             object : DragGestureDetector {
                 override suspend fun PointerInputScope.detect(
@@ -227,12 +232,12 @@ internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
                         )
                         .testTag("reorder_handle_${state.key(item).removePrefix("reorder_")}")
                         .semantics {
-                            contentDescription = label(item) + "の並び替え"
+                            contentDescription = description
                             if (!state.canDrag) disabled()
                             val index = state.items.indexOf(item)
                             customActions = if (!state.canDrag) emptyList() else buildList {
-                                if (index > 0) add(CustomAccessibilityAction("上へ移動") { state.moveBy(item, -1) })
-                                if (index < state.items.lastIndex) add(CustomAccessibilityAction("下へ移動") { state.moveBy(item, 1) })
+                                if (index > 0) add(CustomAccessibilityAction(moveUp) { state.moveBy(item, -1) })
+                                if (index < state.items.lastIndex) add(CustomAccessibilityAction(moveDown) { state.moveBy(item, 1) })
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -249,7 +254,7 @@ internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
 internal fun <T : Any, K : Any> SettingsDragAndDropList(
     items: List<T>,
     itemKey: (T) -> K,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     onMove: (T, T?) -> Unit,
     enabled: Boolean = true,
     saveFailed: Boolean = false,

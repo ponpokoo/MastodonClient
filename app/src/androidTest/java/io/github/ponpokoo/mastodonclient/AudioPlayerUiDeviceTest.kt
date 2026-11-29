@@ -41,25 +41,29 @@ class AudioPlayerUiDeviceTest {
 
     private fun checkSeeking(name: String) {
         val state = showPlayer(audio(name))
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        val play = appString(R.string.media_action_play, appString(R.string.media_audio))
+        val pause = appString(R.string.media_action_pause, appString(R.string.media_audio))
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(10_000) { state.get().playing && state.get().seekable }
-        rule.onNodeWithContentDescription("音声を一時停止").performClick()
+        rule.onNodeWithContentDescription(pause).performClick()
         rule.onNodeWithTag("media_seek").performTouchInput {
             swipe(Offset(width * .05f, center.y), Offset(width * .75f, center.y), 400)
         }
         rule.waitUntil(5_000) { state.get().position in 3_500L..4_100L }
         rule.runOnIdle { assertFalse(state.get().player!!.playWhenReady) }
-        rule.onNodeWithContentDescription("5秒戻る").performClick()
+        rule.onNodeWithContentDescription(appQuantityString(R.plurals.media_skip_back_seconds, 5, 5)).performClick()
         rule.waitUntil(5_000) { state.get().position <= 100 }
-        rule.onNodeWithContentDescription("10秒進む").performClick()
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(appQuantityString(R.plurals.media_skip_forward_seconds, 10, 10)).performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(5_000) { state.get().playing && state.get().position < 2_000 }
     }
 
     @Test fun upwardVolumeDragAndOutsideDismissalReachPlayer() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_audio))
+        val adjustVolume = appString(R.string.media_action_adjust_volume, appString(R.string.media_audio))
         val state = showPlayer(audio("tone.wav"))
         rule.onNodeWithTag("media_volume").assertDoesNotExist()
-        rule.onNodeWithContentDescription("音声の音量調整").performClick()
+        rule.onNodeWithContentDescription(adjustVolume).performClick()
         rule.onNodeWithTag("audio_volume_popup").assertIsDisplayed()
         saveScreenshot("audio-player-volume-ui.png")
         rule.onNodeWithTag("media_volume").performTouchInput {
@@ -83,15 +87,15 @@ class AudioPlayerUiDeviceTest {
         }
         rule.waitForIdle()
         rule.onNodeWithTag("audio_volume_popup").assertDoesNotExist()
-        rule.onNodeWithContentDescription("音声の音量調整").performClick()
+        rule.onNodeWithContentDescription(adjustVolume).performClick()
         rule.onNodeWithTag("audio_volume_popup").assertIsDisplayed()
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.waitForIdle()
         rule.onNodeWithTag("audio_volume_popup").assertDoesNotExist()
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(play).performClick()
         rule.waitUntil(10_000) { state.get().playing }
         rule.runOnIdle { assertEquals(raised, state.get().player!!.volume, .001f) }
-        rule.onNodeWithContentDescription("音声の音量調整").performClick()
+        rule.onNodeWithContentDescription(adjustVolume).performClick()
         rule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         rule.onNodeWithTag("audio_volume_popup").assertDoesNotExist()
@@ -118,23 +122,25 @@ class AudioPlayerUiDeviceTest {
         saveScreenshot("audio-player-ui.png")
         rule.runOnIdle { avatar.value = "file:///missing-author-icon.png" }
         rule.onNodeWithTag("audio_avatar_placeholder").assertExists()
-        rule.onNodeWithContentDescription("音声を再生").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.media_action_play, appString(R.string.media_audio))).performClick()
         rule.waitUntil(10_000) {
-            rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "再生中"))
+            rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, appString(R.string.media_playing)))
                 .fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     @Test fun inactiveAudioClosesPopupAndPreventsPlaybackUntilSelectedAgain() {
+        val play = appString(R.string.media_action_play, appString(R.string.media_audio))
+        val adjustVolume = appString(R.string.media_action_adjust_volume, appString(R.string.media_audio))
         val media = audio("tone.wav")
         val active = mutableStateOf(true)
         rule.setContent { MaterialTheme { AudioPlayer(media, active = active.value) } }
-        rule.onNodeWithContentDescription("音声の音量調整").performClick()
+        rule.onNodeWithContentDescription(adjustVolume).performClick()
         rule.runOnIdle { active.value = false }
         rule.onNodeWithTag("audio_volume_popup").assertDoesNotExist()
-        rule.onNodeWithContentDescription("音声を再生").assertIsNotEnabled()
+        rule.onNodeWithContentDescription(play).assertIsNotEnabled()
         rule.runOnIdle { active.value = true }
-        rule.onNodeWithContentDescription("音声を再生").assertIsEnabled()
+        rule.onNodeWithContentDescription(play).assertIsEnabled()
     }
 
     private fun showPlayer(media: MediaAttachment): AtomicReference<MediaPlayback> {

@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
 import io.github.ponpokoo.mastodonclient.core.preferences.PostVisibility
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
@@ -48,7 +49,7 @@ class PostingSettingsViewModelTest : ScreenViewModelTestBase() {
         repository.save = { Result.failure(IllegalArgumentException("権限不足")) }
         model.setVisibility(PostVisibility.Public); advanceUntilIdle()
         assertEquals(PostVisibility.FollowersOnly, model.state.value.visibility)
-        assertEquals("権限不足", model.state.value.error)
+        assertEquals(UiMessage.Raw("権限不足"), model.state.value.error)
         repository.save = { Result.success(Unit) }
         model.setVisibility(PostVisibility.Public); advanceUntilIdle()
         assertEquals(PostVisibility.Public, model.state.value.visibility); assertNull(model.state.value.error)

@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import androidx.lifecycle.viewModelScope
 import io.github.ponpokoo.mastodonclient.core.preferences.PostVisibility
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
@@ -15,7 +18,7 @@ data class PostingSettingsState(
     val account: AccountSession? = null,
     val visibility: PostVisibility? = null,
     val saving: Boolean = false,
-    val error: String? = null,
+    val error: UiMessage? = null,
 )
 
 class PostingSettingsViewModel(
@@ -51,9 +54,9 @@ class PostingSettingsViewModel(
                 repository.savePostingVisibility(account, visibility.apiValue).forSession(snapshot)
                     .onSuccess {
                         presentVisibility()
-                        mutable.update { it.copy(error = repository.serverSettings.value[account.sessionId]?.fetch?.get(io.github.ponpokoo.mastodonclient.domain.model.ServerSetting.Preferences)?.error) }
+                        mutable.update { it.copy(error = repository.serverSettings.value[account.sessionId]?.fetch?.get(io.github.ponpokoo.mastodonclient.domain.model.ServerSetting.Preferences)?.displayError()) }
                     }
-                    .onFailure { error -> mutable.update { it.copy(error = if (error is IllegalArgumentException) error.message else "公開範囲の保存を確認できませんでした。再度選択してやり直してください") } }
+                    .onFailure { error -> mutable.update { it.copy(error = if (error is IllegalArgumentException) error.settingsMessage() else messageResource(R.string.settings_visibility_verify_failed)) } }
             } finally {
                 if (currentSnapshot() == snapshot) mutable.update { it.copy(saving = false) }
             }

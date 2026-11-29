@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
@@ -42,8 +45,8 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("アンケート", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text("選択肢 ${state.pollOptions.size} / ${limits.maxOptions}",
+                Text(stringResource(R.string.settings_composer_action_poll), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.compose_poll_options_count, state.pollOptions.size, limits.maxOptions),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             state.pollOptions.forEachIndexed { index, option ->
@@ -60,7 +63,7 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
                         onClick = { viewModel.removePollOption(index) },
                         enabled = enabled && state.pollOptions.size > 2,
                         modifier = Modifier.size(48.dp).testTag("compose_poll_remove_$index"),
-                    ) { Icon(Icons.Outlined.Close, "選択肢 ${index + 1}を削除") }
+                    ) { Icon(Icons.Outlined.Close, stringResource(R.string.compose_poll_remove_option, index + 1)) }
                 }
             }
             FilledTonalButton(
@@ -69,7 +72,7 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
                 shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             ) {
-                Text("＋ 選択肢を追加")
+                Text(stringResource(R.string.compose_poll_add_option))
             }
             Box {
                 FilledTonalButton(
@@ -82,7 +85,7 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 ) {
-                    Text("投票期間", Modifier.weight(1f))
+                    Text(stringResource(R.string.compose_poll_duration), Modifier.weight(1f))
                     Text(pollDurationLabel(state.pollExpiresInSeconds, limits.maxExpiration),
                         color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(4.dp))
@@ -98,19 +101,23 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
                 }
             }
             Text(
-                "${pollDurationLabel(limits.minExpiration)}〜${pollDurationLabel(limits.maxExpiration, limits.maxExpiration)}",
+                stringResource(
+                    R.string.compose_poll_duration_range,
+                    pollDurationLabel(limits.minExpiration),
+                    pollDurationLabel(limits.maxExpiration, limits.maxExpiration),
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (state.pollExpiresInSeconds !in limits.minExpiration..limits.maxExpiration)
                     MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!limits.confirmed) Text(
-                "制限を取得できない項目には標準値を使用しています",
+                stringResource(R.string.compose_poll_default_limits),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            PollSettingRow("複数選択を許可", state.pollMultiple, enabled, viewModel::setPollMultiple)
-            PollSettingRow("終了まで結果を非表示", state.pollHideTotals, enabled, viewModel::setPollHideTotals)
+            PollSettingRow(stringResource(R.string.compose_poll_allow_multiple), state.pollMultiple, enabled, viewModel::setPollMultiple)
+            PollSettingRow(stringResource(R.string.compose_poll_hide_results), state.pollHideTotals, enabled, viewModel::setPollHideTotals)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = viewModel::disablePoll, enabled = enabled) { Text("アンケートを削除") }
+                TextButton(onClick = viewModel::disablePoll, enabled = enabled) { Text(stringResource(R.string.compose_remove_poll)) }
             }
         }
     }
@@ -129,12 +136,14 @@ private fun PollOptionInput(
     val interaction = remember { MutableInteractionSource() }
     val count = value.trim().pollCharacterCount()
     val isError = count > maxCharacters
+    val optionLabel = stringResource(R.string.compose_poll_option_label, index + 1)
+    val errorLabel = pluralStringResource(R.plurals.compose_poll_max_characters, maxCharacters, maxCharacters)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.padding(top = 6.dp).heightIn(min = 40.dp).semantics {
-            contentDescription = "選択肢 ${index + 1}"
-            if (isError) error("${maxCharacters}文字以内にしてください")
+            contentDescription = optionLabel
+            if (isError) error(errorLabel)
         },
         enabled = enabled,
         singleLine = true,
@@ -151,7 +160,7 @@ private fun PollOptionInput(
                 visualTransformation = VisualTransformation.None,
                 interactionSource = interaction,
                 isError = isError,
-                label = { Text("選択肢 ${index + 1}", style = MaterialTheme.typography.bodySmall) },
+                label = { Text(optionLabel, style = MaterialTheme.typography.bodySmall) },
                 suffix = {
                     Text("$count / $maxCharacters", style = MaterialTheme.typography.labelSmall,
                         color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

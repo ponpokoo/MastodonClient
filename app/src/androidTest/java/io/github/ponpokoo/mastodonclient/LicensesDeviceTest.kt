@@ -69,7 +69,7 @@ class LicensesDeviceTest {
             rule.onNodeWithTag("license_document").performScrollToNode(hasTestTag(lastChunk.id))
             rule.onNodeWithTag(lastChunk.id).assertIsDisplayed()
             capture("licenses-notice-end")
-            rule.onNodeWithContentDescription("戻る").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
             rule.onNodeWithTag("settings_licenses").assertIsDisplayed()
             rule.runOnIdle { theme.value = ThemeMode.Dark }
             rule.onNodeWithTag("settings_licenses").performClick()

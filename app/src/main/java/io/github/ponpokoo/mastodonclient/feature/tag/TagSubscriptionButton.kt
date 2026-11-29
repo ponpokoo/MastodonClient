@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.tag
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +32,7 @@ internal fun TagSubscriptionButton(following: Boolean, enabled: Boolean, onClick
             modifier = modifier.height(32.dp),
             contentPadding = padding,
         ) {
-            Text("フォロー中", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.tag_following), style = MaterialTheme.typography.labelSmall)
         }
     } else {
         Button(
@@ -40,7 +42,7 @@ internal fun TagSubscriptionButton(following: Boolean, enabled: Boolean, onClick
             modifier = modifier.height(32.dp),
             contentPadding = padding,
         ) {
-            Text("フォローする", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.tag_follow), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +107,7 @@ internal fun AccountListItem(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("@${account.accountName}", maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false))
-                        if (account.locked) Icon(Icons.Outlined.Lock, contentDescription = "非公開アカウント",
+                        if (account.locked) Icon(Icons.Outlined.Lock, contentDescription = stringResource(R.string.account_locked),
                             modifier = Modifier.padding(start = 4.dp).size(15.dp))
                     }
                     if (buttonBelowName) followButton()
@@ -155,8 +158,8 @@ fun AccountListScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(state.errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = viewModel::retry) { Text("再試行") }
+                Text(state.errorMessage?.resolve().orEmpty(), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
             }
             else -> LazyColumn(
                 Modifier.fillMaxSize().padding(padding.withoutBottomPadding()),
@@ -165,9 +168,9 @@ fun AccountListScreen(
             ) {
                 if (state.relationshipError != null) item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(state.relationshipError.orEmpty(), modifier = Modifier.weight(1f),
+                        Text(state.relationshipError?.resolve().orEmpty(), modifier = Modifier.weight(1f),
                             color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = viewModel::retryRelationships) { Text("再試行") }
+                        TextButton(onClick = viewModel::retryRelationships) { Text(stringResource(R.string.action_retry)) }
                     }
                 }
                 items(state.accounts, key = { it.id }) { account ->
@@ -186,16 +189,16 @@ fun AccountListScreen(
                     HorizontalDivider()
                 }
                 if (state.accounts.isEmpty()) item {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { Text("アカウントはいません") }
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { Text(stringResource(R.string.account_list_empty)) }
                 } else if (state.isLoadingMore) item {
                     ListLoadingMoreIndicator()
                 } else if (state.errorMessage != null) item {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(state.errorMessage.orEmpty(), color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = viewModel::loadMore) { Text("再試行") }
+                        Text(state.errorMessage?.resolve().orEmpty(), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = viewModel::loadMore) { Text(stringResource(R.string.action_retry)) }
                     }
                 } else if (!state.endReached) item {
-                    TextButton(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) { Text("さらに読み込む") }
+                    TextButton(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_load_more)) }
                 }
             }
         }
@@ -203,18 +206,18 @@ fun AccountListScreen(
     pendingUnfollow?.let { account ->
         AlertDialog(
             onDismissRequest = { pendingUnfollow = null },
-            title = { Text("フォロー解除") },
-            text = { Text("${account.displayName.ifBlank { account.accountName }}さんのフォローを解除しますか？") },
+            title = { Text(stringResource(R.string.tag_unfollow_title)) },
+            text = { Text(stringResource(R.string.account_unfollow_confirmation, account.displayName.ifBlank { account.accountName })) },
             confirmButton = {
                 DestructiveConfirmButton(
-                    text = "解除する",
+                    text = stringResource(R.string.action_unset),
                     onClick = {
                         viewModel.toggleFollow(account.id)
                         pendingUnfollow = null
                     },
                 )
             },
-            dismissButton = { TextButton(onClick = { pendingUnfollow = null }) { Text("キャンセル") } },
+            dismissButton = { TextButton(onClick = { pendingUnfollow = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

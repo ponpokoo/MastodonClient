@@ -82,8 +82,8 @@ class ServerFilterEditorDeviceTest {
                     rule.runOnIdle { repository.serverSettings.value = mapOf(session.sessionId to ServerAccountSettings(
                         session.instanceUrl, session.accountId, filters = filters, fetch = mapOf(ServerSetting.Filters to value))) }
                 }
-                val empty = "登録したフィルターはありません"
-                val unsupported = "このサーバーは公式フィルターに対応していません。端末内のワードミュートをご利用ください。"
+                val empty = appString(R.string.settings_moderation_filters_empty)
+                val unsupported = appString(R.string.settings_moderation_filters_unsupported)
                 fetch(SettingFetch(error = "通信失敗"), null)
                 rule.onNodeWithText("通信失敗").assertIsDisplayed()
                 rule.onNodeWithText(empty).assertDoesNotExist()
@@ -91,11 +91,11 @@ class ServerFilterEditorDeviceTest {
                 fetch(SettingFetch(unsupported = true))
                 rule.onNodeWithText(unsupported).assertIsDisplayed()
                 rule.onNodeWithText(empty).assertDoesNotExist()
-                rule.onNodeWithText("フィルターを追加").assertIsNotEnabled()
+                rule.onNodeWithText(appString(R.string.settings_filter_add_title)).assertIsNotEnabled()
                 capture("filter-unsupported")
-                rule.onNodeWithText("端末内のワードミュート").performClick()
+                rule.onNodeWithText(appString(R.string.settings_moderation_words_page)).performClick()
                 rule.onNodeWithTag("word_mute_input").performTextInput("spoiler")
-                rule.onNodeWithText("追加").performClick()
+                rule.onNodeWithText(appString(R.string.action_add)).performClick()
                 rule.waitUntil(5_000) { model.state.value.words == listOf("spoiler") }
                 capture("local-word-mute")
                 val status = TimelineStatus(timelineId = "post", statusId = "post", createdAt = "2026-10-12T00:00:00Z",
@@ -121,25 +121,25 @@ class ServerFilterEditorDeviceTest {
     @Test fun addingKeywordsAndSavingFromBottomPreservesInputOnFailureAndPreventsDuplicateSaves() {
         val repository = Repository()
         withScreen(repository) { model, theme ->
-            rule.onNodeWithText("フィルターを追加").performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_add_title)).performClick()
             rule.onNodeWithTag("filter_save").assertIsNotEnabled()
             rule.onNodeWithTag("filter_title").performTextInput("ネタバレ")
             rule.onNodeWithTag("filter_keyword_0").performTextInput("最終話")
-            rule.onNodeWithText("単語全体に一致").performClick()
-            rule.onNodeWithText("キーワードを追加").performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_whole_word)).performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_add_keyword)).performScrollTo().performClick()
             rule.onNodeWithTag("filter_keyword_1").assertIsFocused()
             rule.onNodeWithTag("filter_save").assertIsNotEnabled()
             rule.onNodeWithTag("filter_keyword_1").performTextInput("結末")
             rule.onNodeWithTag("filter_save").assertIsDisplayed().assertIsEnabled()
-            rule.onNodeWithText("キーワードを追加").performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_add_keyword)).performScrollTo().performClick()
             rule.onNodeWithTag("filter_keyword_2").assertIsFocused()
-            rule.onNodeWithContentDescription("キーワード 3を削除").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.settings_filter_remove_keyword, 3)).performClick()
             rule.onNodeWithTag("filter_keyword_1").performImeAction()
-            rule.onNodeWithText("通知欄").performScrollTo().performClick()
-            rule.onNodeWithText("公開タイムライン").performScrollTo().performClick()
-            rule.onNodeWithText("非表示").performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_context_notifications)).performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_context_public)).performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_action_hide)).performScrollTo().performClick()
             rule.onNodeWithTag("filter_expiry").performScrollTo().performClick()
-            rule.onNodeWithText("1日").performClick()
+            rule.onNodeWithText(appString(R.string.settings_filter_expiry_1_day)).performClick()
             rule.onNodeWithTag("filter_save").assertIsDisplayed().assertIsEnabled()
             rule.runOnIdle { repository.fail = true }
             rule.onNodeWithTag("filter_save").performClick()
@@ -157,7 +157,7 @@ class ServerFilterEditorDeviceTest {
             capture("filter-editor-light")
             rule.onNodeWithTag("filter_save").performClick()
             rule.onNodeWithTag("filter_save").assertIsNotEnabled()
-            rule.onNodeWithContentDescription("戻る").assertIsNotEnabled()
+            rule.onNodeWithContentDescription(appString(R.string.action_back)).assertIsNotEnabled()
             rule.runOnIdle {
                 val edit = model.state.value.editor!!.edit
                 assertEquals(2, repository.saves.size)
@@ -165,8 +165,8 @@ class ServerFilterEditorDeviceTest {
             }
             rule.waitUntil(5_000) { model.state.value.editor == null }
             rule.onNodeWithText("ネタバレ").assertIsDisplayed()
-            rule.onNodeWithText("編集").assertIsDisplayed()
-            rule.onNodeWithText("削除").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.action_edit)).assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.action_delete)).assertIsDisplayed()
         }
     }
     @Test fun editingKeepsExpiryStatusesAndKeywordIdsAndBackReturnsToList() {
@@ -174,21 +174,21 @@ class ServerFilterEditorDeviceTest {
             listOf(FilterKeyword("keyword-id", "既存ワード", true)), listOf(FilterStatus("match-id", "status-id")))
         val repository = Repository(listOf(original))
         withScreen(repository) { model, _ ->
-            rule.onNodeWithText("編集").performClick()
+            rule.onNodeWithText(appString(R.string.action_edit)).performClick()
             rule.onNodeWithTag("filter_title").performTextReplacement("保存しない変更")
-            rule.onNodeWithContentDescription("戻る").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
             rule.onNodeWithText("既存のフィルター").assertIsDisplayed()
             rule.runOnIdle { assertNull(model.state.value.editor); assertEquals(ModerationPage.Filters, model.state.value.page); assertTrue(repository.saves.isEmpty()) }
-            rule.onNodeWithText("編集").performClick()
+            rule.onNodeWithText(appString(R.string.action_edit)).performClick()
             rule.onNodeWithTag("filter_title").performTextReplacement("名前を変更")
             rule.onNodeWithTag("filter_title").performImeAction()
             capture("filter-editor-dark")
             rule.onNodeWithTag("filter_expiry").performScrollTo().performClick()
-            rule.onNode(hasText("変更しない") and hasAnyAncestor(isPopup())).assertIsSelected()
-            rule.onNodeWithText("7日").assertIsNotSelected().performClick()
+            rule.onNode(hasText(appString(R.string.settings_filter_expiry_unchanged)) and hasAnyAncestor(isPopup())).assertIsSelected()
+            rule.onNodeWithText(appString(R.string.settings_filter_expiry_7_days)).assertIsNotSelected().performClick()
             rule.onNodeWithTag("filter_expiry").performClick()
-            rule.onNode(hasText("7日") and hasAnyAncestor(isPopup())).assertIsSelected()
-            rule.onNodeWithText("変更しない").performClick()
+            rule.onNode(hasText(appString(R.string.settings_filter_expiry_7_days)) and hasAnyAncestor(isPopup())).assertIsSelected()
+            rule.onNodeWithText(appString(R.string.settings_filter_expiry_unchanged)).performClick()
             rule.onNodeWithTag("filter_save").assertIsDisplayed().performClick()
             rule.waitUntil(5_000) { model.state.value.editor == null }
             rule.runOnIdle {
@@ -206,7 +206,7 @@ class ServerFilterEditorDeviceTest {
             rule.runOnIdle {
                 repository.serverSettings.value = repository.serverSettings.value.mapValues { (_, saved) -> saved.copy(displayPending = true) }
             }
-            val notice = "フィルターは保存済みです。投稿への反映待ちです"
+            val notice = appString(R.string.settings_filter_display_pending)
             rule.onNode(hasText(notice) and hasAnyAncestor(hasTestTag("management_snackbar"))).assertIsDisplayed()
             capture("filter-list-update")
             rule.waitUntil(4_000) { rule.onAllNodesWithText(notice).fetchSemanticsNodes().isEmpty() }
@@ -231,10 +231,10 @@ class ServerFilterEditorDeviceTest {
                 }
             }
         }
-        rule.onNodeWithText("通知欄").performScrollTo().performClick()
-        rule.onNodeWithText("非表示").performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.settings_filter_context_notifications)).performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.settings_filter_action_hide)).performScrollTo().performClick()
         rule.onNodeWithTag("filter_expiry").performScrollTo().performClick()
-        rule.onNodeWithText("7日").performClick()
+        rule.onNodeWithText(appString(R.string.settings_filter_expiry_7_days)).performClick()
         rule.onNodeWithTag("filter_save").assertIsDisplayed().performClick()
         rule.runOnIdle {
             assertEquals(setOf("home"), saved.get().context)

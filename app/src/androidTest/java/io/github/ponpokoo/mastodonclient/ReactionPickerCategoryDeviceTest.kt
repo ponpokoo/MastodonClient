@@ -62,7 +62,7 @@ class ReactionPickerCategoryDeviceTest {
                 }
             }
         }
-        chooseCategory("表情")
+        chooseCategory(appString(R.string.emoji_category_faces))
         val list = composeRule.onNodeWithTag("reaction_emoji_list").fetchSemanticsNode().boundsInWindow
         val lastEmojiInRow = composeRule.onNodeWithText("😅")
         lastEmojiInRow.assertIsDisplayed()
@@ -81,7 +81,7 @@ class ReactionPickerCategoryDeviceTest {
                     data = EmojiPickerDataState(customEmojis = (0 until 160).map { emoji("custom_$it", "多数") }))
             }
         }
-        chooseCategory("カスタム · 多数")
+        chooseCategory(appString(R.string.emoji_category_custom, "多数"))
         val sheet = composeRule.onNodeWithTag("reaction_picker_sheet").fetchSemanticsNode().boundsInWindow
         val list = composeRule.onNodeWithTag("reaction_emoji_list")
         fun assertSheetFixed() {
@@ -162,16 +162,16 @@ class ReactionPickerCategoryDeviceTest {
                     data = EmojiPickerDataState(customEmojis = listOf(emoji("first", "選択中"), emoji("second", "選択中"), emoji("other", "別カテゴリ"))))
             }
         }
-        chooseCategory("カスタム · 選択中")
+        chooseCategory(appString(R.string.emoji_category_custom, "選択中"))
         composeRule.onNodeWithTag("reaction_search_clear").assertDoesNotExist()
         composeRule.onNodeWithTag("reaction_search").performTextInput("missing")
-        composeRule.onNodeWithText("該当する絵文字がありません").assertIsDisplayed()
+        composeRule.onNodeWithText(appString(R.string.emoji_search_empty)).assertIsDisplayed()
         waitForPickerKeyboardAndLayout()
         val sheet = composeRule.onNodeWithTag("reaction_picker_sheet").fetchSemanticsNode().boundsInWindow
         composeRule.onNodeWithTag("reaction_search_clear").performClick()
         composeRule.onNodeWithTag("reaction_search_clear").assertDoesNotExist()
         composeRule.onNodeWithTag("reaction_search").assertIsFocused()
-        composeRule.onNodeWithContentDescription("カテゴリ：カスタム · 選択中").assertIsSelected()
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_custom, "選択中"))).assertIsSelected()
         composeRule.onNodeWithContentDescription(":first:").assertIsDisplayed()
         composeRule.onNodeWithContentDescription(":second:").assertIsDisplayed()
         composeRule.onNodeWithContentDescription(":other:").assertDoesNotExist()
@@ -188,12 +188,19 @@ class ReactionPickerCategoryDeviceTest {
         composeRule.setContent {
             MastodonClientTheme {
                 EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {},
-                    data = EmojiPickerDataState(customEmojis = (0 until 80).map { emoji("custom_$it", "多数") }))
+                    data = EmojiPickerDataState(customEmojis = (0 until 80).map { emoji("custom_$it", "Dense") }))
             }
         }
         val sheet = composeRule.onNodeWithTag("reaction_picker_sheet").fetchSemanticsNode().boundsInWindow
         val search = composeRule.onNodeWithTag("reaction_search").fetchSemanticsNode().boundsInWindow
-        for (category in listOf("履歴", "お気に入り", "標準", "表情", "カスタム · 多数", "すべて")) {
+        for (category in listOf(
+            appString(R.string.emoji_category_history),
+            appString(R.string.emoji_category_favourites),
+            appString(R.string.emoji_category_standard),
+            appString(R.string.emoji_category_faces),
+            appString(R.string.emoji_category_custom, "Dense"),
+            appString(R.string.emoji_category_all),
+        )) {
             chooseCategory(category)
             val updatedSheet = composeRule.onNodeWithTag("reaction_picker_sheet").fetchSemanticsNode().boundsInWindow
             val updatedSearch = composeRule.onNodeWithTag("reaction_search").fetchSemanticsNode().boundsInWindow
@@ -212,7 +219,7 @@ class ReactionPickerCategoryDeviceTest {
             }
         }
         savePreview("all")
-        composeRule.onNodeWithContentDescription("カテゴリ：表情").performClick().assertIsSelected()
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_faces))).performClick().assertIsSelected()
         composeRule.onNodeWithText("😊").assertIsDisplayed()
         composeRule.onNodeWithText("👍").assertDoesNotExist()
         composeRule.runOnIdle { assertEquals(null, selection) }
@@ -229,15 +236,15 @@ class ReactionPickerCategoryDeviceTest {
                     data = EmojiPickerDataState(customEmojis = listOf(emoji("shared_first", "気持ち"), emoji("shared_second", "別カテゴリ"))))
             }
         }
-        chooseCategory("カスタム · 気持ち")
+        chooseCategory(appString(R.string.emoji_category_custom, "気持ち"))
         composeRule.onNodeWithTag("reaction_search").performTextInput("shared")
         composeRule.onNodeWithContentDescription(":shared_first:").assertIsDisplayed()
         composeRule.onNodeWithContentDescription(":shared_second:").assertDoesNotExist()
         composeRule.onNodeWithText("😊").assertDoesNotExist()
         composeRule.onNodeWithTag("reaction_search").performTextReplacement("missing")
-        composeRule.onNodeWithText("該当する絵文字がありません").assertIsDisplayed()
+        composeRule.onNodeWithText(appString(R.string.emoji_search_empty)).assertIsDisplayed()
         composeRule.onNodeWithTag("reaction_search").performTextReplacement("shared")
-        chooseCategory("すべて")
+        chooseCategory(appString(R.string.emoji_category_all))
         composeRule.onNodeWithContentDescription(":shared_second:").performClick()
         composeRule.runOnIdle { assertEquals("shared_second", selection) }
     }
@@ -250,7 +257,7 @@ class ReactionPickerCategoryDeviceTest {
                     data = EmojiPickerDataState(history = listOf("👍", "old_custom")))
             }
         }
-        composeRule.onNodeWithContentDescription("カテゴリ：履歴").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_history))).performClick()
         composeRule.onNodeWithText("👍").assertIsDisplayed()
         composeRule.onNodeWithText("😊").assertDoesNotExist()
         composeRule.onNodeWithTag("reaction_search").performTextInput("old")
@@ -266,12 +273,12 @@ class ReactionPickerCategoryDeviceTest {
                 EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis.value))
             }
         }
-        chooseCategory("カスタム · その他")
+        chooseCategory(appString(R.string.emoji_category_custom, appString(R.string.emoji_category_misc)))
         composeRule.onNodeWithContentDescription(":uncategorized:").assertIsDisplayed()
         composeRule.onNodeWithContentDescription(":blank_category:").assertIsDisplayed()
         composeRule.runOnIdle { emojis.value = emptyList() }
         composeRule.onNodeWithTag("reaction_selected_category").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("カテゴリ：すべて").assertIsSelected()
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_all))).assertIsSelected()
         composeRule.onNodeWithText("👍").assertIsDisplayed()
     }
 
@@ -282,12 +289,13 @@ class ReactionPickerCategoryDeviceTest {
                 EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis))
             }
         }
-        composeRule.onNodeWithContentDescription("カテゴリ：履歴").performClick()
-        composeRule.onNodeWithText("履歴はまだありません").assertIsDisplayed()
-        chooseCategory("カスタム · group_19")
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_history))).performClick()
+        composeRule.onNodeWithText(appString(R.string.emoji_history_empty)).assertIsDisplayed()
+        val group19Label = appString(R.string.emoji_category_custom, "group_19")
+        chooseCategory(group19Label)
         composeRule.onNodeWithContentDescription(":custom_19:").assertIsDisplayed()
         composeRule.onNodeWithContentDescription(":custom_0:").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("カテゴリ：カスタム · group_19").assertIsSelected()
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, group19Label)).assertIsSelected()
     }
 
     @Test fun wideCategoryRepresentativeKeepsItsHeightAndOriginalAspectRatio() {
@@ -299,7 +307,8 @@ class ReactionPickerCategoryDeviceTest {
                     data = EmojiPickerDataState(customEmojis = listOf(wide, square)))
             }
         }
-        chooseCategory("カスタム · 横長")
+        val wideLabel = appString(R.string.emoji_category_custom, "横長")
+        chooseCategory(wideLabel)
         val wideImage = composeRule.onNodeWithTag("reaction_category_image:custom:横長", useUnmergedTree = true)
         val squareImage = composeRule.onNodeWithTag("reaction_category_image:custom:正方形", useUnmergedTree = true)
         composeRule.waitUntil(5_000) {
@@ -310,16 +319,16 @@ class ReactionPickerCategoryDeviceTest {
         val squareBounds = squareImage.fetchSemanticsNode().boundsInRoot
         assertEquals(8f, wideBounds.width / wideBounds.height, 0.1f)
         assertEquals(squareBounds.height, wideBounds.height, 1f)
-        val categoryBounds = composeRule.onNodeWithContentDescription("カテゴリ：カスタム · 横長")
+        val categoryBounds = composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, wideLabel))
             .fetchSemanticsNode().boundsInRoot
         assertTrue(categoryBounds.width >= wideBounds.width)
-        composeRule.onNodeWithContentDescription("カテゴリ一覧").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_list)).assertIsDisplayed()
         savePreview("wide-representative")
         // Scrolling back to standard categories and returning must retain the resolved width.
-        chooseCategory("標準")
-        chooseCategory("カスタム · 横長")
+        chooseCategory(appString(R.string.emoji_category_standard))
+        chooseCategory(wideLabel)
         assertEquals(wideBounds.width, wideImage.fetchSemanticsNode().boundsInRoot.width, 1f)
-        composeRule.onNodeWithContentDescription("カテゴリ：カスタム · 横長").assertIsSelected()
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, wideLabel)).assertIsSelected()
     }
 
     private fun imageEmoji(shortcode: String, category: String, width: Int, height: Int): CustomEmoji {
@@ -361,7 +370,7 @@ class ReactionPickerCategoryDeviceTest {
     }
 
     private fun chooseCategory(label: String) {
-        composeRule.onNodeWithContentDescription("カテゴリ一覧").performClick()
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_list)).performClick()
         composeRule.onNodeWithTag("reaction_category_menu").performScrollToNode(hasText(label))
         composeRule.onNode(hasText(label) and hasAnyAncestor(hasTestTag("reaction_category_menu"))).performClick()
     }

@@ -47,12 +47,12 @@ class EmojiFavoritesDeviceTest {
             }
         }
         try {
-            chooseCategory("標準")
-            rule.onNodeWithTag("reaction_search").performTextInput("いいね")
+            chooseCategory(appString(R.string.emoji_category_standard))
+            rule.onNodeWithTag("reaction_search").performTextInput(appString(R.string.emoji_name_thumbs_up))
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             rule.onNodeWithText("👍").performTouchInput { longClick() }
             rule.onNodeWithTag("reaction_emoji_preview").assertIsDisplayed()
-            rule.onNodeWithText("お気に入りに追加").performClick()
+            rule.onNodeWithText(appString(R.string.emoji_add_favourite)).performClick()
             rule.waitUntil(5_000) { writeStarted.get() }
             rule.runOnIdle { sessionKey.value = "second-generation" }
             rule.onNodeWithTag("reaction_emoji_preview").assertDoesNotExist()
@@ -60,12 +60,12 @@ class EmojiFavoritesDeviceTest {
                 androidx.compose.ui.semantics.SemanticsProperties.EditableText,
                 androidx.compose.ui.text.AnnotatedString(""),
             ))
-            chooseCategory("お気に入り")
+            chooseCategory(appString(R.string.emoji_category_favourites))
             rule.onNodeWithText("🎉").assertIsDisplayed()
             rule.runOnIdle { saveGate.complete(Unit) }
             rule.waitUntil(5_000) { writeFinished.get() }
             rule.onNodeWithText("👍").assertDoesNotExist()
-            rule.onNodeWithText("お気に入りに追加しました").assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.emoji_favourite_added)).assertDoesNotExist()
             rule.onNodeWithText("🎉").assertIsDisplayed()
         } finally { saveGate.complete(Unit) }
     }
@@ -74,37 +74,37 @@ class EmojiFavoritesDeviceTest {
         val favorites = AtomicReference<List<String>>(emptyList())
         val visible = mutableStateOf(true)
         showPicker(favorites, visible = visible)
-        chooseCategory("標準")
+        chooseCategory(appString(R.string.emoji_category_standard))
         rule.onNodeWithText("👍").performTouchInput { longClick() }
         rule.onNodeWithTag("reaction_emoji_preview").assertIsDisplayed()
-        rule.onNodeWithText("閉じる").assertIsDisplayed()
-        rule.onNodeWithText("お気に入りに追加").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_close)).assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.emoji_add_favourite)).assertIsDisplayed()
         savePreview("standard-favorite-preview")
         rule.runOnIdle { assertNull(selected.get()) }
-        rule.onNodeWithText("お気に入りに追加").performClick()
+        rule.onNodeWithText(appString(R.string.emoji_add_favourite)).performClick()
         rule.waitUntil(5_000) { favorites.get() == listOf("👍") }
         rule.runOnIdle { assertNull(selected.get()); visible.value = false }
         rule.runOnIdle { visible.value = true }
-        chooseCategory("お気に入り")
+        chooseCategory(appString(R.string.emoji_category_favourites))
         val favoriteSheet = rule.onNodeWithTag("reaction_picker_sheet").fetchSemanticsNode().boundsInWindow
         rule.onNodeWithText("👍").assertIsDisplayed().performTouchInput { longClick() }
-        rule.onNodeWithText("お気に入りから削除").assertIsDisplayed()
-        rule.onNodeWithText("キャンセル").performClick()
+        rule.onNodeWithText(appString(R.string.emoji_remove_favourite_title)).assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_cancel)).performClick()
         rule.runOnIdle { assertEquals(listOf("👍"), favorites.get()) }
         rule.onNodeWithText("👍").performTouchInput { longClick() }
-        rule.onNodeWithText("削除").performClick()
+        rule.onNodeWithText(appString(R.string.action_delete)).performClick()
         rule.waitUntil(5_000) { favorites.get().isEmpty() }
-        rule.onNodeWithText("お気に入りはまだありません").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.emoji_favourites_empty)).assertIsDisplayed()
         val emptySheet = rule.onNodeWithTag("reaction_picker_sheet").fetchSemanticsNode().boundsInWindow
         assertEquals(favoriteSheet.height, emptySheet.height, 1f)
         assertEquals(favoriteSheet.top, emptySheet.top, 1f)
-        rule.onNodeWithText("元に戻す").performClick()
+        rule.onNodeWithText(appString(R.string.action_undo)).performClick()
         rule.waitUntil(5_000) { favorites.get() == listOf("👍") }
-        chooseCategory("標準")
+        chooseCategory(appString(R.string.emoji_category_standard))
         rule.onNodeWithText("👍").performTouchInput { longClick() }
-        rule.onNodeWithText("お気に入り登録済み").assertIsNotEnabled()
-        rule.onNodeWithText("閉じる").performClick()
-        chooseCategory("お気に入り")
+        rule.onNodeWithText(appString(R.string.emoji_favourite_active)).assertIsNotEnabled()
+        rule.onNodeWithText(appString(R.string.action_close)).performClick()
+        chooseCategory(appString(R.string.emoji_category_favourites))
         rule.onNodeWithText("👍").performClick()
         rule.runOnIdle { assertEquals("👍", selected.get()) }
     }
@@ -113,13 +113,13 @@ class EmojiFavoritesDeviceTest {
         val favorites = AtomicReference<List<String>>(emptyList())
         val custom = customFixture()
         showPicker(favorites, customEmojis = listOf(custom))
-        chooseCategory("カスタム · テスト")
+        chooseCategory(appString(R.string.emoji_category_custom, "テスト"))
         rule.onNodeWithContentDescription(":custom:").performTouchInput { longClick() }
         savePreview("custom-favorite-preview")
-        rule.onNodeWithText("お気に入りに追加").performClick()
+        rule.onNodeWithText(appString(R.string.emoji_add_favourite)).performClick()
         rule.waitUntil(5_000) { favorites.get() == listOf("custom") }
         rule.runOnIdle { assertNull(selected.get()) }
-        chooseCategory("お気に入り")
+        chooseCategory(appString(R.string.emoji_category_favourites))
         rule.onNodeWithTag("reaction_search").performTextInput(":custom:")
         rule.onNodeWithContentDescription(":custom:").performClick()
         rule.runOnIdle { assertEquals("custom", selected.get()) }
@@ -128,17 +128,17 @@ class EmojiFavoritesDeviceTest {
     @Test fun failedAdditionKeepsPreviewAndFavoritesUnchanged() {
         val favorites = AtomicReference<List<String>>(emptyList())
         showPicker(favorites, updater = { _, _ -> throw java.io.IOException("Fixture write failure") })
-        chooseCategory("表情")
+        chooseCategory(appString(R.string.emoji_category_faces))
         rule.onNodeWithText("😊").performTouchInput { longClick() }
-        rule.onNodeWithText("お気に入りに追加").performClick()
+        rule.onNodeWithText(appString(R.string.emoji_add_favourite)).performClick()
         rule.onNodeWithTag("reaction_emoji_preview").assertIsDisplayed()
-        rule.onNode(hasText("お気に入りを保存できませんでした") and
+        rule.onNode(hasText(appString(R.string.emoji_favourite_save_failed)) and
             hasAnyAncestor(hasTestTag("reaction_emoji_preview"))).assertIsDisplayed()
         rule.runOnIdle { assertTrue(favorites.get().isEmpty()); assertNull(selected.get()) }
-        rule.onNodeWithText("閉じる").performClick()
-        chooseCategory("お気に入り")
-        rule.onNodeWithText("再試行").performClick()
-        rule.onNodeWithText("お気に入りはまだありません").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_close)).performClick()
+        chooseCategory(appString(R.string.emoji_category_favourites))
+        rule.onNodeWithText(appString(R.string.action_retry)).performClick()
+        rule.onNodeWithText(appString(R.string.emoji_favourites_empty)).assertIsDisplayed()
     }
 
     @Test fun failedReadCanBeRetriedWithoutReplacingSavedFavorites() {
@@ -149,9 +149,9 @@ class EmojiFavoritesDeviceTest {
             if (attempts == 1) throw java.io.IOException("Fixture read failure")
             favorites.get()
         })
-        chooseCategory("お気に入り")
-        rule.onNodeWithText("お気に入りを読み込めませんでした").assertIsDisplayed()
-        rule.onNodeWithText("再試行").performClick()
+        chooseCategory(appString(R.string.emoji_category_favourites))
+        rule.onNodeWithText(appString(R.string.emoji_favourites_load_failed)).assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.action_retry)).performClick()
         rule.onNodeWithText("😊").assertIsDisplayed()
         rule.runOnIdle { assertEquals(listOf("😊"), favorites.get()) }
     }
@@ -179,7 +179,7 @@ class EmojiFavoritesDeviceTest {
     }
 
     private fun chooseCategory(label: String) {
-        rule.onNodeWithContentDescription("カテゴリ一覧").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.emoji_category_list)).performClick()
         rule.onNodeWithTag("reaction_category_menu").performScrollToNode(hasText(label))
         rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag("reaction_category_menu"))).performClick()
     }

@@ -74,7 +74,7 @@ class FollowRequestsDeviceTest {
             assertEquals(account.id, openedProfile)
         }
         rule.onNodeWithTag("follow_request_reject").performClick()
-        rule.onNodeWithText("キャンセル").performClick()
+        rule.onNodeWithText(appString(R.string.action_cancel)).performClick()
         rule.runOnIdle { assertEquals(emptyList<FollowRequestDecision>(), decisions) }
         rule.onNodeWithTag("follow_request_reject").performClick()
         rule.onNodeWithTag("follow_request_confirm_reject").performClick()
@@ -108,7 +108,7 @@ class FollowRequestsDeviceTest {
         rule.onNodeWithTag("follow_request_reject").assertIsNotEnabled()
         rule.onNodeWithTag("follow_request_approve").assertIsNotEnabled()
         rule.runOnIdle { state.value = state.value.copy(accounts = emptyList(), processingAccountIds = emptySet()) }
-        rule.onNodeWithText("保留中のフォローリクエストはありません").assertExists()
+        rule.onNodeWithText(appString(R.string.notifications_follow_requests_empty)).assertExists()
     }
 
     @Test fun profileCancellationOnlyChangesTheOutgoingRelationshipAfterConfirmation() {
@@ -140,12 +140,12 @@ class FollowRequestsDeviceTest {
                     onOpenLists = {}, onOpenBookmarks = {}, onOpenFavourites = {}, onEditStatus = {})
             }
         }
-        rule.onNodeWithText("リクエスト中").performClick()
-        rule.onNodeWithText("キャンセル").performClick()
+        rule.onNodeWithText(appString(R.string.account_follow_requested)).performClick()
+        rule.onNodeWithText(appString(R.string.action_cancel)).performClick()
         rule.runOnIdle { assertEquals(0, unfollows) }
-        rule.onNodeWithText("リクエスト中").performClick()
-        rule.onNodeWithText("取り消す").performClick()
-        rule.onNodeWithText("リクエスト").assertExists()
+        rule.onNodeWithText(appString(R.string.account_follow_requested)).performClick()
+        rule.onNodeWithText(appString(R.string.action_retract)).performClick()
+        rule.onNodeWithText(appString(R.string.account_follow_request)).assertExists()
         rule.runOnIdle { assertEquals(1, unfollows) }
     }
 }

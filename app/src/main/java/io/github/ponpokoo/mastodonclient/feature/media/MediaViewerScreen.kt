@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -226,7 +228,7 @@ internal fun MediaViewerContent(media: List<MediaAttachment>, motion: MediaTrans
                         }
                     }.isSuccess
                 }
-                Toast.makeText(context, if (saved) "保存しました" else "保存できませんでした", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, if (saved) R.string.media_viewer_saved else R.string.media_viewer_save_failed, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -337,11 +339,11 @@ internal fun MediaViewerContent(media: List<MediaAttachment>, motion: MediaTrans
                         .graphicsLayer { alpha = controlsAlpha }
                         .testTag("media_viewer_close")) {
                     Box(Modifier.size(32.dp).background(controlsBackground, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, if (overviewVisible) "画像表示に戻る" else "閉じる", modifier = Modifier.size(20.dp), tint = Color.White)
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, if (overviewVisible) stringResource(R.string.media_viewer_back_to_image) else stringResource(R.string.action_close), modifier = Modifier.size(20.dp), tint = Color.White)
                     }
                 }
                 if (overviewVisible) {
-                    Text("一覧", color = Color.White, style = MaterialTheme.typography.titleMedium,
+                    Text(stringResource(R.string.media_viewer_list_title), color = Color.White, style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 64.dp, top = 20.dp))
                 }
                 if (!overviewVisible) {
@@ -353,7 +355,7 @@ internal fun MediaViewerContent(media: List<MediaAttachment>, motion: MediaTrans
                         }, enabled = interactive && !pager.isScrollInProgress,
                             modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 8.dp, end = 64.dp)) {
                             Box(Modifier.size(32.dp).background(controlsBackground, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.GridView, "画像一覧を開く", modifier = Modifier.size(20.dp), tint = Color.White)
+                                Icon(Icons.Outlined.GridView, stringResource(R.string.media_viewer_open_overview), modifier = Modifier.size(20.dp), tint = Color.White)
                             }
                         }
                     }
@@ -374,7 +376,7 @@ internal fun MediaViewerContent(media: List<MediaAttachment>, motion: MediaTrans
                         enabled = interactive, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
                             .graphicsLayer { alpha = controlsAlpha }) {
                         Box(Modifier.size(32.dp).background(controlsBackground, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Download, "メディアを保存", modifier = Modifier.size(20.dp), tint = Color.White)
+                            Icon(Icons.Outlined.Download, stringResource(R.string.media_viewer_save), modifier = Modifier.size(20.dp), tint = Color.White)
                         }
                     }
                     if (media.size > 1) {
@@ -448,7 +450,7 @@ private fun ZoomableImage(
         AsyncImage(
             model = if (isAccountAvatar) io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(url)
                 else io.github.ponpokoo.mastodonclient.feature.common.profileHeaderModel(url, cacheRevision),
-            contentDescription = description ?: "添付画像",
+            contentDescription = description ?: stringResource(R.string.media_image_attachment),
             placeholder = fallback,
             error = fallback,
             onSuccess = {
@@ -547,7 +549,7 @@ private fun ZoomableImage(
         )
         if (imageFailed) {
             Text(
-                "画像が取得できませんでした",
+                stringResource(R.string.media_image_load_failed),
                 modifier = Modifier.padding(8.dp)
                     .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 14.dp, vertical = 8.dp),

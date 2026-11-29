@@ -48,16 +48,16 @@ class AvatarShapeSettingsDeviceTest {
             }
         }
         assertAvatarCorner(isSquare = true)
-        rule.onNodeWithText("ユーザーアイコンの形").performScrollTo().performClick()
-        rule.onNodeWithText("丸").performClick()
+        rule.onNodeWithText(appString(R.string.settings_timeline_avatar_shape)).performScrollTo().performClick()
+        rule.onNodeWithText(appString(R.string.settings_timeline_avatar_shape_circle)).performClick()
         rule.runOnIdle {
             assertEquals(AvatarIconShape.Circle, runBlocking {
                 UserPreferencesStore(dataStore).preferences.first().timelineDisplay.avatarIconShape
             })
         }
         assertAvatarCorner(isSquare = false)
-        rule.onNodeWithTag("settings_screen").performScrollToNode(hasText("表示設定を初期値に戻す"))
-        rule.onNodeWithText("表示設定を初期値に戻す").performClick()
+        rule.onNodeWithTag("settings_screen").performScrollToNode(hasText(appString(R.string.settings_timeline_reset_display)))
+        rule.onNodeWithText(appString(R.string.settings_timeline_reset_display)).performClick()
         rule.runOnIdle {
             assertEquals(AvatarIconShape.Square, runBlocking { store.preferences.first().timelineDisplay.avatarIconShape })
         }

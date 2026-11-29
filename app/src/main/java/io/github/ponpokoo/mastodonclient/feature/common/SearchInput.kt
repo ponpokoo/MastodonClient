@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -31,7 +33,7 @@ internal fun SearchInput(
     inputModifier: Modifier = Modifier,
     clearButtonModifier: Modifier = Modifier,
     showClear: Boolean = value.text.isNotEmpty(),
-    clearContentDescription: String = "検索文字を消去",
+    clearContentDescription: String = stringResource(R.string.search_clear_input),
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,

@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.feature.common.*
@@ -58,7 +59,7 @@ class OwnProfileViewModelTest : ScreenViewModelTestBase() {
         val model = own(ProfileViewModel(repository, BrowsingSession().apply { activate(testAccount) }))
         advanceUntilIdle(); model.loadProfile(); advanceUntilIdle()
         assertNotNull(model.uiState.value.profile)
-        assertEquals("offline", model.uiState.value.profileError)
+        assertEquals(UiMessage.Raw("offline"), model.uiState.value.profileError)
         assertFalse(model.uiState.value.isLoadingMoreProfile)
         assertNull(model.uiState.value.profile?.nextMaxId)
         model.retryProfile(); advanceUntilIdle()

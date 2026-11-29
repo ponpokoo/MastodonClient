@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
@@ -39,7 +40,7 @@ class AccountModerationMenuTest {
 
     @Test fun pendingFollowRequestUsesServerStateAndCannotBeSentAgain() = runTest {
         var calls = 0
-        val messages = mutableListOf<String>()
+        val messages = mutableListOf<UiMessage>()
         val repository = object : ScreenRepositoryFake() {
             override suspend fun getRelationship(session: AccountSession, accountId: String) =
                 Result.success(AccountRelationship())
@@ -58,13 +59,13 @@ class AccountModerationMenuTest {
         assertTrue(menu.state.value.relationship!!.requested)
         assertFalse(menu.state.value.relationship!!.following)
         assertEquals(1, calls)
-        assertEquals(listOf("フォローリクエストを送信しました"), messages)
+        assertEquals(listOf(UiMessage.Resource(R.string.account_follow_request_sent)), messages)
     }
 
     @Test fun failedFollowRetainsStateAndRejectsUnknownTargetsAndDuplicateRequests() = runTest {
         val response = CompletableDeferred<Result<AccountRelationship>>()
         val calls = mutableListOf<Pair<String, Boolean>>()
-        val messages = mutableListOf<String>()
+        val messages = mutableListOf<UiMessage>()
         val repository = object : ScreenRepositoryFake() {
             override suspend fun getRelationship(session: AccountSession, accountId: String) =
                 Result.success(AccountRelationship())
@@ -89,7 +90,7 @@ class AccountModerationMenuTest {
         assertEquals(listOf("author" to true), calls)
         assertFalse(menu.state.value.relationship!!.following)
         assertFalse(menu.state.value.busy)
-        assertEquals(listOf("offline"), messages)
+        assertEquals(listOf(UiMessage.Raw("offline")), messages)
     }
 
     @Test fun reopeningReusesFreshStateButExpiryAndContextChangesReloadIt() = runTest {
@@ -146,7 +147,7 @@ class AccountModerationMenuTest {
 
     @Test fun loadsExistingStateAndUnmutesWithoutChangingBlock() = runTest {
         val calls = mutableListOf<Pair<String, Boolean>>()
-        val messages = mutableListOf<String>()
+        val messages = mutableListOf<UiMessage>()
         val repository = object : ScreenRepositoryFake() {
             override suspend fun getRelationship(session: AccountSession, accountId: String) =
                 Result.success(AccountRelationship(muting = true, blocking = true))
@@ -193,7 +194,7 @@ class AccountModerationMenuTest {
     @Test fun failedUnblockRetainsStateAndDuplicateRequestsAreIgnored() = runTest {
         val response = CompletableDeferred<Result<AccountRelationship>>()
         var calls = 0
-        val messages = mutableListOf<String>()
+        val messages = mutableListOf<UiMessage>()
         val repository = object : ScreenRepositoryFake() {
             override suspend fun getRelationship(session: AccountSession, accountId: String) = Result.success(AccountRelationship(blocking = true))
             override suspend fun setBlocked(session: AccountSession, accountId: String, blocked: Boolean): Result<AccountRelationship> {
@@ -211,7 +212,7 @@ class AccountModerationMenuTest {
         assertEquals(1, calls)
         assertTrue(menu.state.value.relationship!!.blocking)
         assertFalse(menu.state.value.busy)
-        assertEquals(listOf("offline"), messages)
+        assertEquals(listOf(UiMessage.Raw("offline")), messages)
     }
 
     @Test fun supersededLookupAndCancelledMutationCannotUpdateANewSession() = runTest {
@@ -219,7 +220,7 @@ class AccountModerationMenuTest {
         var generation = 1
         val lateLookup = CompletableDeferred<AccountRelationship>()
         val lateMutation = CompletableDeferred<AccountRelationship>()
-        val messages = mutableListOf<String>()
+        val messages = mutableListOf<UiMessage>()
         val repository = object : ScreenRepositoryFake() {
             override suspend fun getRelationship(session: AccountSession, accountId: String) =
                 Result.success(if (accountId == "old") withContext(NonCancellable) { lateLookup.await() } else AccountRelationship())

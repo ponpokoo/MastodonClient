@@ -69,7 +69,7 @@ class NewItemsNoticeStateTest {
 
         state.update(9, atTop = true)
         val arrived = state.notice!!
-        assertEquals(pending.message, arrived.message)
+        assertEquals(pending.count, arrived.count)
         assertFalse(arrived.actionable)
         assertEquals(600L, arrived.dismissAfterMillis)
         state.update(0, atTop = true, resultKey = 2, resultCount = 9)
@@ -118,7 +118,7 @@ class NewItemsNoticeStateTest {
         state.update(0, false) // latest request succeeded, layout has not reached the new rows yet
         assertEquals(restored, state.notice)
         state.update(0, true)
-        assertEquals(restored.message, state.notice!!.message)
+        assertNull(state.notice!!.count)
         assertEquals(600L, state.notice!!.dismissAfterMillis)
     }
 
@@ -136,7 +136,7 @@ class NewItemsNoticeStateTest {
         state.updateNotificationCount(setOf("b", "c"))
         assertNotNull(state.notice)
         assertTrue(state.notice!!.id > receipt.id)
-        assertEquals("新着2件", state.notice!!.message)
+        assertEquals(2, state.notice!!.count)
         state.updateNotificationCount(emptySet())
         assertNotNull(state.notice)
     }
@@ -147,7 +147,7 @@ class NewItemsNoticeStateTest {
         state.update(0, false)
         assertNull(state.notice)
         state.update(2, false)
-        assertTrue(state.notice!!.message.contains("2件"))
+        assertEquals(2, state.notice!!.count)
         assertNull(NewItemsNoticeState().notice)
     }
 }

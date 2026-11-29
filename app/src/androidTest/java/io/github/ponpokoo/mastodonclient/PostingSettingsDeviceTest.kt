@@ -51,18 +51,18 @@ class PostingSettingsDeviceTest {
                     preferences = store.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences()).value,
                 )
             } }
-            rule.onNodeWithText("常に閲覧注意として投稿").performScrollTo().performClick()
+            rule.onNodeWithText(appString(R.string.settings_composer_default_sensitive)).performScrollTo().performClick()
             rule.runOnIdle {
                 assertEquals(true, runBlocking { UserPreferencesStore(data).preferences.first().forAccount("a").defaultSensitive })
                 active.value = other
             }
             rule.runOnIdle { assertEquals(false, runBlocking { store.preferences.first().forAccount("b").defaultSensitive }) }
-            rule.onNodeWithText("常に閲覧注意として投稿").performClick()
+            rule.onNodeWithText(appString(R.string.settings_composer_default_sensitive)).performClick()
             rule.runOnIdle {
                 assertEquals(true, runBlocking { store.preferences.first().forAccount("b").defaultSensitive })
                 active.value = account
             }
-            rule.onNodeWithText("常に閲覧注意として投稿").performClick()
+            rule.onNodeWithText(appString(R.string.settings_composer_default_sensitive)).performClick()
             rule.runOnIdle {
                 val restored = runBlocking { UserPreferencesStore(data).preferences.first() }
                 assertEquals(false, restored.forAccount("a").defaultSensitive)
@@ -108,25 +108,25 @@ class PostingSettingsDeviceTest {
                 )
             } }
             rule.onNodeWithTag("settings_category_Composer").performScrollTo().performClick()
-            rule.onNodeWithText("ひかえめな公開").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.post_visibility_unlisted)).assertIsDisplayed()
             rule.onNodeWithText("未取得時の公開範囲").assertDoesNotExist()
             rule.onNodeWithText("サーバーの初期設定を取得できた場合は、新規投稿にその設定を使います。").assertDoesNotExist()
-            rule.onNodeWithText("公開範囲").performClick()
-            rule.onNodeWithText("指定した相手のみ").assertDoesNotExist()
-            rule.onNodeWithText("フォロワー限定").performClick()
-            rule.onNodeWithText("保存中…").assertIsDisplayed()
-            rule.onNodeWithText("ひかえめな公開").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.settings_composer_visibility)).performClick()
+            rule.onNodeWithText(appString(R.string.post_visibility_direct)).assertDoesNotExist()
+            rule.onNodeWithText(appString(R.string.post_visibility_followers_only)).performClick()
+            rule.onNodeWithText(appString(R.string.status_saving)).assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.post_visibility_unlisted)).assertIsDisplayed()
             rule.runOnIdle { gate.complete(Result.success(Unit)) }
-            rule.onNodeWithText("フォロワー限定").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.post_visibility_followers_only)).assertIsDisplayed()
             rule.runOnIdle { save = { Result.failure(IllegalArgumentException("権限を確認してください")) } }
-            rule.onNodeWithText("公開範囲").performClick()
-            rule.onNodeWithText("公開").performClick()
+            rule.onNodeWithText(appString(R.string.settings_composer_visibility)).performClick()
+            rule.onNodeWithText(appString(R.string.post_visibility_public)).performClick()
             rule.onNodeWithText("権限を確認してください").assertIsDisplayed()
-            rule.onNodeWithText("フォロワー限定").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.post_visibility_followers_only)).assertIsDisplayed()
             rule.runOnIdle { save = { Result.success(Unit) } }
-            rule.onNodeWithText("公開範囲").performClick()
-            rule.onNodeWithText("公開").performClick()
-            rule.onNodeWithText("公開").assertIsDisplayed()
+            rule.onNodeWithText(appString(R.string.settings_composer_visibility)).performClick()
+            rule.onNodeWithText(appString(R.string.post_visibility_public)).performClick()
+            rule.onNodeWithText(appString(R.string.post_visibility_public)).assertIsDisplayed()
             rule.onNodeWithText("権限を確認してください").assertDoesNotExist()
             rule.runOnIdle { assertEquals(listOf("private", "public", "public"), calls) }
         } finally { rule.runOnIdle { viewModels.clear() } }

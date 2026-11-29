@@ -38,8 +38,10 @@ internal class WebPushNotificationDto(
     fun toDomain(): PushNotification {
         // Pleroma's hide_notification_contents mode sends only a generic body.
         val displayTitle = title?.takeIf { it.isNotBlank() }
-            ?: "リアクションの通知".takeIf { type == "pleroma:emoji_reaction" && body.isNotBlank() }
-        require(id.isNotBlank() && id.length <= 256 && displayTitle != null) { "Invalid push notification" }
-        return PushNotification(id, type, displayTitle.take(256), body.take(2048), icon?.takeIf { it.length <= 2048 })
+        val hasGenericReactionBody = type == "pleroma:emoji_reaction" && body.isNotBlank()
+        require(id.isNotBlank() && id.length <= 256 && (displayTitle != null || hasGenericReactionBody)) {
+            "Invalid push notification"
+        }
+        return PushNotification(id, type, displayTitle?.take(256), body.take(2048), icon?.takeIf { it.length <= 2048 })
     }
 }

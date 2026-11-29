@@ -36,7 +36,7 @@ class ProfilePinnedStatusesDeviceTest {
             assertEquals(0, listState.firstVisibleItemIndex)
             assertEquals(0, listState.firstVisibleItemScrollOffset)
         }
-        rule.onNodeWithText("固定された投稿").assertIsDisplayed()
+        rule.onNodeWithText(appString(R.string.post_pinned)).assertIsDisplayed()
     }
 
     @Test fun delayedPinnedPostPreservesThePostBeingReadAfterScrolling() {

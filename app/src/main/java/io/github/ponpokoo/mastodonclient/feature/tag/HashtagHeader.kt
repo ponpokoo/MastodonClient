@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.tag
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.material.icons.Icons
@@ -43,16 +45,16 @@ internal fun HashtagHeader(
                 toggle, Modifier.testTag("tag_subscription"))
             else {
                 AppTopBarIconButton(onClick = { menu = true }, modifier = Modifier.testTag("tag_menu")) {
-                    Icon(Icons.Outlined.MoreVert, "ハッシュタグのメニュー")
+                    Icon(Icons.Outlined.MoreVert, stringResource(R.string.tag_menu))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(if (following == null) "フォロー状態を確認" else if (following) "フォローを解除" else "フォローする") },
+                    DropdownMenuItem(text = { Text(if (following == null) stringResource(R.string.tag_check_follow_state) else if (following) stringResource(R.string.tag_unfollow) else stringResource(R.string.tag_follow)) },
                         enabled = !busy, onClick = { menu = false; if (following == null) onRetry() else toggle() })
                 }
             }
         },
     )
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("フォロー解除") },
-        text = { Text("#$name のフォローを解除しますか？") }, confirmButton = { DestructiveConfirmButton("解除する", { confirm = false; onToggle() }) },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("キャンセル") } })
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text(stringResource(R.string.tag_unfollow_title)) },
+        text = { Text(stringResource(R.string.tag_unfollow_confirmation, name)) }, confirmButton = { DestructiveConfirmButton(stringResource(R.string.tag_unfollow_confirm), { confirm = false; onToggle() }) },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) } })
 }

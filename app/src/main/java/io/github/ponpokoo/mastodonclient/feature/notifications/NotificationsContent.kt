@@ -1,5 +1,11 @@
 package io.github.ponpokoo.mastodonclient.feature.notifications
 
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.feature.timeline.relativeTime
+import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.feature.common.TimelineNotice
 import io.github.ponpokoo.mastodonclient.feature.status.StatusCard
 import io.github.ponpokoo.mastodonclient.feature.status.StatusActions
@@ -221,7 +227,14 @@ internal fun NotificationsContent(
                             modifier = Modifier.testTag("notification_filter_${filter.name.lowercase()}"),
                             selected = filterTabs.selectedPage == filter.ordinal,
                             onClick = { filterTabs.selectPage(filter.ordinal) },
-                            text = { AppTabText(filter.label, selected = filterTabs.selectedPage == filter.ordinal) },
+                            text = {
+                                val label = stringResource(when (filter) {
+                                    NotificationCategory.All -> R.string.notifications_filter_all
+                                    NotificationCategory.Mentions -> R.string.notifications_filter_mentions
+                                    NotificationCategory.Reactions -> R.string.notifications_filter_reactions
+                                })
+                                AppTabText(label, selected = filterTabs.selectedPage == filter.ordinal)
+                            },
                         )
                     }
                 }
@@ -258,12 +271,12 @@ internal fun NotificationsContent(
                     LazyColumn(Modifier.fillMaxSize().testTag("notifications_list_${filter.name.lowercase()}"),
                         state = listStates[page], contentPadding = PaddingValues(top = overlayPadding, bottom = bottomPadding)) {
                     if (!supported && !checkingCapabilities) item(contentType = "message") {
-                        MessageContent("現在サポートしていません")
+                        MessageContent(stringResource(R.string.notifications_type_unsupported))
                     }
                     else if (supported && !initialLoading && filteredNotifications.isEmpty() && pageState.notificationsError == null) item(contentType = "message") {
                         MessageContent(when {
-                            pageState.notificationsEndReached -> "該当する通知はありません"
-                            else -> "読み込んだ範囲に該当する通知はありません"
+                            pageState.notificationsEndReached -> stringResource(R.string.notifications_type_empty)
+                            else -> stringResource(R.string.notifications_type_page_empty)
                         })
                     }
                     items(
@@ -288,9 +301,9 @@ internal fun NotificationsContent(
                                 Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                NotificationTypeIcon(Icons.AutoMirrored.Filled.Reply, "返信", notification.type)
+                                NotificationTypeIcon(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.action_reply), notification.type)
                                 Spacer(Modifier.width(8.dp))
-                                Text("返信", style = MaterialTheme.typography.labelMedium,
+                                Text(stringResource(R.string.action_reply), style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             StatusCard(
@@ -337,22 +350,22 @@ internal fun NotificationsContent(
                     } else if (supported && pageState.notificationsError != null) {
                         item(contentType = "error") {
                             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(pageState.notificationsError!!, color = MaterialTheme.colorScheme.error)
+                                Text(pageState.notificationsError.resolve(), color = MaterialTheme.colorScheme.error)
                                 TextButton(onClick = if (pageState.notificationsErrorIsPagination) onLoadMore else onRefresh) {
-                                    Text("再試行")
+                                    Text(stringResource(R.string.action_retry))
                                 }
                             }
                         }
                     } else if (supported && !pageState.isLoadingNotifications && !pageState.notificationsEndReached && pageState.notificationsNextMaxId != null) {
                         item(contentType = "load_more") {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                TextButton(onClick = onLoadMore) { Text("さらに読み込む") }
+                                TextButton(onClick = onLoadMore) { Text(stringResource(R.string.action_load_more)) }
                             }
                         }
                     }
                     }
                     if ((checkingCapabilities && !isPullRefreshing) || initialLoading) {
-                        ListLoadingContent(label = if (checkingCapabilities) "対応状況を確認中…" else "読み込み中…")
+                        ListLoadingContent(label = if (checkingCapabilities) stringResource(R.string.notifications_capabilities_loading) else stringResource(R.string.status_loading))
                     }
                     }
                 }
@@ -378,9 +391,9 @@ private fun GroupedNotificationHeader(
     val notification = row.latest
     val representative = row.accounts.first()
     val (icon, action) = when {
-        notification.isEmojiReaction -> Icons.Filled.AutoAwesome to "リアクションしました"
-        notification.type == "reblog" -> Icons.Filled.Repeat to "ブーストしました"
-        else -> Icons.Filled.Star to "お気に入りにしました"
+        notification.isEmojiReaction -> Icons.Filled.AutoAwesome to stringResource(R.string.notifications_action_reacted)
+        notification.type == "reblog" -> Icons.Filled.Repeat to stringResource(R.string.notifications_action_boosted)
+        else -> Icons.Filled.Star to stringResource(R.string.notifications_action_favourited)
     }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp)) {
         Box(Modifier.width(34.dp).padding(top = 10.dp)) {
@@ -398,7 +411,7 @@ private fun GroupedNotificationHeader(
                         IconButton(onClick = { onAccountClick(account.id) }, modifier = Modifier.size(40.dp)) {
                             AsyncImage(
                                 model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(account.avatarUrl),
-                                contentDescription = "${account.displayName}のプロフィール",
+                                contentDescription = stringResource(R.string.account_open_profile, account.displayName),
                                 modifier = Modifier.size(30.dp).clip(avatarIconShape.toShape())
                                     .testTag("notification_actor_avatar"),
                                 contentScale = ContentScale.Crop,
@@ -407,16 +420,21 @@ private fun GroupedNotificationHeader(
                     }
                 }
                 Text(
-                    notificationRelativeTime(notification.createdAt),
+                    relativeTime(notification.createdAt, calendarDates = false),
                     modifier = Modifier.padding(top = 10.dp).testTag("notification_group_time"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val otherCount = row.accounts.size - 1
+            val otherAccounts = if (otherCount > 0) {
+                pluralStringResource(R.plurals.notifications_group_other_accounts, otherCount, otherCount)
+            } else ""
+            val actionDescription = stringResource(R.string.notifications_group_action, action)
             val summary = buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(representative.displayName) }
-                if (row.accounts.size > 1) append(" と他${row.accounts.size - 1}人")
-                append(" が$action")
+                append(otherAccounts)
+                append(actionDescription)
             }
             Text(
                 text = replaceCustomEmojiShortcodes(summary, representative.customEmojis),
@@ -438,17 +456,17 @@ private fun NotificationHeader(
     avatarIconShape: AvatarIconShape,
 ) {
     val (icon, action) = when (notification.type) {
-        "mention" -> Icons.AutoMirrored.Filled.Reply to "返信"
-        "reply" -> Icons.AutoMirrored.Filled.Reply to "返信しました"
-        "reblog" -> Icons.Filled.Repeat to "ブーストしました"
-        "favourite" -> Icons.Filled.Star to "お気に入りにしました"
-        "follow" -> Icons.Filled.PersonAdd to "フォローしました"
-        "follow_request" -> Icons.Filled.HowToReg to "フォローをリクエストしました"
-        "poll" -> Icons.Filled.Poll to "アンケートが終了しました"
-        "status" -> Icons.Filled.Campaign to "新しい投稿があります"
-        "update" -> Icons.Filled.Edit to "投稿を編集しました"
-        "emoji_reaction", "pleroma:emoji_reaction", "reaction" -> Icons.Filled.AutoAwesome to "リアクションしました"
-        else -> Icons.Filled.Notifications to "通知"
+        "mention" -> Icons.AutoMirrored.Filled.Reply to stringResource(R.string.action_reply)
+        "reply" -> Icons.AutoMirrored.Filled.Reply to stringResource(R.string.notifications_action_replied)
+        "reblog" -> Icons.Filled.Repeat to stringResource(R.string.notifications_action_boosted)
+        "favourite" -> Icons.Filled.Star to stringResource(R.string.notifications_action_favourited)
+        "follow" -> Icons.Filled.PersonAdd to stringResource(R.string.notifications_action_followed)
+        "follow_request" -> Icons.Filled.HowToReg to stringResource(R.string.notifications_action_requested_follow)
+        "poll" -> Icons.Filled.Poll to stringResource(R.string.notification_title_poll)
+        "status" -> Icons.Filled.Campaign to stringResource(R.string.notifications_action_new_post)
+        "update" -> Icons.Filled.Edit to stringResource(R.string.notifications_action_edited)
+        "emoji_reaction", "pleroma:emoji_reaction", "reaction" -> Icons.Filled.AutoAwesome to stringResource(R.string.notifications_action_reacted)
+        else -> Icons.Filled.Notifications to stringResource(R.string.navigation_notifications)
     }
     Row(
         modifier = Modifier.fillMaxWidth().clickable { onAccountClick(notification.account.id) }
@@ -513,7 +531,7 @@ private fun NotificationStatusQuote(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(
                     model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(status.author.avatarUrl),
-                    contentDescription = "${status.author.displayName}のプロフィール画像",
+                    contentDescription = stringResource(R.string.account_profile_image, status.author.displayName),
                     modifier = Modifier.size(28.dp).clip(preferences.avatarIconShape.toShape())
                         .testTag("notification_status_author_avatar"),
                     contentScale = ContentScale.Crop,
@@ -533,7 +551,7 @@ private fun NotificationStatusQuote(
                 ) {
                     Icon(
                         Icons.Outlined.MoreVert,
-                        contentDescription = "投稿メニュー",
+                        contentDescription = stringResource(R.string.post_menu_title),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -575,7 +593,7 @@ private fun NotificationStatusQuote(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                "添付 ${status.mediaAttachments.size}件",
+                                pluralStringResource(R.plurals.notifications_attachment_count, status.mediaAttachments.size, status.mediaAttachments.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -644,10 +662,10 @@ private fun NotificationReactionIcon(notification: TimelineNotification) {
     var imageLoadFailed by remember(imageUrl) { mutableStateOf(false) }
     when {
         reaction == null || imageLoadFailed || imageUrl == null && reaction.name.all { it.code < 128 } ->
-            NotificationTypeIcon(Icons.Filled.AutoAwesome, "リアクション", notification.type)
+            NotificationTypeIcon(Icons.Filled.AutoAwesome, stringResource(R.string.post_reaction), notification.type)
         imageUrl != null -> AsyncImage(
             model = imageUrl,
-            contentDescription = "${reaction.name}のリアクション",
+            contentDescription = stringResource(R.string.notifications_reaction_description, reaction.name),
             onError = { imageLoadFailed = true },
             modifier = Modifier.size(20.dp).testTag("notification_type_icon"),
             contentScale = ContentScale.Fit,

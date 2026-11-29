@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,13 +63,13 @@ fun AccountSwitchDialog(
                 ) {
                     Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, contentDescription = "アカウント切替を閉じる")
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.account_switch_close))
                     }
                 }
                 HorizontalDivider()
                 if (sessions.isEmpty()) {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text("切り替えられるアカウントはありません")
+                        Text(stringResource(R.string.account_switch_empty))
                     }
                 } else {
                     LazyColumn(
@@ -100,7 +102,7 @@ fun AccountSwitchDialog(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                if (selected) Text("選択中", color = MaterialTheme.colorScheme.primary)
+                                if (selected) Text(stringResource(R.string.account_switch_selected), color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }

@@ -85,31 +85,31 @@ class ModerationMenuDeviceTest {
                     StatusDetailScreen(model, AppPreferences(), {}, {}, { _, _ -> }, {}, {}, {}, { _, _ -> }, {})
                 }
             }
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("投稿メニュー").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithContentDescription("投稿メニュー").performClick()
-            rule.onNodeWithText("ミュートを解除").assertIsEnabled()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(appString(R.string.post_menu_title)).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
+            rule.onNodeWithText(appString(R.string.account_unmute)).assertIsEnabled()
             snapshot("moderation-light.png")
             rule.runOnIdle { theme.value = ThemeMode.Dark }
             rule.waitForIdle()
             snapshot("moderation-dark.png")
-            rule.onNodeWithText("ミュートを解除").performClick()
-            rule.onNodeWithText("キャンセル").performClick()
+            rule.onNodeWithText(appString(R.string.account_unmute)).performClick()
+            rule.onNodeWithText(appString(R.string.action_cancel)).performClick()
             rule.runOnIdle { assertTrue(repository.changes.isEmpty()) }
-            rule.onNodeWithContentDescription("投稿メニュー").performClick()
-            rule.onNodeWithText("ミュートを解除").performClick()
-            rule.onNodeWithText("解除する").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
+            rule.onNodeWithText(appString(R.string.account_unmute)).performClick()
+            rule.onNodeWithText(appString(R.string.action_unset)).performClick()
             rule.waitUntil(5_000) { repository.changes.size == 1 }
-            rule.onNodeWithContentDescription("投稿メニュー").performClick()
-            rule.onNodeWithText("ミュート").assertIsEnabled()
-            rule.onNodeWithText("ブロックを解除").performClick()
-            rule.onNodeWithText("解除する").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
+            rule.onNodeWithText(appString(R.string.account_mute)).assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.account_unblock)).performClick()
+            rule.onNodeWithText(appString(R.string.action_unset)).performClick()
             rule.waitUntil(5_000) { repository.changes.size == 2 }
-            rule.onNodeWithContentDescription("投稿メニュー").performClick()
-            rule.onNodeWithText("ブロック").assertIsEnabled()
-            rule.onNodeWithText("報告").performClick()
-            rule.onNodeWithText("送信").assertIsNotEnabled()
-            rule.onNodeWithText("理由・補足").performTextInput("理由の入力")
-            rule.onNodeWithText("送信").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.post_menu_title)).performClick()
+            rule.onNodeWithText(appString(R.string.account_block)).assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.action_report)).performClick()
+            rule.onNodeWithText(appString(R.string.action_send)).assertIsNotEnabled()
+            rule.onNodeWithText(appString(R.string.report_reason)).performTextInput("理由の入力")
+            rule.onNodeWithText(appString(R.string.action_send)).performClick()
             rule.waitUntil(5_000) { repository.reports.isNotEmpty() }
             rule.runOnIdle {
                 assertEquals(listOf("mute" to false, "block" to false), repository.changes)
@@ -130,14 +130,14 @@ class ModerationMenuDeviceTest {
                         { _, _ -> }, {}, {}, {}, {}, {}, {})
                 }
             }
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("プロフィールのその他メニュー").fetchSemanticsNodes().isNotEmpty() }
-            rule.onNodeWithContentDescription("プロフィールのその他メニュー").performClick()
-            rule.onNodeWithText("ミュート").assertIsNotEnabled()
-            rule.onNodeWithText("ブロック").assertIsNotEnabled()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(appString(R.string.profile_more_menu)).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithContentDescription(appString(R.string.profile_more_menu)).performClick()
+            rule.onNodeWithText(appString(R.string.account_mute)).assertIsNotEnabled()
+            rule.onNodeWithText(appString(R.string.account_block)).assertIsNotEnabled()
             rule.runOnIdle { repository.failLookup = false }
-            rule.onNodeWithText("関係状態を取得できませんでした・再試行").performClick()
-            rule.onNodeWithText("ブロックを解除").assertIsEnabled().performClick()
-            rule.onNodeWithText("解除する").performClick()
+            rule.onNodeWithText(appString(R.string.profile_moderation_retry, appString(R.string.account_relationship_load_failed))).performClick()
+            rule.onNodeWithText(appString(R.string.account_unblock)).assertIsEnabled().performClick()
+            rule.onNodeWithText(appString(R.string.action_unset)).performClick()
             rule.waitUntil(5_000) { repository.changes.isNotEmpty() }
             rule.runOnIdle { assertEquals(listOf("block" to false), repository.changes) }
         } finally { rule.runOnIdle { store.clear() } }
@@ -160,10 +160,10 @@ class ModerationMenuDeviceTest {
                 }
             }
             rule.waitUntil(10_000) { model.uiState.value.profileTabs[ProfileStatusTab.Posts]?.isLoaded == true }
-            rule.onNodeWithContentDescription("プロフィールのその他メニュー").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.profile_more_menu)).performClick()
             rule.onNodeWithText("関係状態を確認中").assertDoesNotExist()
-            rule.onNodeWithText("ミュート").performClick()
-            rule.onNodeWithText("ミュートする").performClick()
+            rule.onNodeWithText(appString(R.string.account_mute)).performClick()
+            rule.onNode(hasText(appString(R.string.account_mute_confirm)) and hasClickAction()).performClick()
             rule.waitUntil(5_000) { model.uiState.value.relationship?.muting == true &&
                 model.uiState.value.profileTabs.values.all { !it.isLoading && !it.isLoadingMore && it.endReached } }
             rule.onAllNodes(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo))
@@ -173,9 +173,9 @@ class ModerationMenuDeviceTest {
             rule.runOnIdle { calls = repository.profilePageCalls; model.loadMoreProfile(); model.prepareProfileTab(ProfileStatusTab.Media) }
             rule.waitForIdle()
             rule.runOnIdle { assertEquals(calls, repository.profilePageCalls) }
-            rule.onNodeWithContentDescription("プロフィールのその他メニュー").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.profile_more_menu)).performClick()
             rule.onNodeWithText("関係状態を確認中").assertDoesNotExist()
-            rule.onNodeWithText("ミュートを解除").assertIsEnabled()
+            rule.onNodeWithText(appString(R.string.account_unmute)).assertIsEnabled()
         } finally { rule.runOnIdle { store.clear() } }
     }
 

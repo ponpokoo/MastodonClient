@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.status
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
@@ -83,6 +85,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextLayoutResult
@@ -168,6 +171,7 @@ internal fun StatusCard(
     }
     val favouriteListOpener = LocalFavouriteListOpener.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val avatarSize = when (displayPreferences.avatarIconSize) {
         AvatarIconSize.Small -> 40.dp
         AvatarIconSize.Standard -> 44.dp
@@ -199,7 +203,7 @@ internal fun StatusCard(
                 )
                 Spacer(Modifier.width(5.dp))
                 CustomEmojiText(
-                    text = "${it.displayName}さんがブーストしました",
+                    text = stringResource(R.string.post_boosted_by, it.displayName),
                     emojis = it.customEmojis,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -209,7 +213,7 @@ internal fun StatusCard(
         Row(verticalAlignment = Alignment.Top) {
             AsyncImage(
                 model = authorAvatarResource ?: io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(status.author.avatarUrl),
-                contentDescription = "${status.author.displayName}のプロフィール画像",
+                contentDescription = stringResource(R.string.account_profile_image, status.author.displayName),
                 modifier = Modifier.size(avatarSize).clip(displayPreferences.avatarIconShape.toShape())
                     .testTag("status_author_avatar")
                     .then(
@@ -266,7 +270,7 @@ internal fun StatusCard(
                 ) {
                     Icon(
                         Icons.Outlined.MoreVert,
-                        contentDescription = "投稿メニュー",
+                        contentDescription = stringResource(R.string.post_menu_title),
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -284,7 +288,7 @@ internal fun StatusCard(
             if (!filterContentVisible) return@Column
             status.replyToAccountName()?.let { accountName ->
                 Text(
-                    text = "返信先: @$accountName",
+                    text = stringResource(R.string.post_replying_to, accountName),
                     modifier = Modifier
                         .then(
                             if (onAuthorClick == null || status.inReplyToAccountId == null) Modifier
@@ -485,7 +489,7 @@ internal fun StatusCard(
                 onShare = {
                     val url = status.url
                     if (url == null) {
-                        onUnavailableAction("共有")
+                        onUnavailableAction(resources.getString(R.string.action_share))
                     } else {
                         context.startActivity(
                             Intent.createChooser(
@@ -493,7 +497,7 @@ internal fun StatusCard(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, url)
                                 },
-                                "投稿を共有",
+                                resources.getString(R.string.post_share_title),
                             ),
                         )
                     }
@@ -542,16 +546,16 @@ private fun StatusActionRow(
     ) {
         preferences.actionOrder.filterNot { it in preferences.hiddenActions }.forEach { action ->
             when (action) {
-                StatusAction.Reply -> StatusActionButton(Icons.AutoMirrored.Filled.Reply, "返信", status.repliesCount, preferences, onReply)
+                StatusAction.Reply -> StatusActionButton(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.action_reply), status.repliesCount, preferences, onReply)
                 StatusAction.Boost -> {
                     val canBoost = status.visibility.lowercase() !in setOf("private", "direct", "followers", "followers_only")
                     Box {
                         StatusActionButton(
                             icon = if (status.reblogged) BoldRepeatIcon else Icons.Outlined.Repeat,
                             label = when {
-                                !canBoost -> "この公開範囲ではブーストできません"
-                                onQuote != null -> "ブースト（長押しで引用を選択）"
-                                else -> "ブースト"
+                                !canBoost -> stringResource(R.string.post_boost_visibility_blocked)
+                                onQuote != null -> stringResource(R.string.post_boost_quote_hint)
+                                else -> stringResource(R.string.post_boost)
                             },
                             count = status.boostsCount,
                             preferences = preferences,
@@ -562,16 +566,16 @@ private fun StatusActionRow(
                             active = status.reblogged,
                             activeTint = if (status.reblogged) MaterialTheme.colorScheme.primary else null,
                             activeContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                            stateDescription = if (status.reblogged) "ブースト済み" else null,
+                            stateDescription = if (status.reblogged) stringResource(R.string.post_boost_active) else null,
                         )
                         DropdownMenu(expanded = boostMenuExpanded && onQuote != null, onDismissRequest = { boostMenuExpanded = false }) {
-                            DropdownMenuItem(text = { Text(if (status.reblogged) "ブースト解除" else "ブースト") }, enabled = onBoost != null, onClick = {
+                            DropdownMenuItem(text = { Text(if (status.reblogged) stringResource(R.string.post_boost_disable) else stringResource(R.string.post_boost)) }, enabled = onBoost != null, onClick = {
                                 boostMenuExpanded = false
                                 onBoost?.invoke()
                             })
                             if (status.quoteApproval != null) {
                                 DropdownMenuItem(
-                                    text = { Text(if (status.quoteApproval == "manual") "引用（承認申請）" else "引用") },
+                                    text = { Text(if (status.quoteApproval == "manual") stringResource(R.string.post_quote_with_approval) else stringResource(R.string.action_quote)) },
                                     enabled = onQuote != null && status.quoteApproval in setOf("automatic", "manual"),
                                     onClick = {
                                         boostMenuExpanded = false
@@ -580,7 +584,7 @@ private fun StatusActionRow(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("引用（リンク）") },
+                                text = { Text(stringResource(R.string.post_quote_with_link)) },
                                 enabled = onQuote != null && status.url != null,
                                 onClick = {
                                     boostMenuExpanded = false
@@ -592,7 +596,7 @@ private fun StatusActionRow(
                 }
                 StatusAction.Favourite -> StatusActionButton(
                     if (status.favourited) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    if (onFavouriteLongClick == null) "お気に入り" else "お気に入り（長押しで一覧）",
+                    if (onFavouriteLongClick == null) stringResource(R.string.post_favourite) else stringResource(R.string.post_favourite_list_hint),
                     status.favouritesCount,
                     preferences,
                     onFavourite,
@@ -600,19 +604,19 @@ private fun StatusActionRow(
                     active = status.favourited,
                     activeTint = if (status.favourited) FavouriteIconColor else null,
                     activeContainerColor = FavouriteIconColor.copy(alpha = 0.16f),
-                    stateDescription = if (status.favourited) "お気に入り済み" else null,
+                    stateDescription = if (status.favourited) stringResource(R.string.post_favourite_active) else null,
                 )
                 StatusAction.Reaction -> if (onReaction != null && io.github.ponpokoo.mastodonclient.feature.common.LocalServerCapabilities.current.supportsReactionActions) {
-                    StatusActionButton(Icons.Outlined.SentimentSatisfiedAlt, "リアクション", null, preferences, onReaction)
+                    StatusActionButton(Icons.Outlined.SentimentSatisfiedAlt, stringResource(R.string.post_reaction), null, preferences, onReaction)
                 }
-                StatusAction.Share -> StatusActionButton(Icons.Outlined.Share, "共有", null, preferences, onShare)
+                StatusAction.Share -> StatusActionButton(Icons.Outlined.Share, stringResource(R.string.action_share), null, preferences, onShare)
                 StatusAction.Bookmark -> StatusActionButton(
                     if (status.bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                    "ブックマーク", null, preferences, onBookmark,
+                    stringResource(R.string.post_bookmark), null, preferences, onBookmark,
                     active = status.bookmarked,
                     activeTint = if (status.bookmarked) MaterialTheme.colorScheme.primary else null,
                     activeContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                    stateDescription = if (status.bookmarked) "ブックマーク済み" else null,
+                    stateDescription = if (status.bookmarked) stringResource(R.string.post_bookmark_active) else null,
                 )
             }
         }
@@ -779,11 +783,12 @@ private fun StatusActionButton(
     }
 }
 
+@Composable
 private fun statusVisibility(visibility: String): Pair<ImageVector, String> = when (visibility) {
-    "unlisted" -> Icons.Outlined.Group to "ひかえめな公開"
-    "private" -> Icons.Outlined.Lock to "フォロワー限定"
-    "direct" -> Icons.Outlined.AlternateEmail to "指定した相手のみ"
-    else -> Icons.Outlined.Public to "公開"
+    "unlisted" -> Icons.Outlined.Group to stringResource(R.string.post_visibility_unlisted)
+    "private" -> Icons.Outlined.Lock to stringResource(R.string.post_visibility_followers_only)
+    "direct" -> Icons.Outlined.AlternateEmail to stringResource(R.string.post_visibility_direct)
+    else -> Icons.Outlined.Public to stringResource(R.string.post_visibility_public)
 }
 
 private fun compactCount(count: Long): String = when {

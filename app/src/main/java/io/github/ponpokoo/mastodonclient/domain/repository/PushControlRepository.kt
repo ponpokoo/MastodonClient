@@ -4,7 +4,9 @@ import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
 import kotlinx.coroutines.flow.StateFlow
 
 enum class PushControlStatus { PREPARING, OFF, NEEDS_AUTH, REGISTERING, ACTIVE, REMOVING, ERROR }
-data class PushControlState(val enabled: Boolean = false, val status: PushControlStatus = PushControlStatus.PREPARING, val message: String? = null)
+enum class PushControlMessage { CleanupPending, RefreshFailed, WaitingForService, RegistrationFailed }
+
+data class PushControlState(val enabled: Boolean = false, val status: PushControlStatus = PushControlStatus.PREPARING, val message: PushControlMessage? = null)
 interface PushControlRepository {
     val states: StateFlow<Map<String, PushControlState>>
     suspend fun refresh()

@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.emoji
 
+import io.github.ponpokoo.mastodonclient.R
+
 import java.io.IOException
 import io.github.ponpokoo.mastodonclient.domain.model.CustomEmoji
 import kotlinx.coroutines.CancellationException
@@ -195,9 +197,9 @@ class EmojiPickerStateTest {
         f.picker.start(); runCurrent()
         f.emojis.value = EmojiPickerEmojis(loading = true); runCurrent()
         assertTrue(f.state.loading)
-        f.emojis.value = EmojiPickerEmojis(error = "fixture error"); runCurrent()
+        f.emojis.value = EmojiPickerEmojis(error = R.string.emoji_custom_load_failed); runCurrent()
         assertFalse(f.state.loading)
-        assertEquals("fixture error", f.state.loadError)
+        assertEquals(R.string.emoji_custom_load_failed, f.state.loadError)
         assertEquals(listOf("old_custom"), f.state.favorites)
         assertEquals(1, loads)
     }

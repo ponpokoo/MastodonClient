@@ -11,11 +11,13 @@ data class PollConfiguration(
 
 fun String.pollCharacterCount(): Int = codePointCount(0, length)
 
-fun PollConfiguration.validationError(options: List<String>, duration: Long): String? = when {
+enum class PollValidationError { OptionCount, BlankOption, OptionTooLong, Duration }
+
+fun PollConfiguration.validationError(options: List<String>, duration: Long): PollValidationError? = when {
     options.isEmpty() -> null
-    options.size !in 2..maxOptions -> "選択肢は2〜${maxOptions}個にしてください"
-    options.any(String::isBlank) -> "投票の選択肢を入力してください"
-    options.any { it.trim().pollCharacterCount() > maxCharactersPerOption } -> "選択肢は${maxCharactersPerOption}文字以内にしてください"
-    duration !in minExpiration..maxExpiration -> "投票期間をサーバーの制限内で選択してください"
+    options.size !in 2..maxOptions -> PollValidationError.OptionCount
+    options.any(String::isBlank) -> PollValidationError.BlankOption
+    options.any { it.trim().pollCharacterCount() > maxCharactersPerOption } -> PollValidationError.OptionTooLong
+    duration !in minExpiration..maxExpiration -> PollValidationError.Duration
     else -> null
 }

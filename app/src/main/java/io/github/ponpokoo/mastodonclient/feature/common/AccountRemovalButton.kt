@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.common
 
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -35,30 +37,30 @@ fun AccountRemovalButton(account: AccountSession?, onRemove: (AccountSession) ->
     ) {
         Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("現在のアカウントをこのアプリから削除")
+        Text(stringResource(R.string.account_remove_current))
     }
     if (confirming && account != null) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("アカウントを削除") },
+            title = { Text(stringResource(R.string.account_remove_title)) },
             text = {
                 androidx.compose.foundation.layout.Column {
                     val displayName = account.displayName.ifBlank { account.username }
                     val username = "@${account.username}"
                     Text(if (displayName == account.username) username else "$displayName ($username)")
                     Text(account.instanceUrl)
-                    Text("このアカウントをアプリから削除しますか？このアカウントの下書き・添付・設定・履歴・通知も削除されます。アプリ共通設定とサーバー上のアカウント・投稿は残ります。")
+                    Text(stringResource(R.string.account_remove_confirmation))
                 }
             },
             confirmButton = {
                 DestructiveConfirmButton(
-                    text = "削除",
+                    text = stringResource(R.string.action_delete),
                     onClick = { confirming = false; onRemove(account) },
                     enabled = enabled,
                     modifier = Modifier.testTag("confirm_account_removal"),
                 )
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("キャンセル") } },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

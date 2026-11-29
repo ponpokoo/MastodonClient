@@ -51,7 +51,7 @@ class DraggableComposeFabDeviceTest {
         }
         rule.waitForIdle()
     }
-    private fun fab() = rule.onNodeWithContentDescription("新規投稿")
+    private fun fab() = rule.onNodeWithContentDescription(appString(R.string.compose_new_post))
     @Test fun draggingBeyondEdgesKeepsEntireButtonInsideArea() {
         show()
         val area = rule.onNodeWithTag("area").fetchSemanticsNode().boundsInRoot

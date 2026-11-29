@@ -145,7 +145,7 @@ class ProfileImageRefreshDeviceTest {
     private fun waitStarted(requests: List<Reply>) = rule.waitUntil(10_000) { requests.all { it.started.isCompleted } }
     private fun release(requests: List<Reply>) = requests.forEach { it.release.complete(Unit) }
     private fun pixel(role: String): Color {
-        val node = if (role == "switcher") rule.onNodeWithContentDescription("アカウントを切り替える", useUnmergedTree = true)
+        val node = if (role == "switcher") rule.onNodeWithContentDescription(appString(R.string.account_switch_title), useUnmergedTree = true)
             else rule.onNodeWithTag(role)
         val pixels = node.captureToImage().toPixelMap()
         return pixels[pixels.width / 2, pixels.height / 2]
@@ -253,7 +253,7 @@ class ProfileImageRefreshDeviceTest {
         val current = prepare(3, Color.Blue)
         render()
         waitColor(Color.Red)
-        rule.onNodeWithContentDescription("アカウントを切り替える").performClick()
+        rule.onNodeWithContentDescription(appString(R.string.account_switch_title)).performClick()
         rule.onNodeWithText("Other").performClick()
         waitStarted(current)
         assertEquals("account-b", owner.value)

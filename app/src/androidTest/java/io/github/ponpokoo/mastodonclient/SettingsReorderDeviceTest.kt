@@ -56,7 +56,7 @@ class SettingsReorderDeviceTest {
             override suspend fun clearImageCache() { }
         })
         compose.setContent { MaterialTheme {
-            Box(if (compact) Modifier.height(300.dp) else Modifier.fillMaxSize()) {
+            Box(if (compact) Modifier.height(360.dp) else Modifier.fillMaxSize()) {
             SettingsPageContent(page, {}, maintenance, store, null, emptyList(), {}, {}, {},
                 preferences = store.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences()).value,
             )
@@ -104,7 +104,12 @@ class SettingsReorderDeviceTest {
         val screen = compose.onNodeWithTag("settings_screen")
         scrollToHandle("Media")
         val handle = compose.onNodeWithTag("reorder_handle_Media")
-        compose.onNodeWithTag("reorder_handle_DeleteDraft").assertIsNotDisplayed()
+        repeat(5) {
+            if (screen.fetchSemanticsNode().boundsInRoot.bottom - handle.fetchSemanticsNode().boundsInRoot.center.y >= 120f) return@repeat
+            screen.performTouchInput { swipe(Offset(center.x, height * .6f), Offset(center.x, height * .3f), 300) }
+        }
+        val lastHandleTag = "reorder_handle_${ComposerAction.entries.last().name}"
+        compose.onNodeWithTag(lastHandleTag).assertIsNotDisplayed()
         val delta = screen.fetchSemanticsNode().boundsInRoot.bottom - handle.fetchSemanticsNode().boundsInRoot.center.y - 16f
         compose.mainClock.autoAdvance = false
         // Start the gesture before moving to the edge, as with consecutive real touch events.
@@ -114,7 +119,7 @@ class SettingsReorderDeviceTest {
         handle.performTouchInput { moveBy(Offset(0f, delta - 40f)) }
         // Give Android layout a chance to apply each scroll before the next frame.
         repeat(90) { compose.mainClock.advanceTimeBy(16); compose.waitForIdle() }
-        compose.onNodeWithTag("reorder_handle_DeleteDraft").assertIsDisplayed()
+        compose.onNodeWithTag(lastHandleTag).assertIsDisplayed()
         compose.runOnIdle { runBlocking {
             assertEquals(ComposerAction.entries, store.preferences.first().composerActionOrder)
         } }
@@ -146,7 +151,8 @@ class SettingsReorderDeviceTest {
         compose.mainClock.autoAdvance = true
         compose.runOnIdle { assertEquals(0, saves); assertEquals(StatusAction.Reply, order.value.first()) }
         val actions = handle.fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        compose.runOnIdle { assertTrue(actions.single { it.label == "下へ移動" }.action()) }
+        val moveDown = appString(R.string.action_move_down)
+        compose.runOnIdle { assertTrue(actions.single { it.label == moveDown }.action()) }
         compose.runOnIdle {
             assertEquals(listOf(StatusAction.Boost, StatusAction.Reply, StatusAction.Favourite), order.value)
             assertEquals(1, saves)
@@ -177,7 +183,7 @@ class SettingsReorderDeviceTest {
         val data = MemoryPreferences(); val store = showPage(SettingsPage.Composer, data)
         val screen = compose.onNodeWithTag("settings_screen")
         scrollToHandle("Emoji")
-        val mediaCheckbox = compose.onNode(isToggleable() and hasAnySibling(hasText("画像・動画")))
+        val mediaCheckbox = compose.onNode(isToggleable() and hasAnySibling(hasText(appString(R.string.settings_composer_action_media))))
         mediaCheckbox.assertIsOn().performClick().assertIsOff()
         val media = compose.onNodeWithTag("reorder_handle_Media")
         val emoji = compose.onNodeWithTag("reorder_handle_Emoji")
@@ -195,7 +201,7 @@ class SettingsReorderDeviceTest {
         val data = MemoryPreferences(); showPage(SettingsPage.Timeline, data)
         val screen = compose.onNodeWithTag("settings_screen")
         scrollToHandle("Favourite")
-        val replyCheckbox = compose.onNode(isToggleable() and hasAnySibling(hasText("返信")))
+        val replyCheckbox = compose.onNode(isToggleable() and hasAnySibling(hasText(appString(R.string.settings_timeline_action_reply))))
         replyCheckbox.assertIsOn().performClick().assertIsOff()
         val reply = compose.onNodeWithTag("reorder_handle_Reply")
         val favourite = compose.onNodeWithTag("reorder_handle_Favourite")
@@ -215,8 +221,8 @@ class SettingsReorderDeviceTest {
                 ReorderActionList(order.value, { it.name }, { it.settingsIcon() }, { order.value = it })
             }
         }
-        val first = compose.onNodeWithContentDescription("Replyの並び替え")
-        val last = compose.onNodeWithContentDescription("Favouriteの並び替え")
+        val first = compose.onNodeWithContentDescription(appString(R.string.settings_reorder_item, "Reply"))
+        val last = compose.onNodeWithContentDescription(appString(R.string.settings_reorder_item, "Favourite"))
         val distance = last.fetchSemanticsNode().boundsInRoot.center.y - first.fetchSemanticsNode().boundsInRoot.center.y
         // Move slightly past the destination center to avoid a boundary tie in the settle index.
         first.performTouchInput { swipe(center, center + Offset(0f, distance + 16.dp.toPx()), 500) }

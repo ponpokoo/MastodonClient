@@ -82,7 +82,7 @@ class HomeTimelineGapDeviceTest {
         }
         // Reveal the boundary, then fill it while the newer post remains the viewport anchor.
         rule.onNodeWithTag("timeline_list").performScrollToIndex(1)
-        rule.onNodeWithText("間の投稿を読み込む").performClick()
+        rule.onNodeWithText(appString(R.string.timeline_gap_load)).performClick()
         rule.runOnIdle {
             assertEquals(1, taps)
             assertTrue(state.value.homeIndex!!.gaps.isEmpty())

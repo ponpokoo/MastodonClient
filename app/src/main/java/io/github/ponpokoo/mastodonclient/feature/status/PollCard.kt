@@ -1,5 +1,8 @@
 package io.github.ponpokoo.mastodonclient.feature.status
 
+import io.github.ponpokoo.mastodonclient.feature.common.QuantityText
+import io.github.ponpokoo.mastodonclient.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -24,10 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.ponpokoo.mastodonclient.domain.model.StatusPoll
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
+import io.github.ponpokoo.mastodonclient.feature.common.currentDisplayLocale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -74,10 +77,10 @@ internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: B
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("アンケート", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.settings_composer_action_poll), style = MaterialTheme.typography.titleSmall)
                 if (poll.multiple) {
                     Text(
-                        "複数選択可",
+                        stringResource(R.string.poll_multiple_choices),
                         modifier = Modifier.clip(CircleShape)
                             .background(colors.surfaceContainerHigh)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -87,7 +90,7 @@ internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: B
                 }
                 if (poll.voted == true) {
                     Text(
-                        "✓ 投票済み",
+                        stringResource(R.string.poll_voted),
                         modifier = Modifier.clip(CircleShape)
                             .background(colors.primaryContainer)
                             .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -166,11 +169,11 @@ internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: B
                             option.votesCount?.let { count ->
                                 Spacer(Modifier.width(8.dp))
                                 val label = when {
-                                    poll.multiple && poll.votersCount != null -> "${count}人"
-                                    else -> "${count}票"
-                                } + (fraction?.let { "（${(it * 100).roundToInt()}%）" } ?: "")
+                                    poll.multiple && poll.votersCount != null -> QuantityText(R.plurals.poll_voter_count, count).resolve()
+                                    else -> QuantityText(R.plurals.poll_vote_count, count).resolve()
+                                }
                                 Text(
-                                    label,
+                                    if (fraction == null) label else stringResource(R.string.poll_count_with_percentage, label, (fraction * 100).roundToInt()),
                                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = if (isOwnVote) FontWeight.SemiBold else MaterialTheme.typography.labelMedium.fontWeight,
                                     color = if (isOwnVote) colors.primary else colors.onSurfaceVariant,
@@ -181,7 +184,7 @@ internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: B
                 }
             }
             if (hidden) Text(
-                if (ended) "結果はまだ取得されていません" else "終了まで結果は非表示",
+                if (ended) stringResource(R.string.poll_results_unavailable) else stringResource(R.string.poll_results_hidden),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
             )
             if (canVote) Button(
@@ -189,15 +192,20 @@ internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: B
                 enabled = choices.isNotEmpty() && !isVoting,
                 shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
                 modifier = Modifier.align(Alignment.End).testTag("poll_vote"),
-            ) { Text(if (isVoting) "投票中…" else "投票する") }
-            val voteCount = poll.votersCount?.let { "${it}人が投票" } ?: "${poll.votesCount.coerceAtLeast(0)}票"
+            ) { Text(if (isVoting) stringResource(R.string.poll_voting) else stringResource(R.string.poll_vote)) }
+            val voteCount = poll.votersCount?.let { QuantityText(R.plurals.poll_voted_count, it).resolve() }
+                ?: QuantityText(R.plurals.poll_vote_count, poll.votesCount.coerceAtLeast(0)).resolve()
+            val availability = if (ended) stringResource(R.string.poll_closed)
+                else poll.remainingLabel(now) ?: stringResource(R.string.poll_open)
             Text(
-                "${if (ended) "投票終了" else poll.remainingLabel(now) ?: "投票受付中"}・$voteCount",
+                stringResource(R.string.poll_summary, availability, voteCount),
                 style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
             )
             expiration?.let {
-                val formatter = remember { DateTimeFormatter.ofPattern("M月d日 HH:mm", Locale.JAPAN) }
-                Text("${formatter.format(it.atZone(ZoneId.systemDefault()))} 終了",
+                val pattern = stringResource(R.string.poll_expiration_date_pattern)
+                val displayLocale = currentDisplayLocale()
+                val formatter = remember(pattern, displayLocale) { DateTimeFormatter.ofPattern(pattern, displayLocale) }
+                Text(stringResource(R.string.poll_expiration_date, formatter.format(it.atZone(ZoneId.systemDefault()))),
                     style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
         }

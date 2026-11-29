@@ -1,5 +1,12 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import io.github.ponpokoo.mastodonclient.domain.model.DraftMediaFailure
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.domain.model.PollValidationError
+import androidx.annotation.StringRes
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.requiresAuthentication
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -82,9 +89,9 @@ data class ComposePostUiState(
     val isImportingMedia: Boolean = false,
     val pendingSharedMediaCount: Int = 0,
     val posted: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: UiMessage? = null,
     val altReminderVisible: Boolean = false,
-    val actionMessage: String? = null,
+    val actionMessage: UiMessage.Resource? = null,
 ) {
     val canClose: Boolean get() = !isPosting && !isSavingDraft && !posted
 
@@ -165,13 +172,13 @@ class ComposePostViewModel(
                 mediaTransfer.cancel(item.uri)
                 _uiState.update { state -> state.copy(attachments = state.attachments.map {
                     if (it.uri == item.uri) it.copy(transferState = MediaTransferState.Failed,
-                        progress = null, errorMessage = error, errorDetail = null, validationError = true) else it
+                        progress = null, failure = error, errorDetail = null, validationError = true) else it
                 }) }
             } else {
                 if (item.validationError) _uiState.update { state -> state.copy(
                     attachments = state.attachments.map {
                         if (it.uri == item.uri) it.copy(transferState = MediaTransferState.Waiting,
-                            errorMessage = null, errorDetail = null, validationError = false) else it
+                            failure = null, errorDetail = null, validationError = false) else it
                     },
                 ) }
                 scheduleMedia(item.uri)
@@ -179,16 +186,16 @@ class ComposePostViewModel(
         }
     }
 
-    private fun attachmentValidationErrors(): Map<String, String> {
+    private fun attachmentValidationErrors(): Map<String, DraftMediaFailure> {
         val state = _uiState.value
         val accepted = mutableListOf<DraftAttachment>()
         return buildMap {
             state.attachments.forEach { item ->
                 val result = MediaValidator.validate(listOf(item), accepted, state.configuration)
                 val error = when {
-                    state.quotingNative -> "引用投稿にはメディアを添付できません"
-                    state.pollOptions.isNotEmpty() -> "メディアと投票は同時に追加できません"
-                    else -> result.rejected.firstOrNull()?.let(::rejectionMessage)
+                    state.quotingNative -> DraftMediaFailure.Conflict.Quote
+                    state.pollOptions.isNotEmpty() -> DraftMediaFailure.Conflict.Poll
+                    else -> result.rejected.firstOrNull()?.failure()
                 }
                 if (error == null) accepted += result.attachments else put(item.uri, error)
             }
@@ -246,7 +253,7 @@ class ComposePostViewModel(
                         ) } },
                         onFailure = { error -> _uiState.update { it.copy(
                             isLoading = false,
-                            errorMessage = error.message ?: "編集する投稿を取得できませんでした",
+                            errorMessage = error.messageOrResource(messageResource(R.string.compose_edit_load_failed)),
                         ) } },
                     )
                 }
@@ -279,7 +286,7 @@ class ComposePostViewModel(
                     clearPendingShare()
                     ReferenceKind.entries.forEach(::cancelTargetLoad)
                     _uiState.update { ComposePostUiState(sessions = sessions, preferences = it.preferences,
-                        isLoading = false, errorMessage = "投稿元のアカウント登録が変更されました") }
+                        isLoading = false, errorMessage = messageResource(R.string.compose_account_changed)) }
                     return@collect
                 }
                 _uiState.update { state ->
@@ -349,12 +356,12 @@ class ComposePostViewModel(
         if (state.isSavingDraft || state.isImportingMedia || state.isPosting || state.isLoading || state.selectedSession == null) return
         if (uris.isEmpty()) return
         if (state.configuration.supportedMimeTypes == null) {
-            _uiState.update { it.copy(errorMessage = "対応ファイル形式を確認できません。サーバー設定を再取得してください") }
+            _uiState.update { it.copy(errorMessage = messageResource(R.string.compose_media_configuration_unavailable)) }
             return
         }
         if (state.pollOptions.isNotEmpty() || state.quotingNative) {
             _uiState.update { it.copy(errorMessage = if (state.quotingNative)
-                "引用投稿にはメディアを添付できません" else "メディアと投票は同時に追加できません") }
+                messageResource(R.string.compose_quote_media_conflict) else messageResource(R.string.compose_poll_media_conflict)) }
             return
         }
         val sessionId = state.selectedSession.sessionId
@@ -408,7 +415,7 @@ class ComposePostViewModel(
         val imported = pendingSharedMedia ?: return
         if (_uiState.value.configuration.supportedMimeTypes == null && imported.attachments.isNotEmpty()) {
             _uiState.update { it.copy(pendingSharedMediaCount = imported.attachments.size,
-                errorMessage = "共有ファイルを読み込みました。サーバー設定を再取得して添付してください") }
+                errorMessage = messageResource(R.string.compose_shared_files_need_configuration)) }
             return
         }
         pendingSharedMedia = null
@@ -440,7 +447,7 @@ class ComposePostViewModel(
             if (generation != mediaTransfer.generation || _uiState.value.selectedSession?.sessionId != session.sessionId) return@launch
             _uiState.update { it.copy(configuration = configuration, isLoading = false,
                 errorMessage = if (configuration.supportedMimeTypes == null)
-                    "サーバーの対応ファイル形式を確認できません。添付は送信されません" else null) }
+                    messageResource(R.string.compose_unknown_media_not_sent) else null) }
             consumePendingShare()
             scheduleAttachments()
         }
@@ -448,7 +455,7 @@ class ComposePostViewModel(
 
     private fun waitForMediaImport(): Boolean {
         if (!_uiState.value.isImportingMedia) return false
-        _uiState.update { it.copy(actionMessage = "添付ファイルの読み込み完了をお待ちください") }
+        _uiState.update { it.copy(actionMessage = messageResource(R.string.compose_attachments_importing)) }
         return true
     }
 
@@ -457,34 +464,31 @@ class ComposePostViewModel(
         if (state.pollOptions.isNotEmpty() || state.quotingNative) {
             imported.attachments.forEach { deleteDraftFile(it.uri) }
             _uiState.update { it.copy(errorMessage = if (state.quotingNative)
-                "引用投稿にはメディアを添付できません" else "メディアと投票は同時に追加できません") }
+                messageResource(R.string.compose_quote_media_conflict) else messageResource(R.string.compose_poll_media_conflict)) }
             return
         }
         val result = MediaValidator.validate(imported.attachments, state.attachments, state.configuration)
         val acceptedUris = result.attachments.map(DraftAttachment::uri).toSet()
         imported.attachments.filterNot { it.uri in acceptedUris }.forEach { deleteDraftFile(it.uri) }
         val rejected = imported.rejected + result.rejected
-        val message = if (rejected.isEmpty()) null else buildString {
-            append("${imported.attachments.size + imported.rejected.size}件中${result.attachments.size}件を添付しました。")
-            rejected.groupBy(::rejectionMessage).forEach { (reason, items) ->
-                append("\n${items.size}件：$reason\n${items.joinToString { it.fileName.take(80) }}")
+        val message = if (rejected.isEmpty()) null else UiMessage.Lines(buildList {
+            add(messageResource(
+                R.string.compose_media_import_count,
+                imported.attachments.size + imported.rejected.size,
+                result.attachments.size,
+            ))
+            rejected.groupBy { it.failure().displayMessage() }.forEach { (reason, items) ->
+                add(messageResource(R.string.compose_media_import_rejection, items.size, reason, items.joinToString { it.fileName.take(80) }))
             }
-        }
+        })
         _uiState.update { it.copy(attachments = (it.attachments + result.attachments).distinctBy(DraftAttachment::uri),
-            errorMessage = message, actionMessage = if (rejected.isNotEmpty() && result.attachments.isNotEmpty())
-                "${result.attachments.size}件を添付しました。${rejected.size}件は添付できませんでした" else it.actionMessage) }
+            errorMessage = message, actionMessage = if (rejected.isNotEmpty() && result.attachments.isNotEmpty()) {
+                messageResource(R.string.compose_media_import_result, result.attachments.size, rejected.size)
+            } else it.actionMessage) }
         scheduleAttachments()
     }
 
-    private fun rejectionMessage(item: RejectedMedia): String = when (item.reason) {
-        MediaRejectionReason.UnknownType -> "ファイル形式を判別できません"
-        MediaRejectionReason.UnsupportedType -> "このファイル形式はサーバーでサポートされていません（${item.mimeType}）"
-        MediaRejectionReason.Unreadable -> "ファイルを読み込めません"
-        MediaRejectionReason.PermissionDenied -> "ファイルの読み取り権限がありません。もう一度共有してください"
-        MediaRejectionReason.TooManyAttachments -> "サーバーの添付上限を超えています"
-        MediaRejectionReason.IncompatibleCombination -> "動画・音声は他のメディアと同時に添付できません"
-        MediaRejectionReason.ConfigurationUnavailable -> "対応ファイル形式を確認できません。サーバー設定を再取得してください"
-    }
+    private fun RejectedMedia.failure() = DraftMediaFailure.Rejected(reason, mimeType)
 
     fun removeAttachment(uri: String) {
         if (_uiState.value.isSavingDraft || _uiState.value.isPosting) return
@@ -508,8 +512,8 @@ class ComposePostViewModel(
     }
 
     fun enablePoll() = change { state ->
-        if (state.isImportingMedia) state.copy(actionMessage = "添付ファイルの読み込み完了をお待ちください")
-        else if (state.attachments.isNotEmpty()) state.copy(errorMessage = "メディアと投票は同時に追加できません")
+        if (state.isImportingMedia) state.copy(actionMessage = messageResource(R.string.compose_attachments_importing))
+        else if (state.attachments.isNotEmpty()) state.copy(errorMessage = messageResource(R.string.compose_poll_media_conflict))
         else state.copy(pollOptions = listOf("", ""),
             pollExpiresInSeconds = state.pollExpiresInSeconds.coerceIn(state.configuration.polls.minExpiration, state.configuration.polls.maxExpiration))
     }
@@ -589,7 +593,7 @@ class ComposePostViewModel(
             if (generation != mentionGeneration || _uiState.value.selectedSession?.hasSameCredentials(current) != true) return@launch
             result.fold(
                 onSuccess = { accounts -> _uiState.update { it.copy(mentionCandidates = accounts, isLoadingMentions = false) } },
-                onFailure = { error -> _uiState.update { it.copy(isLoadingMentions = false, errorMessage = error.message ?: "候補を取得できませんでした") } },
+                onFailure = { error -> _uiState.update { it.copy(isLoadingMentions = false, errorMessage = error.messageOrResource(messageResource(R.string.compose_mention_load_failed))) } },
             )
         }
     }
@@ -621,13 +625,13 @@ class ComposePostViewModel(
                 // The attachment files now belong to the active composer; deleting the
                 // saved draft must not delete them.
                 withContext(NonCancellable) { preferencesStore.deleteDraft(draft.key) }
-                _uiState.update { it.copy(isLoading = false, actionMessage = "下書きを取り出しました") }
+                _uiState.update { it.copy(isLoading = false, actionMessage = messageResource(R.string.compose_draft_restored)) }
             } catch (error: Throwable) {
                 if (error is CancellationException) throw error
                 _uiState.update { it.copy(
                     isLoading = false,
                     drafts = (it.drafts + draft).sortedByDescending(ComposeDraft::updatedAtEpochMillis),
-                    actionMessage = "下書きを一覧から削除できませんでした",
+                    actionMessage = messageResource(R.string.compose_draft_remove_from_list_failed),
                 ) }
             }
         }
@@ -649,7 +653,7 @@ class ComposePostViewModel(
             _uiState.update { state ->
                 state.copy(
                     drafts = state.drafts.filterNot { it.key == draft.key },
-                    actionMessage = "下書きを削除しました",
+                    actionMessage = messageResource(R.string.compose_draft_deleted),
                 )
             }
         }
@@ -659,7 +663,7 @@ class ComposePostViewModel(
 
     fun switchPostingAccount(sessionId: String) {
         if (activeQuoteStatusId != null) {
-            _uiState.update { it.copy(actionMessage = "引用中は投稿元を切り替えられません") }
+            _uiState.update { it.copy(actionMessage = messageResource(R.string.compose_quote_account_locked)) }
             return
         }
         if (_uiState.value.isSavingDraft || editStatusId != null || _uiState.value.isImportingMedia || _uiState.value.isPosting || _uiState.value.isLoading) return
@@ -708,15 +712,22 @@ class ComposePostViewModel(
         if (!state.canSubmit) return
         if (attachmentValidationErrors().isNotEmpty() || pendingSharedMedia != null) {
             scheduleAttachments()
-            _uiState.update { it.copy(errorMessage = "添付できないファイルがあります。設定の再取得または添付の削除を行ってください") }
+            _uiState.update { it.copy(errorMessage = messageResource(R.string.compose_attachments_require_attention)) }
             return
         }
         if (state.quotingNative && (state.attachments.isNotEmpty() || state.pollOptions.isNotEmpty())) {
-            _uiState.update { it.copy(errorMessage = "引用投稿にはメディアや投票を添付できません") }
+            _uiState.update { it.copy(errorMessage = messageResource(R.string.compose_quote_poll_or_media_conflict)) }
             return
         }
         if (editStatusId == null) {
-            val error = state.configuration.polls.validationError(state.pollOptions, state.pollExpiresInSeconds)
+            val limits = state.configuration.polls
+            val error = when (limits.validationError(state.pollOptions, state.pollExpiresInSeconds)) {
+                PollValidationError.OptionCount -> messageResource(R.string.compose_poll_validation_count, limits.maxOptions)
+                PollValidationError.BlankOption -> messageResource(R.string.compose_poll_validation_blank)
+                PollValidationError.OptionTooLong -> messageResource(R.string.compose_poll_validation_length, limits.maxCharactersPerOption)
+                PollValidationError.Duration -> messageResource(R.string.compose_poll_validation_duration)
+                null -> null
+            }
             if (error != null) {
                 _uiState.update { it.copy(errorMessage = error) }
                 return
@@ -800,7 +811,7 @@ class ComposePostViewModel(
                         }
                     }
                 }
-                .onFailure { showPostError(it, "投稿できませんでした") }
+                .onFailure { showPostError(it, R.string.compose_post_failed) }
         }
     }
 
@@ -809,7 +820,7 @@ class ComposePostViewModel(
         val session = state.selectedSession ?: return
         if (waitForMediaImport() || state.isLoading || state.isPosting || state.isSavingDraft || state.posted) return
         if (state.pendingSharedMediaCount > 0) {
-            _uiState.update { it.copy(errorMessage = "共有ファイルを添付または削除してから保存してください") }
+            _uiState.update { it.copy(errorMessage = messageResource(R.string.compose_shared_files_before_save)) }
             return
         }
         if (state.text.isBlank() && state.spoilerText.isBlank() && state.attachments.isEmpty() &&
@@ -843,12 +854,12 @@ class ComposePostViewModel(
                     drafts = (current.drafts.filterNot { it.key == draft.key } + draft)
                         .sortedByDescending(ComposeDraft::updatedAtEpochMillis),
                     isLoading = false,
-                    actionMessage = "下書きに保存しました",
+                    actionMessage = messageResource(R.string.compose_draft_saved),
                 ).withFreshDefaults(session, preferences) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                _uiState.update { it.copy(errorMessage = "下書きを保存できませんでした。もう一度お試しください") }
+                _uiState.update { it.copy(errorMessage = messageResource(R.string.compose_draft_save_failed)) }
             } finally {
                 _uiState.update { it.copy(isSavingDraft = false) }
             }
@@ -931,7 +942,7 @@ class ComposePostViewModel(
                 pollHideTotals = draft?.pollHideTotals ?: current.pollHideTotals,
                 configuration = configuration,
                 errorMessage = if (configuration.supportedMimeTypes == null && (current.attachments.isNotEmpty() || pendingSharedMedia != null))
-                    "サーバーの対応ファイル形式を確認できません。添付には設定の再取得が必要です" else current.errorMessage,
+                    messageResource(R.string.compose_required_media_configuration) else current.errorMessage,
                 isLoading = false,
             )
         }
@@ -1079,7 +1090,7 @@ class ComposePostViewModel(
                 _uiState.update {
                     when (kind) {
                         ReferenceKind.Reply -> it.copy(replyTargetFailed = true)
-                        ReferenceKind.Quote -> it.copy(errorMessage = error.message ?: "引用元を取得できませんでした")
+                        ReferenceKind.Quote -> it.copy(errorMessage = error.messageOrResource(messageResource(R.string.compose_quote_load_failed)))
                     }
                 }
             }
@@ -1112,10 +1123,10 @@ class ComposePostViewModel(
         pollHideTotals = draft.pollHideTotals,
     )
 
-    private fun showPostError(error: Throwable, fallback: String) {
+    private fun showPostError(error: Throwable, @StringRes fallback: Int) {
         val message = if (error.requiresAuthentication) {
-            "もう一度ログインして、必要な権限を許可してください。"
-        } else error.message ?: fallback
+            messageResource(R.string.authentication_required)
+        } else error.messageOrResource(messageResource(fallback))
         _uiState.update { it.copy(isPosting = false, errorMessage = message) }
     }
 

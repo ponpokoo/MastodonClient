@@ -5,8 +5,6 @@ import androidx.compose.runtime.remember
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
-import java.time.Duration
-import java.time.Instant
 
 /** Presentation only: the underlying notifications still drive paging, persistence and read state. */
 internal data class NotificationDisplayRow(
@@ -74,13 +72,3 @@ else NotificationRowGrouper().rows(notifications.filter(category::includes), gro
 
 internal fun visibleNotificationIds(rows: List<NotificationDisplayRow>, visibleKeys: Set<Any>): Set<String> =
     rows.asSequence().filter { it.key in visibleKeys }.flatMap { it.notificationIds.asSequence() }.toSet()
-
-internal fun notificationRelativeTime(value: String, now: Instant = Instant.now()): String = runCatching {
-    val elapsed = Duration.between(Instant.parse(value), now).coerceAtLeast(Duration.ZERO)
-    when {
-        elapsed.seconds < 60 -> "今"
-        elapsed.toMinutes() < 60 -> "${elapsed.toMinutes()}分前"
-        elapsed.toHours() < 24 -> "${elapsed.toHours()}時間前"
-        else -> "${elapsed.toDays()}日前"
-    }
-}.getOrDefault("")
