@@ -208,6 +208,14 @@ interface TimelineRepository : ServerAccountSettingsRepository {
     ): Result<SearchPage> =
         Result.failure(UnsupportedOperationException("検索は未対応です"))
 
+    suspend fun searchAccounts(
+        session: AccountSession,
+        query: String,
+        limit: Int = 20,
+        following: Boolean = false,
+    ): Result<List<StatusAuthor>> =
+        Result.failure(UnsupportedOperationException("アカウント検索は未対応です"))
+
     /** Resolves a post URL to its ID on the selected account's server. */
     suspend fun resolveStatusUrl(session: AccountSession, url: String): Result<String?> = Result.success(null)
 

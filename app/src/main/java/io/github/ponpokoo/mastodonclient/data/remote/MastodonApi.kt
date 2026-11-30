@@ -293,6 +293,14 @@ interface MastodonApi {
         @Query("resolve") resolve: Boolean = false,
     ): SearchResultDto
 
+    @GET("api/v1/accounts/search")
+    suspend fun searchAccounts(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 20,
+        @Query("following") following: Boolean = false,
+        @Query("resolve") resolve: Boolean = false,
+    ): List<AccountDto>
+
     @GET("api/v1/statuses/{id}")
     suspend fun getStatus(@Path("id") id: String): StatusDto
 

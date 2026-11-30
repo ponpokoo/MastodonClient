@@ -788,6 +788,19 @@ class DefaultTimelineRepository(
         return loadSearchPage(apiClientFactory, { cacheStatus(session, it, readVersion) }, session, query, target, offset, limit)
     }
 
+    override suspend fun searchAccounts(
+        session: AccountSession,
+        query: String,
+        limit: Int,
+        following: Boolean,
+    ): Result<List<StatusAuthor>> = requestResult {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return@requestResult emptyList()
+        apiClientFactory.createForSearch(session.instanceUrl, session.accessToken)
+            .searchAccounts(trimmed, limit = limit.coerceIn(1, 40), following = following)
+            .map(AccountDto::toDomain)
+    }
+
     override suspend fun resolveStatusUrl(session: AccountSession, url: String): Result<String?> = requestResult {
         val status = apiClientFactory.createForSearch(session.instanceUrl, session.accessToken)
             .search(url, type = "statuses", resolve = true)

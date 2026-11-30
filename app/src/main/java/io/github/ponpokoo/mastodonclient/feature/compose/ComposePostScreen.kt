@@ -917,60 +917,27 @@ fun ComposePostScreen(
     }
 
     if (mentionSheetOpen) {
-        Dialog(onDismissRequest = { mentionSheetOpen = false }) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
-                shape = RoundedCornerShape(20.dp),
-                tonalElevation = 6.dp,
-            ) {
-                Column {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.compose_mention_account_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        IconButton(onClick = { mentionSheetOpen = false }) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_close))
-                        }
-                    }
-                    when {
-                        state.isLoadingMentions -> Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
-                            AppLoadingIndicator()
-                        }
-                        state.mentionCandidates.isEmpty() -> Text(
-                            stringResource(R.string.compose_mentions_empty),
-                            Modifier.padding(20.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-                            items(state.mentionCandidates, key = { it.id }) { account ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                viewModel.insertMention(account)
-                                mentionSheetOpen = false
-                                focusRequester.requestFocus()
-                                keyboardController?.show()
-                            }.padding(horizontal = 20.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AsyncImage(
-                                io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(account.avatarUrl),
-                                null,
-                                Modifier.size(40.dp).clip(CircleShape),
-                                contentScale = ContentScale.Crop,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                CustomEmojiText(account.displayName, account.customEmojis, fontWeight = FontWeight.SemiBold)
-                                Text("@${account.accountName}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    }
+        MentionAccountDialog(
+            query = state.mentionSearchQuery,
+            following = state.mentionCandidates,
+            searchResults = state.mentionSearchResults,
+            currentText = state.text,
+            isLoadingFollowing = state.isLoadingMentions,
+            isSearching = state.isSearchingMentions,
+            onQueryChange = viewModel::updateMentionSearchQuery,
+            onClearQuery = viewModel::clearMentionSearch,
+            onSelect = { account ->
+                viewModel.insertMention(account)
+                viewModel.clearMentionSearch()
+                mentionSheetOpen = false
+                focusRequester.requestFocus()
+                keyboardController?.show()
+            },
+            onDismiss = {
+                viewModel.clearMentionSearch()
+                mentionSheetOpen = false
+            },
+        )
     }
 
     if (emojiSheetOpen) {

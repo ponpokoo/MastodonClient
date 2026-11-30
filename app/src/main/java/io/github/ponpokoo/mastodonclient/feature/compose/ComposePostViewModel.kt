@@ -53,6 +53,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import io.github.ponpokoo.mastodonclient.domain.model.MediaTransferState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 
@@ -84,6 +85,9 @@ data class ComposePostUiState(
     val quotingNative: Boolean = false,
     val mentionCandidates: List<StatusAuthor> = emptyList(),
     val isLoadingMentions: Boolean = false,
+    val mentionSearchQuery: String = "",
+    val mentionSearchResults: List<StatusAuthor> = emptyList(),
+    val isSearchingMentions: Boolean = false,
     val preferences: AppPreferences = AppPreferences(),
     val isLoading: Boolean = true,
     val isPosting: Boolean = false,
@@ -142,6 +146,8 @@ class ComposePostViewModel(
     private var submittedRequest: Pair<AccountSession, CreateStatusRequest>? = null
     private var mentionJob: Job? = null
     private var mentionGeneration = 0
+    private var mentionSearchJob: Job? = null
+    private var mentionSearchGeneration = 0
 
     private fun resetSubmission() {
         idempotencyKey = UUID.randomUUID().toString()
@@ -152,6 +158,9 @@ class ComposePostViewModel(
         mentionGeneration++
         mentionJob?.cancel()
         mentionJob = null
+        mentionSearchGeneration++
+        mentionSearchJob?.cancel()
+        mentionSearchJob = null
     }
     private var activeReplyToId: String? = initialReplyToId
     private enum class ReferenceKind { Reply, Quote }
@@ -609,6 +618,37 @@ class ComposePostViewModel(
                 onFailure = { error -> _uiState.update { it.copy(isLoadingMentions = false, errorMessage = error.messageOrResource(messageResource(R.string.compose_mention_load_failed))) } },
             )
         }
+    }
+
+    fun updateMentionSearchQuery(query: String) {
+        val current = _uiState.value.selectedSession ?: return
+        mentionSearchGeneration++
+        mentionSearchJob?.cancel()
+        mentionSearchJob = null
+        val trimmed = query.trim().removePrefix("@")
+        if (trimmed.isEmpty()) {
+            _uiState.update { it.copy(mentionSearchQuery = query, mentionSearchResults = emptyList(), isSearchingMentions = false) }
+            return
+        }
+        _uiState.update { it.copy(mentionSearchQuery = query, isSearchingMentions = true) }
+        val generation = mentionSearchGeneration
+        mentionSearchJob = viewModelScope.launch {
+            delay(250)
+            val result = timelineRepository.searchAccounts(current, trimmed, limit = 20, following = false)
+            currentCoroutineContext().ensureActive()
+            if (generation != mentionSearchGeneration || _uiState.value.selectedSession?.hasSameCredentials(current) != true) return@launch
+            result.fold(
+                onSuccess = { accounts -> _uiState.update { it.copy(mentionSearchResults = accounts, isSearchingMentions = false) } },
+                onFailure = { _uiState.update { it.copy(isSearchingMentions = false) } },
+            )
+        }
+    }
+
+    fun clearMentionSearch() {
+        mentionSearchGeneration++
+        mentionSearchJob?.cancel()
+        mentionSearchJob = null
+        _uiState.update { it.copy(mentionSearchQuery = "", mentionSearchResults = emptyList(), isSearchingMentions = false) }
     }
 
     fun restoreDraft(draft: ComposeDraft) {
