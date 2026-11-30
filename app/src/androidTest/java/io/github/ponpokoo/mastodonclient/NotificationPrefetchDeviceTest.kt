@@ -202,7 +202,7 @@ class NotificationPrefetchDeviceTest {
                     assertTrue(requests.get() >= 2)
                 }
             }
-            rule.onAllNodesWithText(author.displayName).onFirst().assertIsDisplayed()
+            rule.onAllNodesWithText(author.displayName, substring = true).onFirst().assertIsDisplayed()
             if (delayTabRefresh) {
                 rule.runOnIdle {
                     assertTrue(notifications.uiState.value.isLoadingNotifications)

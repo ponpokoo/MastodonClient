@@ -91,6 +91,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import io.github.ponpokoo.mastodonclient.feature.common.OverlayHeaderColumn
 import io.github.ponpokoo.mastodonclient.feature.common.CollapsingHeaderSpacer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -471,6 +472,10 @@ private fun NotificationHeader(
     onAccountClick: (String) -> Unit,
     avatarIconShape: AvatarIconShape,
 ) {
+    if (notification.type == "follow") {
+        FollowNotificationHeader(notification, onAccountClick, avatarIconShape)
+        return
+    }
     val (icon, action) = when (notification.type) {
         "mention" -> Icons.AutoMirrored.Filled.Reply to stringResource(R.string.action_reply)
         "reply" -> Icons.AutoMirrored.Filled.Reply to stringResource(R.string.notifications_action_replied)
@@ -478,6 +483,7 @@ private fun NotificationHeader(
         "favourite" -> Icons.Filled.Star to stringResource(R.string.notifications_action_favourited)
         "follow" -> Icons.Filled.PersonAdd to stringResource(R.string.notifications_action_followed)
         "follow_request" -> Icons.Filled.HowToReg to stringResource(R.string.notifications_action_requested_follow)
+        "followed" -> Icons.Filled.HowToReg to stringResource(R.string.notifications_action_follow_request_accepted)
         "poll" -> Icons.Filled.Poll to stringResource(R.string.notification_title_poll)
         "status" -> Icons.Filled.Campaign to stringResource(R.string.notifications_action_new_post)
         "update" -> Icons.Filled.Edit to stringResource(R.string.notifications_action_edited)
@@ -510,7 +516,79 @@ private fun NotificationHeader(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            Text("@${notification.account.accountName} · $action", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (notification.type == "followed") {
+                Text(action, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "@${notification.account.accountName}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text(
+                    "@${notification.account.accountName} · $action",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private const val FOLLOW_NAME_PLACEHOLDER = "\u0000"
+
+private fun followNotificationSummary(template: String, displayName: String) = buildAnnotatedString {
+    val index = template.indexOf(FOLLOW_NAME_PLACEHOLDER)
+    if (index < 0) {
+        append(template)
+        return@buildAnnotatedString
+    }
+    append(template.substring(0, index))
+    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(displayName) }
+    append(template.substring(index + FOLLOW_NAME_PLACEHOLDER.length))
+}
+
+@Composable
+private fun FollowNotificationHeader(
+    notification: TimelineNotification,
+    onAccountClick: (String) -> Unit,
+    avatarIconShape: AvatarIconShape,
+) {
+    val action = stringResource(R.string.notifications_action_followed)
+    val summary = followNotificationSummary(
+        template = stringResource(R.string.notification_title_follow, FOLLOW_NAME_PLACEHOLDER),
+        displayName = notification.account.displayName,
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onAccountClick(notification.account.id) }
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NotificationTypeIcon(Icons.Filled.PersonAdd, action, notification.type)
+        Spacer(Modifier.width(8.dp))
+        AsyncImage(
+            model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(notification.account.avatarUrl),
+            contentDescription = null,
+            modifier = Modifier.size(34.dp).clip(avatarIconShape.toShape())
+                .testTag("notification_actor_avatar"),
+            contentScale = ContentScale.Crop,
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = replaceCustomEmojiShortcodes(summary, notification.account.customEmojis),
+                inlineContent = rememberEmojiInlineContent(summary.text, notification.account.customEmojis),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "@${notification.account.accountName}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

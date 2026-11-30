@@ -155,9 +155,10 @@
     <string name="welcome_usage_description">使い方のQ＆Aは以下のサイトで確認できます</string>
     <string name="welcome_open_usage">使い方を見る</string>
     <string name="update_notice_title">%1$s の更新内容</string>
-    <string name="update_notice_v41_english_localization">英語表示に対応しました。端末の言語設定に合わせて日本語・英語を切り替え、大きい文字サイズでの見やすさも調整しています。</string>
-    <string name="update_notice_v41_post_url_resolution">投稿本文やリンクカードにある Mastodon 投稿・Misskey ノートのURLをタップすると、アプリ内の投稿詳細画面で開けるようになりました。</string>
-    <string name="update_notice_v41_app_link_opening">Android 11 以降では、通常のリンクを対応アプリで優先的に開き、対応アプリがない場合は設定に従ってアプリ内ブラウザーまたは外部ブラウザーで開きます。</string>
+    <string name="update_notice_v42_translation">翻訳に対応するサーバーでは、投稿メニューから本文を翻訳できます。</string>
+    <string name="update_notice_v42_notifications">新着バッジとフォロー通知の表示を改善しました。フォローリクエストの承認通知にも対応しました。</string>
+    <string name="update_notice_v42_mentions">投稿画面のメンション追加機能を改善しました。フォロー外のアカウントも検索できるようにしました。</string>
+    <string name="update_notice_v42_visual_improvements">いくつかの表示の改善をしました。</string>
     <string name="settings_storage_cache_title">画像キャッシュ</string>
     <string name="settings_storage_cache_description">読み込んだ画像の一時データを削除します。アカウント・設定・下書きは保持されます。画像は表示時に再取得します。</string>
     <string name="settings_storage_clearing">削除中…</string>
@@ -425,6 +426,7 @@
     <string name="notifications_action_replied">返信しました</string>
     <string name="notifications_action_followed">フォローしました</string>
     <string name="notifications_action_requested_follow">フォローをリクエストしました</string>
+    <string name="notifications_action_follow_request_accepted">フォローリクエストが承認されました</string>
     <string name="notifications_action_new_post">新しい投稿があります</string>
     <string name="notifications_action_edited">投稿を編集しました</string>
     <string name="post_menu_title">投稿メニュー</string>

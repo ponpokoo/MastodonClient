@@ -156,9 +156,10 @@
     <string name="welcome_usage_description">View the usage Q&amp;A on the website below</string>
     <string name="welcome_open_usage">View usage guide</string>
     <string name="update_notice_title">What\'s new in %1$s</string>
-    <string name="update_notice_v41_english_localization">Added English language support. The app now follows your device language between English and Japanese, with layout adjustments for larger text sizes.</string>
-    <string name="update_notice_v41_post_url_resolution">Tapping Mastodon post or Misskey note URLs in posts and link cards now opens them directly in the in-app post detail screen.</string>
-    <string name="update_notice_v41_app_link_opening">On Android 11 and later, web links now prefer opening in matching installed apps before falling back to Custom Tabs or your browser according to your settings.</string>
+    <string name="update_notice_v42_translation">Translate post text from the post menu on supported servers.</string>
+    <string name="update_notice_v42_notifications">Improved unread badges and the display of follow notifications. Added notifications for approved follow requests.</string>
+    <string name="update_notice_v42_mentions">Improved how you add mentions when writing a post. You can now search for accounts you don’t follow.</string>
+    <string name="update_notice_v42_visual_improvements">Made several visual improvements.</string>
     <string name="settings_storage_cache_title">Image cache</string>
     <string name="settings_storage_cache_description">Deletes temporary cached image data. Accounts, settings, and drafts are kept. Images will be downloaded again when viewed.</string>
     <string name="settings_storage_clearing">Clearing…</string>
@@ -436,6 +437,7 @@
     <string name="notifications_action_replied">replied</string>
     <string name="notifications_action_followed">followed you</string>
     <string name="notifications_action_requested_follow">requested to follow you</string>
+    <string name="notifications_action_follow_request_accepted">Your follow request was approved</string>
     <string name="notifications_action_new_post">posted</string>
     <string name="notifications_action_edited">edited a post</string>
     <string name="post_menu_title">Post menu</string>

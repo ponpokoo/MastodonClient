@@ -1,9 +1,15 @@
 package io.github.ponpokoo.mastodonclient
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import io.github.ponpokoo.mastodonclient.domain.model.FilterPresentation
 import io.github.ponpokoo.mastodonclient.domain.model.ServerFilter
@@ -25,6 +31,87 @@ import org.junit.Test
 class NotificationContentDeviceTest {
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun followNotificationShowsFollowSummaryAndOpensFollowerProfile() {
+        val openedAccountId = AtomicReference<String?>(null)
+        val follower = StatusAuthor("follower", "すもが", "${"longname".repeat(5)}@example.social", "")
+        val follow = TimelineNotification("follow-1", "follow", "2026-11-30T00:00:00Z", follower, null)
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(280.dp)) {
+                    NotificationsContent(
+                        state = NotificationsUiState(notifications = listOf(follow), notificationsEndReached = true),
+                        padding = PaddingValues(),
+                        onRefresh = {},
+                        onLoadMore = {},
+                        onStatusClick = {},
+                        onOpenLink = {},
+                        onReply = {},
+                        onBoost = {},
+                        onFavourite = {},
+                        onBookmark = {},
+                        onReact = { _, _ -> },
+                        onAccountClick = openedAccountId::set,
+                        onMediaClick = { _, _ -> },
+                        preferences = AppPreferences(),
+                        listStates = List(3) { rememberLazyListState() },
+                        selectedFilter = NotificationFilter.All,
+                        onSelectFilter = {},
+                        newNoticeMessage = null,
+                        onNewNoticeClick = null,
+                    )
+                }
+            }
+        }
+
+        val summary = appString(R.string.notification_title_follow, follower.displayName)
+        composeRule.onNodeWithTag("notification_actor_avatar", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("@${follower.accountName}", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(summary, useUnmergedTree = true)
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.runOnIdle { assertEquals(follower.id, openedAccountId.get()) }
+    }
+
+    @Test
+    fun followApprovalRemainsVisibleWithALongHandleAndOpensTheApproverProfile() {
+        val openedAccountId = AtomicReference<String?>(null)
+        val approver = StatusAuthor("approver", "Approver", "${"longname".repeat(6)}@example.social", "")
+        val approval = TimelineNotification("approval", "followed", "2026-11-30T00:00:00Z", approver, null)
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(280.dp)) {
+                    NotificationsContent(
+                        state = NotificationsUiState(notifications = listOf(approval), notificationsEndReached = true),
+                        padding = PaddingValues(),
+                        onRefresh = {},
+                        onLoadMore = {},
+                        onStatusClick = {},
+                        onOpenLink = {},
+                        onReply = {},
+                        onBoost = {},
+                        onFavourite = {},
+                        onBookmark = {},
+                        onReact = { _, _ -> },
+                        onAccountClick = openedAccountId::set,
+                        onMediaClick = { _, _ -> },
+                        preferences = AppPreferences(),
+                        listStates = List(3) { rememberLazyListState() },
+                        selectedFilter = NotificationFilter.All,
+                        onSelectFilter = {},
+                        newNoticeMessage = null,
+                        onNewNoticeClick = null,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(appString(R.string.notifications_action_follow_request_accepted))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.runOnIdle { assertEquals(approver.id, openedAccountId.get()) }
+    }
 
     @Test
     fun tappingAnywhereOnQuotedStatusOpensItsDetail() {

@@ -56,11 +56,12 @@ internal const val USAGE_GUIDE_URL = "https://ponpokoo.github.io/nagisa-policy/g
 internal data class AppUpdateNotice(val versionCode: Int, val highlightResources: List<Int>)
 
 internal val appUpdateNotice = AppUpdateNotice(
-    versionCode = 41,
+    versionCode = 42,
     highlightResources = listOf(
-        R.string.update_notice_v41_english_localization,
-        R.string.update_notice_v41_post_url_resolution,
-        R.string.update_notice_v41_app_link_opening,
+        R.string.update_notice_v42_translation,
+        R.string.update_notice_v42_notifications,
+        R.string.update_notice_v42_mentions,
+        R.string.update_notice_v42_visual_improvements,
     ),
 )
 
