@@ -37,6 +37,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
+import io.github.ponpokoo.mastodonclient.feature.status.LocalStatusTranslation
+import io.github.ponpokoo.mastodonclient.feature.status.translationLanguageName
+import io.github.ponpokoo.mastodonclient.feature.status.translationLocale
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
 import io.github.ponpokoo.mastodonclient.feature.common.AppMenuDivider
 import io.github.ponpokoo.mastodonclient.feature.common.toShape
@@ -218,6 +221,18 @@ internal fun SettingsPageContent(
                     ChoiceRow(stringResource(R.string.settings_timeline_thumbnail_size), preferences.timelineDisplay.thumbnailSize, ThumbnailSize.entries) {
                         updateDisplay(preferences.timelineDisplay.copy(thumbnailSize = it))
                     }
+                }
+                item {
+                    val pairs = LocalStatusTranslation.current.pairs
+                    val supported = pairs?.values?.flatten()
+                        ?.mapNotNull { translationLocale(it)?.toLanguageTag() }?.distinct()?.sorted()
+                    val selected = preferences.translationLanguage
+                    ChoiceRow(
+                        stringResource(R.string.settings_translation_language),
+                        selected,
+                        (listOf(null) + (supported ?: listOf("en", "ja")) + listOfNotNull(selected)).distinct(),
+                        choiceLabel = { tag -> translationLanguageName(tag) ?: stringResource(R.string.settings_translation_device) },
+                    ) { tag -> scope.launch { store.setTranslationLanguage(tag) } }
                 }
                 item {
                     SwitchRow(stringResource(R.string.settings_timeline_show_counts), preferences.timelineDisplay.showCounts) {
@@ -593,6 +608,7 @@ private fun <T> ChoiceRow(
     selected: T,
     choices: List<T>,
     disabled: Boolean = false,
+    choiceLabel: @Composable (T) -> String = { it.displayLabel() },
     onSelected: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -602,7 +618,7 @@ private fun <T> ChoiceRow(
     ) {
         Text(label)
         Text(
-            selected.displayLabel(),
+            choiceLabel(selected),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -610,7 +626,7 @@ private fun <T> ChoiceRow(
             choices.forEachIndexed { index, choice ->
                 if (index > 0) AppMenuDivider()
                 AppDropdownMenuItem(
-                    label = choice.displayLabel(),
+                    label = choiceLabel(choice),
                     onClick = { expanded = false; onSelected(choice) },
                     isSelected = choice == selected,
                     trailingIcon = {

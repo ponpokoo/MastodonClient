@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.AlertDialog
@@ -77,14 +78,20 @@ internal fun StatusMenuDialog(
     onReport: () -> Unit,
     moderation: io.github.ponpokoo.mastodonclient.feature.common.AccountModerationMenuState? = null,
     onRetryRelationship: () -> Unit = {},
+    bodyVisible: Boolean = false,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val maxContentHeight = LocalWindowInfo.current.containerDpSize.height * 0.55f
     val relationship = moderation?.takeIf { it.accountId == status.author.id }?.relationship
     val relationshipReady = moderation != null && relationship != null && !moderation.loading && !moderation.busy
-    if (!isOwnStatus && !relationshipReady) {
-        val error = moderation?.takeIf { it.accountId == status.author.id && !it.loading && !it.busy }?.error
+    val error = moderation?.takeIf { it.accountId == status.author.id && !it.loading && !it.busy }?.error
+    val translationUi = LocalStatusTranslation.current
+    val translation = translationUi.entryFor(status)
+    val showOriginal = translation?.result != null && translation.showingTranslation
+    val canTranslate = bodyVisible && translationUi.canTranslate(status)
+    val showTranslationAction = canTranslate || bodyVisible && showOriginal
+    if (!isOwnStatus && !relationshipReady && !showTranslationAction) {
         BackHandler { onDismiss() }
         if (error != null) {
             AlertDialog(
@@ -130,6 +137,21 @@ internal fun StatusMenuDialog(
                         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = color)
                     }
                 }
+                if (showTranslationAction) {
+                    val source = translationLanguageName(status.language)
+                    val translating = translation != null && translation.result == null
+                    val label = when {
+                        showOriginal -> stringResource(R.string.post_show_original)
+                        translating -> stringResource(R.string.post_translating)
+                        source != null -> stringResource(R.string.post_translate_from, source)
+                        else -> stringResource(R.string.post_translate)
+                    }
+                    Action(label, Icons.Outlined.Language, enabled = !translating) {
+                        if (showOriginal) translationUi.showOriginal(translation.key)
+                        else translationUi.translate(status)
+                        onDismiss()
+                    }
+                }
                 Action(stringResource(R.string.post_copy_body), Icons.Outlined.ContentCopy) {
                     val plainText = androidx.core.text.HtmlCompat.fromHtml(
                         status.contentHtml,
@@ -149,6 +171,10 @@ internal fun StatusMenuDialog(
                     Action(stringResource(R.string.action_open_in_browser), Icons.Outlined.Public, action = onOpenBrowser)
                     Action(stringResource(R.string.post_add_to_list), Icons.Outlined.PlaylistAdd, action = onAddToList)
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    if (!relationshipReady && error != null) {
+                        Text(error.resolve(), style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = onRetryRelationship) { Text(stringResource(R.string.action_retry)) }
+                    }
                     if (relationship != null) {
                         when {
                             relationship.following -> Action(stringResource(R.string.tag_unfollow_title), Icons.Outlined.PersonRemove,

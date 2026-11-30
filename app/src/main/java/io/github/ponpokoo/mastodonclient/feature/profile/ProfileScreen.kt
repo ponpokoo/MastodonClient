@@ -97,7 +97,9 @@ internal fun ProfileScreen(
         val editableProfile by viewModel.editableProfile.collectAsStateWithLifecycle()
         DisposableEffect(viewModel) { onDispose { viewModel.dismissProfileEdit() } }
         var initialEditorHandled by rememberSaveable { mutableStateOf(false) }
-        var statusMenu by remember { mutableStateOf<TimelineStatus?>(null) }
+        var statusMenu by remember(io.github.ponpokoo.mastodonclient.feature.common.LocalReadingSettings.current.transientSessionKey) {
+            mutableStateOf<Pair<TimelineStatus, Boolean>?>(null)
+        }
         var statusConfirmation by remember { mutableStateOf<StatusConfirmation?>(null) }
         var statusReport by remember { mutableStateOf<TimelineStatus?>(null) }
         var listStatus by remember { mutableStateOf<TimelineStatus?>(null) }
@@ -195,18 +197,19 @@ internal fun ProfileScreen(
                 onReportProfile = { reportOpen = true },
                 isProfileMuted = moderationMenu.relationship?.muting == true,
                 isProfileBlocked = moderationMenu.relationship?.blocking == true,
-                onMoreClick = {
-                    if (it.author.id != state.currentAccountId) viewModel.loadModerationMenu(it.author.id)
-                    statusMenu = it
+                onMoreClick = { post, bodyVisible ->
+                    if (post.author.id != state.currentAccountId) viewModel.loadModerationMenu(post.author.id)
+                    statusMenu = post to bodyVisible
                 },
                 listStates = listStates,
                 headerListState = headerListState,
             )
         }
 
-        statusMenu?.let { status ->
+        statusMenu?.let { (status, bodyVisible) ->
             StatusMenuDialog(
                 status = status,
+                bodyVisible = bodyVisible,
                 moderation = moderationMenu.takeIf { it.accountId == status.author.id },
                 onRetryRelationship = { viewModel.loadModerationMenu(status.author.id) },
                 isOwnStatus = status.author.id == state.currentAccountId,

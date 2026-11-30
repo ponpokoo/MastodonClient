@@ -53,7 +53,7 @@ class SearchTagStatusMenuDeviceTest {
                 onStatusClick = {}, onOpenLink = {}, onReply = {}, onBoost = {},
                 onQuote = { _, _ -> }, onFavourite = {}, onReact = { _, _ -> },
                 onAccountClick = {}, onMediaClick = { _, _ -> },
-                onMoreClick = { selected = it; menu = it },
+                onMoreClick = { status, _ -> selected = status; menu = status },
                 exploreState = ExploreUiState(tabs = mapOf(ExploreFeed.Posts to ExploreTabState(ExplorePage(statuses = posts)))))
             menu?.let { post -> StatusMenuDialog(post, false, { menu = null }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
                 moderation = AccountModerationMenuState(post.author.id, AccountRelationship())) }

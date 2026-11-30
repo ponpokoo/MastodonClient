@@ -87,6 +87,14 @@ interface MastodonApi {
     @GET("api/v2/instance")
     suspend fun getInstance(): InstanceDto
 
+    @GET("api/v1/instance/translation_languages")
+    suspend fun getTranslationLanguages(): Map<String, List<String>>
+
+    @FormUrlEncoded
+    @POST("api/v1/statuses/{id}/translate")
+    suspend fun translateStatus(@Path("id") id: String, @Field("lang") language: String):
+        io.github.ponpokoo.mastodonclient.data.remote.dto.StatusTranslationDto
+
     @GET("api/v1/instance")
     suspend fun getLegacyInstance(): InstanceDto
 

@@ -985,4 +985,17 @@
 
     <string name="settings_moderation_word_invalid_length">1〜100文字で入力してください</string>
     <string name="settings_moderation_word_already_registered">このワードは登録済みです</string>
+    <string name="settings_translation_language">翻訳先の言語</string>
+    <string name="settings_translation_device">端末の言語に従う</string>
+    <string name="post_translate">翻訳</string>
+    <string name="post_translate_from">%1$sから翻訳</string>
+    <string name="post_translating">翻訳中…</string>
+    <string name="post_show_original">原文を表示</string>
+    <string name="post_translation_attribution">%1$sによる%2$sからの翻訳</string>
+    <string name="post_translation_provider">%1$sによる翻訳</string>
+    <string name="post_translation_source">%1$sからの翻訳</string>
+    <string name="post_translated">翻訳済み</string>
+    <string name="post_translation_unavailable">この投稿を選択中の言語に翻訳できませんでした。</string>
+    <string name="post_translation_rate_limited">翻訳リクエストが多すぎます。しばらくしてからお試しください。</string>
+    <string name="post_translation_failed">投稿を翻訳できませんでした。もう一度お試しください。</string>
 </resources>

@@ -11,6 +11,58 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ServerCapabilitiesRepositoryTest {
+    @Test fun translationFlagSurvivesNodeInfoFailureAndClearsWhenInstanceDisablesIt() = runTest {
+        MockWebServer().use { server ->
+            val settings = UserPreferencesStore(MemoryAuthPreferences())
+            val url = session(server).instanceUrl
+            var now = 1_000L
+            val repo = ServerCapabilitiesRepository(ApiClientFactory(), settings, { now })
+            server.enqueue(MockResponse().setBody("""{"configuration":{"translation":{"enabled":true}}}"""))
+            server.enqueue(MockResponse().setResponseCode(503))
+            val first = repo.get(url)
+            assertEquals(true, first.translationEnabled)
+            assertEquals(EmojiReactionApi.Unknown, first.reactionApi)
+            assertEquals(true, settings.preferences.first().notificationCapabilities[url.trimEnd('/')]?.translationEnabled)
+            now += ServerCapabilitiesRepository.RETRY_MILLIS
+            server.enqueue(MockResponse().setBody("""{"configuration":{"translation":{"enabled":false}}}"""))
+            server.enqueue(MockResponse().setResponseCode(503))
+            assertEquals(false, repo.get(url).translationEnabled)
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test fun languagePairsArePublicCachedAndScopedByServer() = runTest {
+        MockWebServer().use { first -> MockWebServer().use { second ->
+            val repo = ServerCapabilitiesRepository(ApiClientFactory())
+            first.enqueue(MockResponse().setBody("""{"zh":["ja"],"und":["ja"]}"""))
+            second.enqueue(MockResponse().setResponseCode(404))
+            val url = session(first).instanceUrl
+            val expected = mapOf("zh" to listOf("ja"), "und" to listOf("ja"))
+            assertEquals(expected, repo.getTranslationLanguages(url))
+            assertNull(repo.getTranslationLanguages(session(second).instanceUrl))
+            assertEquals(expected, repo.getTranslationLanguages(url.trimEnd('/')))
+            val request = first.takeRequest()
+            assertEquals("/api/v1/instance/translation_languages", request.path)
+            assertNull(request.getHeader("Authorization"))
+            assertEquals(1, first.requestCount)
+        } }
+    }
+
+    @Test fun translatesWithTheActiveServerUserTokenAndExplicitTarget() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"content":"<p>直</p>","language":"ja",
+                "detected_source_language":"zh","provider":"LibreTranslate","poll":null}"""))
+            val result = DefaultTimelineRepository(ApiClientFactory())
+                .translateStatus(session(server), "post-id", "ja").getOrThrow()
+            assertEquals(StatusTranslation("<p>直</p>", "ja", "zh", "LibreTranslate"), result)
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertEquals("/api/v1/statuses/post-id/translate", request.path)
+            assertEquals("lang=ja", request.body.readUtf8())
+            assertEquals("Bearer secret", request.getHeader("Authorization"))
+        }
+    }
+
     @Test fun failedFedibirdRefreshKeepsConfirmationAndPushUntilSuccessfulDisablementCheck() = runTest {
         MockWebServer().use { server ->
             val settings = UserPreferencesStore(MemoryAuthPreferences())

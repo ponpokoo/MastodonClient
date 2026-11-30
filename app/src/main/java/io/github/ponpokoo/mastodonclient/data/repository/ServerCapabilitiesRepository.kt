@@ -30,6 +30,10 @@ class ServerCapabilitiesRepository(
 ) {
     private val mutex = Mutex()
     private val cache = MutableStateFlow<Map<String, NotificationCapabilities>>(emptyMap())
+    private val translationMutex = Mutex()
+    private val translationLanguages = mutableMapOf<String, TranslationLanguagesEntry>()
+
+    private data class TranslationLanguagesEntry(val pairs: Map<String, List<String>>?, val refreshAt: Long)
 
     fun cached(instanceUrl: String): NotificationCapabilities? = cache.value[instanceUrl.toHttpUrl().toString().trimEnd('/')]
 
@@ -39,6 +43,26 @@ class ServerCapabilitiesRepository(
 
     private fun publish(key: String, capabilities: NotificationCapabilities) {
         cache.update { it + (key to capabilities) }
+    }
+
+    suspend fun getTranslationLanguages(instanceUrl: String): Map<String, List<String>>? = translationMutex.withLock {
+        val key = instanceUrl.toHttpUrl().toString().trimEnd('/')
+        val previous = translationLanguages[key]
+        val now = clock()
+        if (previous != null && now < previous.refreshAt) return@withLock previous.pairs
+        val result = withContext(Dispatchers.IO) {
+            runCatchingCancellable { withTimeoutOrNull(timeoutMillis) { clients.create(key).getTranslationLanguages() } }
+        }
+        val pairs = result.getOrNull()
+        val endpointMissing = (result.exceptionOrNull() as? HttpException)?.code() in setOf(404, 405, 501)
+        val entry = when {
+            pairs != null -> TranslationLanguagesEntry(pairs, now + TTL_MILLIS)
+            endpointMissing -> TranslationLanguagesEntry(null, now + TTL_MILLIS)
+            else -> TranslationLanguagesEntry(previous?.pairs, now + RETRY_MILLIS)
+        }
+        currentCoroutineContext().ensureActive()
+        translationLanguages[key] = entry
+        entry.pairs
     }
 
     suspend fun rejectPushAlerts(instanceUrl: String) = mutex.withLock {
@@ -53,31 +77,51 @@ class ServerCapabilitiesRepository(
         val key = instanceUrl.toHttpUrl().toString().trimEnd('/')
         val now = clock()
         fun NotificationCapabilities.fresh(): Boolean = if (retryAtEpochMillis > 0) isRetryPending(now)
-            else reactionApi != EmojiReactionApi.Unknown && checkedAtEpochMillis > 0 && now - checkedAtEpochMillis in 0 until TTL_MILLIS
+            else reactionApi != EmojiReactionApi.Unknown && checkedAtEpochMillis > 0 &&
+                now - checkedAtEpochMillis in 0 until (if (translationEnabled == null) RETRY_MILLIS else TTL_MILLIS)
         val memory = cache.value[key]
         memory?.takeIf { it.fresh() }?.let { return@withLock it }
         val stored = runCatchingCancellable { preferences?.preferences?.first()?.notificationCapabilities?.get(key) }.getOrNull()
         stored?.takeIf { it.fresh() }?.let { publish(key, it); return@withLock it }
         val previous = memory?.takeIf { it.reactionApi != EmojiReactionApi.Unknown }
             ?: stored?.takeIf { it.reactionApi != EmojiReactionApi.Unknown }
-        val result = withContext(Dispatchers.IO) { withTimeoutOrNull(timeoutMillis) { discover(key, previous?.reactionApi) } }
-            ?: NotificationCapabilities()
+        val lastTranslation = memory?.translationEnabled ?: stored?.translationEnabled
+        var confirmedTranslation: Boolean? = null
+        var instanceReceived = false
+        val result = withContext(Dispatchers.IO) {
+            withTimeoutOrNull(timeoutMillis) {
+                discover(key, previous?.reactionApi) { enabled ->
+                    instanceReceived = true
+                    confirmedTranslation = enabled
+                }
+            }
+        } ?: NotificationCapabilities()
         currentCoroutineContext().ensureActive()
+        val translationEnabled = confirmedTranslation ?: if (instanceReceived &&
+            (lastTranslation != null || result.reactionApi != EmojiReactionApi.Unknown)) false else lastTranslation
         if (result.reactionApi == EmojiReactionApi.Unknown) {
             // Preserve the last confirmed API, filters and Push decisions across failures.
             // Retry scheduling is memory-only; restart still revalidates the expired record.
             val fallback = (previous ?: result.copy(checkedAtEpochMillis = clock()))
-                .copy(retryAtEpochMillis = clock() + RETRY_MILLIS)
+                .copy(retryAtEpochMillis = clock() + RETRY_MILLIS,
+                    translationEnabled = translationEnabled)
+            if (translationEnabled != lastTranslation) {
+                runCatchingCancellable { preferences?.saveNotificationCapabilities(key, fallback) }
+            }
             publish(key, fallback)
             return@withLock fallback
         }
-        val checked = result.copy(checkedAtEpochMillis = clock())
+        val checked = result.copy(checkedAtEpochMillis = clock(), translationEnabled = translationEnabled)
         runCatchingCancellable { preferences?.saveNotificationCapabilities(key, checked) }
         publish(key, checked)
         checked
     }
 
-    private suspend fun discover(url: String, previousApi: EmojiReactionApi?): NotificationCapabilities {
+    private suspend fun discover(
+        url: String,
+        previousApi: EmojiReactionApi?,
+        onInstanceReceived: (Boolean?) -> Unit,
+    ): NotificationCapabilities {
         val api = clients.create(url)
         val instance = runCatchingCancellable {
             try { api.getInstance() } catch (error: HttpException) {
@@ -85,6 +129,7 @@ class ServerCapabilitiesRepository(
                 api.getLegacyInstance()
             }
         }.getOrNull()
+        instance?.let { onInstanceReceived(it.configuration?.translation?.enabled) }
         // NodeInfo cannot disprove a previously confirmed Fedibird contract when
         // the Instance API itself failed. Keep it until that API can be checked.
         if (instance == null && previousApi == EmojiReactionApi.Fedibird) return NotificationCapabilities()

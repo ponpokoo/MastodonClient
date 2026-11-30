@@ -193,7 +193,7 @@ class ProfileScrollOwnershipDeviceTest {
                                 padding = PaddingValues(), listState = posts, onRefresh = {}, onRetry = {}, onLoadMore = {},
                                 onStatusClick = {}, onAccountClick = {}, onMediaClick = { _, _ -> }, onOpenLink = {},
                                 onReply = {}, onBoost = {}, onQuote = { _, _ -> }, onFavourite = {}, onBookmark = {},
-                                onReact = { _, _ -> }, onVotePoll = { _, _ -> }, onMoreClick = {}, onUnavailableAction = {},
+                                onReact = { _, _ -> }, onVotePoll = { _, _ -> }, onMoreClick = { _, _ -> }, onUnavailableAction = {},
                                 preferences = AppPreferences(),
                             )
                         } else {

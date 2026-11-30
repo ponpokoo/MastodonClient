@@ -32,11 +32,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.net.toUri
+import androidx.core.app.LocaleManagerCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +59,11 @@ import io.github.ponpokoo.mastodonclient.feature.login.LoginViewModel
 import io.github.ponpokoo.mastodonclient.feature.timeline.HomeTimelineScreen
 import io.github.ponpokoo.mastodonclient.feature.status.LocalReactionListOpener
 import io.github.ponpokoo.mastodonclient.feature.status.LocalFavouriteListOpener
+import io.github.ponpokoo.mastodonclient.feature.status.LocalStatusTranslation
+import io.github.ponpokoo.mastodonclient.feature.status.StatusTranslationUi
+import io.github.ponpokoo.mastodonclient.feature.status.StatusTranslationViewModel
+import io.github.ponpokoo.mastodonclient.feature.status.TranslationTarget
+import io.github.ponpokoo.mastodonclient.feature.status.translationFailureMessage
 import io.github.ponpokoo.mastodonclient.feature.main.MainSessionViewModel
 import io.github.ponpokoo.mastodonclient.feature.common.ScreenViewModelFactory
 import io.github.ponpokoo.mastodonclient.feature.common.StatusInteractionsViewModel
@@ -318,6 +325,44 @@ fun AppNavigation(
         postLinks?.cancelLookup()
     }
     val appPreferences by preferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
+    val translationModel = timelineEntry?.let { entry ->
+        viewModel<StatusTranslationViewModel>(viewModelStoreOwner = entry, factory = ScreenViewModelFactory {
+            StatusTranslationViewModel(timelineRepository, requireNotNull(mainSessionModel).browsing)
+        })
+    }
+    val translationState = translationModel?.state?.collectAsStateWithLifecycle()?.value
+    val translationContext = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val deviceLanguage = remember(translationContext, configuration) {
+        LocaleManagerCompat.getSystemLocales(translationContext)[0]?.toLanguageTag()
+    }
+    val savedTranslationLanguage = appPreferences.translationLanguage
+    val translationTarget = (savedTranslationLanguage ?: deviceLanguage)?.let {
+        TranslationTarget(it, followsDevice = savedTranslationLanguage == null)
+    }
+    LaunchedEffect(translationModel, translationTarget) { translationModel?.setTarget(translationTarget) }
+    LaunchedEffect(translationModel, mediaSnapshot, translationContext) {
+        translationModel?.errors?.collect { (snapshot, failure) ->
+            if (snapshot == mediaSnapshot) Toast.makeText(
+                translationContext, translationFailureMessage(failure), Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+    val translationPairs = capabilitiesState?.takeIf { it.snapshot == mediaSnapshot && serverCapabilities.translationEnabled == true }
+        ?.translationLanguagePairs
+    val translationUi = remember(translationModel, translationState, mediaSnapshot, serverCapabilities.translationEnabled,
+        translationTarget, translationPairs) {
+        val snapshot = mediaSnapshot
+        val model = translationModel
+        val target = translationTarget
+        if (snapshot?.account != null && model != null && target != null && serverCapabilities.translationEnabled == true) {
+            StatusTranslationUi(target, translationPairs,
+                translationState?.takeIf { it.snapshot == snapshot }?.entries.orEmpty(),
+                translate = { model.translate(snapshot, it, target, translationPairs) },
+                showOriginal = { model.showOriginal(snapshot, it) },
+            )
+        } else StatusTranslationUi()
+    }
     val incomingShare by IncomingShareBus.share.collectAsStateWithLifecycle()
     val composerModels = remember { mutableMapOf<String, ComposePostViewModel>() }
     LaunchedEffect(incomingShare, startupRoute, currentBackStackEntry?.destination?.route) {
@@ -386,6 +431,7 @@ fun AppNavigation(
     MediaTransitionHost(mediaMotion, mediaSessionKey, currentBackStackEntry?.id,
         sessionReady = (mediaSnapshot?.generation ?: 0) > 0 || currentBackStackEntry?.destination?.hasRoute<Route.Login>() == true) {
     CompositionLocalProvider(
+        LocalStatusTranslation provides translationUi,
         io.github.ponpokoo.mastodonclient.feature.common.LocalServerCapabilities provides serverCapabilities,
         io.github.ponpokoo.mastodonclient.feature.common.LocalReadingSettings provides
             io.github.ponpokoo.mastodonclient.feature.common.ReadingSettings(

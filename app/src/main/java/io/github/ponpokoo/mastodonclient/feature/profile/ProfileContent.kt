@@ -91,7 +91,7 @@ internal fun ProfileContent(
     onBookmark: ((TimelineStatus) -> Unit)? = null,
     onReact: (TimelineStatus, String?) -> Unit,
     onVotePoll: ((TimelineStatus, Set<Int>) -> Unit)? = null,
-    onMoreClick: (TimelineStatus) -> Unit = {},
+    onMoreClick: (TimelineStatus, Boolean) -> Unit = { _, _ -> },
     onAccountClick: (String) -> Unit,
     onMediaClick: (List<MediaAttachment>, Int) -> Unit,
     preferences: AppPreferences = AppPreferences(),

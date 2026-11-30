@@ -15,6 +15,38 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServerCapabilitiesViewModelTest : ScreenViewModelTestBase() {
+    @Test fun pendingTranslationLanguagesDoNotDelayReactionsOrLeakAcrossServers() = runTest(dispatcher) {
+        val languages = CompletableDeferred<Map<String, List<String>>>()
+        val calls = mutableListOf<String>()
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getServerCapabilities(session: AccountSession) =
+                Result.success(ServerCapabilities(reactionApi = EmojiReactionApi.Fedibird,
+                    translationEnabled = session == testAccount))
+
+            override suspend fun getTranslationLanguages(session: AccountSession): Map<String, List<String>> {
+                calls += session.instanceUrl
+                return withContext(NonCancellable) { languages.await() }
+            }
+        }
+        val browsing = BrowsingSession().apply { activate(testAccount) }
+        val model = own(ServerCapabilitiesViewModel(repository, browsing))
+        runCurrent()
+        assertEquals(listOf(testAccount.instanceUrl), calls)
+        assertTrue(model.state.value.capabilities.supportsReactionActions)
+        assertEquals(true, model.state.value.capabilities.translationEnabled)
+        assertNull(model.state.value.translationLanguagePairs)
+
+        browsing.activate(secondAccount)
+        runCurrent()
+        languages.complete(mapOf("zh" to listOf("ja")))
+        advanceUntilIdle()
+        assertEquals(browsing.snapshot.value, model.state.value.snapshot)
+        assertTrue(model.state.value.capabilities.supportsReactionActions)
+        assertEquals(false, model.state.value.capabilities.translationEnabled)
+        assertNull(model.state.value.translationLanguagePairs)
+        assertEquals(listOf(testAccount.instanceUrl), calls)
+    }
+
     @Test fun liveCacheUpdatesReachStatusActionsProfileHistoryAndNotifications() = runTest(dispatcher) {
         val capabilities = MutableStateFlow(ServerCapabilities(reactionApi = EmojiReactionApi.Fedibird, supportsEmojiReactions = true))
         val repository = object : ScreenRepositoryFake() {

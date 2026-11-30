@@ -41,7 +41,7 @@ class NotificationGroupingDeviceTest {
                 state = NotificationsUiState(notifications = events, isInitialPageLoaded = true, notificationsEndReached = true),
                 padding = PaddingValues(), onRefresh = {}, onLoadMore = {}, onStatusClick = openedPost::set,
                 onOpenLink = {}, onReply = {}, onBoost = {}, onFavourite = {}, onBookmark = {}, onReact = { _, _ -> },
-                onMoreClick = openedMenu::set, onAccountClick = openedAccount::set, onMediaClick = { _, _ -> },
+                onMoreClick = { status, _ -> openedMenu.set(status) }, onAccountClick = openedAccount::set, onMediaClick = { _, _ -> },
                 preferences = AppPreferences(groupNotifications = grouped.value), listStates = List(3) { rememberLazyListState() },
                 selectedFilter = NotificationCategory.All, onSelectFilter = {}, newNoticeMessage = null, onNewNoticeClick = null,
             )

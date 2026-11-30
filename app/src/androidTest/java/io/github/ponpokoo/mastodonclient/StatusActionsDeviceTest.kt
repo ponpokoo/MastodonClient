@@ -25,7 +25,7 @@ class StatusActionsDeviceTest {
                 SocialStatus(
                     status = post(), actions = StatusActions(),
                     onStatusClick = {}, onOpenLink = {}, onAccountClick = {}, onMediaClick = { _, _ -> },
-                    onMoreClick = {}, preferences = preferences,
+                    onMoreClick = { _, _ -> }, preferences = preferences,
                 )
             }
         } }

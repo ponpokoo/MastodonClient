@@ -88,7 +88,7 @@ internal fun SearchContent(
     onVotePoll: ((TimelineStatus, Set<Int>) -> Unit)? = null,
     onAccountClick: (String) -> Unit,
     onMediaClick: (List<MediaAttachment>, Int) -> Unit,
-    onMoreClick: (TimelineStatus) -> Unit,
+    onMoreClick: (TimelineStatus, Boolean) -> Unit,
     preferences: AppPreferences = AppPreferences(),
     isVisible: Boolean = true,
     exploreState: io.github.ponpokoo.mastodonclient.feature.search.ExploreUiState = io.github.ponpokoo.mastodonclient.feature.search.ExploreUiState(),

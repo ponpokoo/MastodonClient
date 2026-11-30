@@ -676,6 +676,17 @@ class DefaultTimelineRepository(
 
     override fun observeServerCapabilities(session: AccountSession) = capabilitiesRepository.observe(session.instanceUrl)
 
+    override suspend fun getTranslationLanguages(session: AccountSession): Map<String, List<String>>? =
+        capabilitiesRepository.getTranslationLanguages(session.instanceUrl)
+
+    override suspend fun translateStatus(session: AccountSession, statusId: String, language: String) = requestResult {
+        val translated = apiClientFactory.create(session.instanceUrl, session.accessToken).translateStatus(statusId, language)
+        require(translated.content.isNotBlank()) { "Empty translation" }
+        io.github.ponpokoo.mastodonclient.domain.model.StatusTranslation(
+            translated.content, translated.language, translated.detectedSourceLanguage, translated.provider,
+        )
+    }
+
     override suspend fun getNotificationPage(
         session: AccountSession, category: NotificationCategory, maxId: String?, limit: Int, supportsTypeFiltering: Boolean,
     ): Result<NotificationPage> = requestResult {
@@ -1264,6 +1275,7 @@ internal fun StatusDto.toDomain(): TimelineStatus {
         author = displayed.account.toDomain(),
         boostedBy = account.takeIf { reblog != null }?.toDomain(),
         contentHtml = displayed.content,
+        language = displayed.language,
         customEmojis = displayed.emojis.associate { it.shortcode to it.url },
         mentions = displayed.mentions.map { io.github.ponpokoo.mastodonclient.domain.model.StatusMention(it.id, it.acct, it.url) },
         quoteApproval = displayed.quoteApproval?.currentUser,

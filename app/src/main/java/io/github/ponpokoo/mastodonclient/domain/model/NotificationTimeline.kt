@@ -31,6 +31,7 @@ data class NotificationCapabilities(
     val pushAlerts: Set<String>? = null,
     // A failed refresh does not change the durable confirmation time or capabilities.
     @kotlinx.serialization.Transient val retryAtEpochMillis: Long = 0,
+    val translationEnabled: Boolean? = null,
 ) {
     // Only the Fedibird contract currently has implemented write/account-list APIs.
     val supportsReactionActions: Boolean get() = reactionApi == EmojiReactionApi.Fedibird

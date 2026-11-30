@@ -32,7 +32,7 @@ internal fun SocialStatus(
     onAccountClick: (String) -> Unit,
     onMediaClick: (List<MediaAttachment>, Int) -> Unit,
     preferences: StatusDisplayPreferences,
-    onMoreClick: (TimelineStatus) -> Unit,
+    onMoreClick: (TimelineStatus, Boolean) -> Unit,
     isPinned: Boolean = false,
 ) {
     if (isPinned) {

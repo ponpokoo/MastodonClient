@@ -106,6 +106,7 @@ data class AppPreferences(
     val wordMutes: Map<String, List<String>> = emptyMap(),
     val serverSettings: Map<String, io.github.ponpokoo.mastodonclient.domain.model.ServerAccountSettings> = emptyMap(),
     val notificationCapabilities: Map<String, io.github.ponpokoo.mastodonclient.domain.model.NotificationCapabilities> = emptyMap(),
+    val translationLanguage: String? = null,
 ) {
     fun forAccount(sessionId: String?) = sessionId?.let(accountPreferences::get) ?: AccountPreferences()
 
@@ -169,6 +170,8 @@ class UserPreferencesStore(
     }
 
     val openLinksInApp: Flow<Boolean> = preferences.map { it.openLinksInApp }
+
+    suspend fun setTranslationLanguage(language: String?) = update { it.copy(translationLanguage = language) }
 
     override val fabPosition: Flow<FabPosition?> = preferences.map { it.fabPosition?.normalized() }
 

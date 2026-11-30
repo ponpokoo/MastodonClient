@@ -57,7 +57,7 @@ class HomeReactionPickerDeviceTest {
                             onAccountClick = {}, onMediaClick = { _, _ -> }, onOpenLink = {},
                             onReply = {}, onBoost = {}, onQuote = { _, _ -> }, onFavourite = {},
                             onBookmark = {}, onReact = { _, emoji -> selection = emoji },
-                            onVotePoll = { _, _ -> }, onMoreClick = {}, onUnavailableAction = {},
+                            onVotePoll = { _, _ -> }, onMoreClick = { _, _ -> }, onUnavailableAction = {},
                             preferences = AppPreferences(),
                         )
                     } else {

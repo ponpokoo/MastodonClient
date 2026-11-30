@@ -33,6 +33,7 @@ data class TimelineStatus(
     val inReplyToId: String? = null,
     val inReplyToAccountId: String? = null,
     val filtered: List<StatusFilterResult>? = null,
+    val language: String? = null,
     @kotlinx.serialization.Transient val filterDisplay: FilterPresentation = FilterPresentation(),
     @kotlinx.serialization.Transient val filterScope: String = "",
 )

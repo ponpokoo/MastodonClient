@@ -65,7 +65,7 @@ fun SavedTimelinesScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val snackbarHostState = remember(state.sessionKey) { SnackbarHostState() }
-    var menuStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
+    var menuStatus by remember(state.sessionKey) { mutableStateOf<Pair<TimelineStatus, Boolean>?>(null) }
     var confirmation by remember(state.sessionKey) { mutableStateOf<StatusConfirmation?>(null) }
     var reportStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
     var listStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
@@ -160,9 +160,9 @@ fun SavedTimelinesScreen(
                                     onMediaClick = onMediaClick,
                                     onOpenLink = onOpenLink,
                                     actions = statusActions,
-                                    onMoreClick = {
-                                        if (it.author.id != currentAccountId) actionsViewModel.loadModerationMenu(it.author.id)
-                                        menuStatus = it
+                                    onMoreClick = { post, bodyVisible ->
+                                        if (post.author.id != currentAccountId) actionsViewModel.loadModerationMenu(post.author.id)
+                                        menuStatus = post to bodyVisible
                                     },
                                     preferences = displayPreferences,
                                 )
@@ -201,9 +201,10 @@ fun SavedTimelinesScreen(
             },
         )
     }
-    menuStatus?.let { status ->
+    menuStatus?.let { (status, bodyVisible) ->
         StatusMenuDialog(
             status = status,
+            bodyVisible = bodyVisible,
             moderation = moderationMenu.takeIf { it.accountId == status.author.id },
             onRetryRelationship = { actionsViewModel.loadModerationMenu(status.author.id) },
             isOwnStatus = status.author.id == currentAccountId,

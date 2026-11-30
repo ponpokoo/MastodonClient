@@ -26,7 +26,11 @@ data class InstanceConfigurationDto(
     val polls: PollConfigurationDto? = null,
     @SerialName("media_attachments") val mediaAttachments: MediaConfigurationDto? = null,
     val urls: InstanceUrlsDto? = null,
+    val translation: TranslationConfigurationDto? = null,
 )
+
+@Serializable
+data class TranslationConfigurationDto(val enabled: Boolean? = null)
 
 @Serializable
 data class VapidConfigurationDto(

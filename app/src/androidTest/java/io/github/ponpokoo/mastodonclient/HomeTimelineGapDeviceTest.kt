@@ -44,7 +44,7 @@ class HomeTimelineGapDeviceTest {
                 state.value = state.value.copy(statuses = refreshed.statuses, homeIndex = refreshed.homeIndex)
             }, onRetry = {}, onLoadMore = {}, onStatusClick = {}, onAccountClick = {}, onMediaClick = { _, _ -> },
                 onOpenLink = {}, onReply = {}, onBoost = {}, onQuote = { _, _ -> }, onFavourite = {},
-                onBookmark = {}, onReact = { _, _ -> }, onVotePoll = { _, _ -> }, onMoreClick = {},
+                onBookmark = {}, onReact = { _, _ -> }, onVotePoll = { _, _ -> }, onMoreClick = { _, _ -> },
                 onUnavailableAction = {}, preferences = AppPreferences(keepPositionOnPullRefresh = true))
         } }
         rule.onNodeWithTag("timeline_list").performTouchInput { swipeDown() }
@@ -65,7 +65,7 @@ class HomeTimelineGapDeviceTest {
             TimelineContent(state.value, PaddingValues(), list, onRefresh = {}, onRetry = {},
                 onLoadMore = {}, onStatusClick = {}, onAccountClick = {}, onMediaClick = { _, _ -> },
                 onOpenLink = {}, onReply = {}, onBoost = {}, onQuote = { _, _ -> }, onFavourite = {},
-                onBookmark = {}, onReact = { _, _ -> }, onVotePoll = { _, _ -> }, onMoreClick = {},
+                onBookmark = {}, onReact = { _, _ -> }, onVotePoll = { _, _ -> }, onMoreClick = { _, _ -> },
                 onUnavailableAction = {}, preferences = AppPreferences(keepPositionOnPullRefresh = true), onLoadGap = { id ->
                     taps++
                     window = window.fillHomeGap(window.homeIndex().gaps.single { it.beforeId == id }, page("middle", "old"))

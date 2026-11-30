@@ -46,7 +46,7 @@ class ProcessingIndicatorsDeviceTest {
             TimelineContent(state.value, PaddingValues(), rememberLazyListState(), onRefresh = {}, onRetry = {},
                 onLoadMore = {}, onStatusClick = {}, onAccountClick = {}, onMediaClick = { _, _ -> },
                 onOpenLink = {}, onReply = {}, onBoost = {}, onQuote = { _, _ -> }, onFavourite = {},
-                onBookmark = {}, onReact = { _, _ -> }, onVotePoll = { _, _ -> }, onMoreClick = {},
+                onBookmark = {}, onReact = { _, _ -> }, onVotePoll = { _, _ -> }, onMoreClick = { _, _ -> },
                 onUnavailableAction = {}, preferences = AppPreferences())
         } }
         for (feed in TimelineFeed.entries) {
@@ -76,7 +76,7 @@ class ProcessingIndicatorsDeviceTest {
             SearchContent(state.value, PaddingValues(), onQueryChanged = {}, onSearch = {}, onEnterSearch = {},
                 onBack = {}, onClear = {}, onSelectTarget = {}, onLoadMore = {}, onRetry = {},
                 onStatusClick = {}, onOpenLink = {}, onReply = {}, onBoost = {}, onQuote = { _, _ -> },
-                onFavourite = {}, onReact = { _, _ -> }, onAccountClick = {}, onMediaClick = { _, _ -> }, onMoreClick = {})
+                onFavourite = {}, onReact = { _, _ -> }, onAccountClick = {}, onMediaClick = { _, _ -> }, onMoreClick = { _, _ -> })
         } }
         rule.onAllNodes(progress).assertCountEquals(1)
         rule.runOnIdle { state.value = state.value.copy(isSearchActive = false, tabs = emptyMap()) }

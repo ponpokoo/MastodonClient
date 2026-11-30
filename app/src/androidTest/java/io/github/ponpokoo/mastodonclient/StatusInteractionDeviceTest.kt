@@ -130,7 +130,7 @@ class StatusInteractionDeviceTest {
                             status = status().copy(visibility = visibility.value,
                                 author = status().author.copy(displayName = "長い表示名を持つテストユーザー", accountName = "long-account-name@example.test")),
                             onStatusClick = null,
-                            onMoreClick = { menus++ },
+                            onMoreClick = { _, _ -> menus++ },
                             onUnavailableAction = {},
                         )
                     }

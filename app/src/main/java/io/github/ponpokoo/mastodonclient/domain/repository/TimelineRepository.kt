@@ -160,6 +160,12 @@ interface TimelineRepository : ServerAccountSettingsRepository {
 
     fun observeServerCapabilities(session: AccountSession): Flow<NotificationCapabilities> = emptyFlow()
 
+    suspend fun getTranslationLanguages(session: AccountSession): Map<String, List<String>>? = null
+
+    suspend fun translateStatus(session: AccountSession, statusId: String, language: String):
+        Result<io.github.ponpokoo.mastodonclient.domain.model.StatusTranslation> =
+        Result.failure(UnsupportedOperationException())
+
     suspend fun getNotificationPage(
         session: AccountSession,
         category: NotificationCategory,

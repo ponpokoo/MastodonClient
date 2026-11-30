@@ -142,7 +142,7 @@ internal fun NotificationsContent(
     onBookmark: (TimelineStatus) -> Unit,
     onReact: (TimelineStatus, String?) -> Unit,
     onVotePoll: ((TimelineStatus, Set<Int>) -> Unit)? = null,
-    onMoreClick: (TimelineStatus) -> Unit = {},
+    onMoreClick: (TimelineStatus, Boolean) -> Unit = { _, _ -> },
     onAccountClick: (String) -> Unit,
     onMediaClick: (List<MediaAttachment>, Int) -> Unit,
     preferences: AppPreferences,
@@ -520,7 +520,7 @@ private fun NotificationHeader(
 private fun NotificationStatusQuote(
     status: TimelineStatus,
     onStatusClick: (String) -> Unit,
-    onMoreClick: (TimelineStatus) -> Unit,
+    onMoreClick: (TimelineStatus, Boolean) -> Unit,
     preferences: io.github.ponpokoo.mastodonclient.core.preferences.TimelineDisplayPreferences,
 ) {
     if (status.filterDisplay.hidden) return
@@ -562,7 +562,7 @@ private fun NotificationStatusQuote(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 IconButton(
-                    onClick = { onMoreClick(status) },
+                    onClick = { onMoreClick(status, false) },
                     modifier = Modifier.size(30.dp),
                 ) {
                     Icon(

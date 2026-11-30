@@ -1025,4 +1025,17 @@
 
     <string name="settings_moderation_word_invalid_length">Enter between 1 and 100 characters</string>
     <string name="settings_moderation_word_already_registered">This word is already muted</string>
+    <string name="settings_translation_language">Translate to</string>
+    <string name="settings_translation_device">Follow device language</string>
+    <string name="post_translate">Translate</string>
+    <string name="post_translate_from">Translate from %1$s</string>
+    <string name="post_translating">Translating…</string>
+    <string name="post_show_original">Show original</string>
+    <string name="post_translation_attribution">Translated from %2$s by %1$s</string>
+    <string name="post_translation_provider">Translated by %1$s</string>
+    <string name="post_translation_source">Translated from %1$s</string>
+    <string name="post_translated">Translated</string>
+    <string name="post_translation_unavailable">This post could not be translated into the selected language.</string>
+    <string name="post_translation_rate_limited">Too many translation requests. Try again later.</string>
+    <string name="post_translation_failed">Could not translate this post. Try again.</string>
 </resources>

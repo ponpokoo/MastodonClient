@@ -85,13 +85,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.LocaleManagerCompat
 import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
@@ -130,7 +133,7 @@ internal fun StatusCard(
     onOpenLink: (String) -> Unit = {},
     actions: StatusActions = StatusActions(),
     onReactionLongPress: ((EmojiReaction) -> Unit)? = null,
-    onMoreClick: ((TimelineStatus) -> Unit)? = null,
+    onMoreClick: ((TimelineStatus, Boolean) -> Unit)? = null,
     onUnavailableAction: (String) -> Unit,
     preferences: StatusDisplayPreferences = StatusDisplayPreferences(),
     fullWidthContent: Boolean = false,
@@ -154,6 +157,7 @@ internal fun StatusCard(
     if (status.filterDisplay.hidden) return
     var filterRevealed by rememberSaveable(status.filterScope, status.statusId, status.filterDisplay.warnings) { mutableStateOf(false) }
     val filterContentVisible = status.filterDisplay.warnings.isEmpty() || filterRevealed
+    val translationUi = LocalStatusTranslation.current
     val reading = LocalReadingSettings.current
     // An untouched card follows local preferences; a manual choice survives setting changes.
     var contentOverride by rememberSaveable(reading.accountKey, status.filterScope, status.statusId, status.spoilerText) { mutableStateOf<Boolean?>(null) }
@@ -265,7 +269,7 @@ internal fun StatusCard(
             }
             if (onMoreClick != null) {
                 IconButton(
-                    onClick = { onMoreClick(status) },
+                    onClick = { onMoreClick(status, filterContentVisible && contentExpanded) },
                     modifier = Modifier.size(48.dp).offset(x = headerEdgeShift),
                 ) {
                     Icon(
@@ -320,15 +324,25 @@ internal fun StatusCard(
             }
             val bodyContent: @Composable () -> Unit = {
                 if (status.contentHtml.isNotBlank()) {
+                    val translation = translationUi.entryFor(status)?.takeIf { it.showingTranslation && it.result != null }
+                    val contentHtml = translation?.result?.contentHtml ?: status.contentHtml
+                    val bodyLanguage = translation?.let {
+                        translationLocale(it.result?.language)?.toLanguageTag() ?: it.requestedLanguage
+                    } ?: status.language
+                    val configuration = LocalConfiguration.current
+                    val bodyLocales = remember(context, configuration, bodyLanguage) {
+                        statusBodyLocales(bodyLanguage, LocaleManagerCompat.getSystemLocales(context).toLanguageTags())
+                    }
                     val body: @Composable (Int, ((TextLayoutResult) -> Unit)?) -> Unit = { maxLines, onLayout ->
                         StatusContentText(
-                            contentHtml = status.contentHtml,
+                            contentHtml = contentHtml,
                             customEmojis = status.customEmojis,
                             modifier = Modifier.padding(top = if (status.spoilerText.isBlank()) 4.dp else 0.dp),
                             emojiHeight = 24.dp,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = displayPreferences.fontSize.spValue(),
                                 lineHeight = displayPreferences.lineHeightSp().sp,
+                                localeList = bodyLocales,
                             ),
                             onLinkClick = { link ->
                                 val accountId = status.mentionedAccountIdFor(link)
@@ -342,16 +356,19 @@ internal fun StatusCard(
                         )
                     }
                     if (collapseLongContent && status.spoilerText.isBlank()) {
-                        key(reading.transientSessionKey, status.filterScope, status.timelineId, status.statusId, status.contentHtml) {
+                        key(reading.transientSessionKey, status.filterScope, status.timelineId, status.statusId, contentHtml) {
                             CollapsibleStatusBody(
                                 accountKey = reading.transientSessionKey,
                                 filterScope = status.filterScope,
                                 timelineId = status.timelineId,
                                 statusId = status.statusId,
-                                contentHtml = status.contentHtml,
+                                contentHtml = contentHtml,
                             ) { maxLines, onLayout -> body(maxLines, onLayout) }
                         }
                     } else body(Int.MAX_VALUE, null)
+                    if (translation != null) {
+                        StatusTranslationFooter(translation) { translationUi.showOriginal(translation.key) }
+                    }
                 }
                 status.poll?.let { poll ->
                     Spacer(Modifier.height(8.dp))
@@ -523,6 +540,14 @@ internal fun StatusCard(
             },
         )
     }
+}
+
+private fun statusBodyLocales(language: String?, systemLanguageTags: String): LocaleList {
+    val postLocale = translationLocale(language)
+    val tags = (listOfNotNull(postLocale?.toLanguageTag()) + systemLanguageTags.split(','))
+        .filter(String::isNotEmpty)
+        .distinct()
+    return if (tags.isEmpty()) LocaleList.current else LocaleList(tags.joinToString(","))
 }
 
 @OptIn(ExperimentalLayoutApi::class)

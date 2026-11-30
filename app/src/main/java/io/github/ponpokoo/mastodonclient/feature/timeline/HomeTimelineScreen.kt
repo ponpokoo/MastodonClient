@@ -275,10 +275,12 @@ fun HomeTimelineScreen(
     var observedTimelineSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var observedTimelineFeed by rememberSaveable { mutableStateOf<String?>(null) }
     var notificationFilter by rememberSaveable { mutableStateOf(NotificationFilter.All) }
-    var menuStatus by remember(mainState.session?.sessionId) { mutableStateOf<TimelineStatus?>(null) }
-    val openStatusMenu: (TimelineStatus) -> Unit = {
-        if (it.author.id != mainState.session?.accountId) actionsViewModel.loadModerationMenu(it.author.id)
-        menuStatus = it
+    var menuStatus by remember(LocalReadingSettings.current.transientSessionKey, mainState.session?.sessionId) {
+        mutableStateOf<Pair<TimelineStatus, Boolean>?>(null)
+    }
+    val openStatusMenu: (TimelineStatus, Boolean) -> Unit = { post, bodyVisible ->
+        if (post.author.id != mainState.session?.accountId) actionsViewModel.loadModerationMenu(post.author.id)
+        menuStatus = post to bodyVisible
     }
     var confirmation by remember(mainState.session?.sessionId) { mutableStateOf<StatusConfirmation?>(null) }
     var reportStatus by remember(mainState.session?.sessionId) { mutableStateOf<TimelineStatus?>(null) }
@@ -874,9 +876,10 @@ fun HomeTimelineScreen(
     }
 
 
-    menuStatus?.let { status ->
+    menuStatus?.let { (status, bodyVisible) ->
         StatusMenuDialog(
             status = status,
+            bodyVisible = bodyVisible,
             moderation = moderationMenu.takeIf { it.accountId == status.author.id },
             onRetryRelationship = { actionsViewModel.loadModerationMenu(status.author.id) },
             isOwnStatus = status.author.id == mainState.session?.accountId,
@@ -1186,7 +1189,7 @@ internal fun TimelineContent(
     onBookmark: (TimelineStatus) -> Unit,
     onReact: (TimelineStatus, String?) -> Unit,
     onVotePoll: (TimelineStatus, Set<Int>) -> Unit,
-    onMoreClick: (TimelineStatus) -> Unit,
+    onMoreClick: (TimelineStatus, Boolean) -> Unit,
     onUnavailableAction: (String) -> Unit,
     preferences: AppPreferences,
     modifier: Modifier = Modifier,

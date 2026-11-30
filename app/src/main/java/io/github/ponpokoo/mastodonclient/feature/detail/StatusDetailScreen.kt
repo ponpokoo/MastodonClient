@@ -165,7 +165,7 @@ fun StatusDetailScreen(
     val resources = LocalResources.current
     val refreshingConversation = stringResource(R.string.post_detail_refreshing)
     val snackbarHostState = remember { SnackbarHostState() }
-    var menuStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
+    var menuStatus by remember(state.sessionKey) { mutableStateOf<Pair<TimelineStatus, Boolean>?>(null) }
     var confirmation by remember(state.sessionKey) { mutableStateOf<StatusConfirmation?>(null) }
     var reportStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
     var listStatus by remember(state.sessionKey) { mutableStateOf<TimelineStatus?>(null) }
@@ -296,9 +296,9 @@ fun StatusDetailScreen(
                                 onMediaClick = onMediaClick,
                                 onOpenLink = onOpenLink,
                                 actions = actions,
-                                onMoreClick = {
-                                    if (it.author.id != state.currentAccountId) viewModel.loadModerationMenu(it.author.id)
-                                    menuStatus = it
+                                onMoreClick = { post, bodyVisible ->
+                                    if (post.author.id != state.currentAccountId) viewModel.loadModerationMenu(post.author.id)
+                                    menuStatus = post to bodyVisible
                                 },
                                 onReactionLongPress = { onShowReaction(status.statusId, it) },
                                 onUnavailableAction = {},
@@ -356,9 +356,10 @@ fun StatusDetailScreen(
 
     }
 
-    menuStatus?.let { selected ->
+    menuStatus?.let { (selected, bodyVisible) ->
         StatusMenuDialog(
             status = selected,
+            bodyVisible = bodyVisible,
             moderation = moderationMenu.takeIf { it.accountId == selected.author.id },
             onRetryRelationship = { viewModel.loadModerationMenu(selected.author.id) },
             isOwnStatus = selected.author.id == state.currentAccountId,

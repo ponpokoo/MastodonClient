@@ -261,7 +261,7 @@ class SearchInputDeviceTest {
                         selections += it; state.value = state.value.copy(selectedTarget = it)
                     }, onLoadMore = {}, onRetry = {}, onStatusClick = {}, onOpenLink = {}, onReply = {},
                     onBoost = {}, onQuote = { _, _ -> }, onFavourite = {}, onReact = { _, _ -> },
-                    onAccountClick = {}, onMediaClick = { _, _ -> }, onMoreClick = {})
+                    onAccountClick = {}, onMediaClick = { _, _ -> }, onMoreClick = { _, _ -> })
             }
         }
         rule.onNodeWithTag("search_target_pager").performTouchInput { swipeLeft() }
@@ -313,7 +313,7 @@ class SearchInputDeviceTest {
             onSelectTarget = { state.value = state.value.copy(selectedTarget = it) }, onLoadMore = {}, onRetry = {},
             onStatusClick = {}, onOpenLink = {}, onReply = {}, onBoost = {}, onQuote = { _, _ -> }, onFavourite = {},
             onReact = { _, _ -> }, onAccountClick = {}, onMediaClick = { _, _ -> },
-            onMoreClick = {},
+            onMoreClick = { _, _ -> },
             exploreState = ExploreUiState(selectedFeed = ExploreFeed.Followed,
                 tabs = mapOf(ExploreFeed.Followed to ExploreTabState(page = ExplorePage()))),
         ) } }
