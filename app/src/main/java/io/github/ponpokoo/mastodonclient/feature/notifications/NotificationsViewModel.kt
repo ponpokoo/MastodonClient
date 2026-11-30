@@ -15,6 +15,7 @@ import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.feature.common.SessionScopedViewModel
 import io.github.ponpokoo.mastodonclient.feature.common.moderated
 import io.github.ponpokoo.mastodonclient.feature.common.withModeration
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenTrace
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.*
@@ -58,6 +59,7 @@ data class NotificationsUiState(
     val selectedCategory: NotificationCategory = NotificationCategory.All,
     val capabilities: NotificationCapabilities? = null,
     val isCheckingCapabilities: Boolean = false,
+    val isLocalReadStateReady: Boolean = false,
     val isReadStateReady: Boolean = false,
     val isResolvingReadState: Boolean = false,
     val allEmptyAutoPages: Int = 0,
@@ -65,6 +67,9 @@ data class NotificationsUiState(
     val followRequests: FollowRequestsUiState = FollowRequestsUiState(),
 ) {
     val unreadNotifications: Int get() = if (isResolvingReadState) 0 else pendingNewNotificationIds.size
+    // Before the remote marker, only Streaming can add pending IDs.
+    val showPendingNotificationDot: Boolean
+        get() = isResolvingReadState && isLocalReadStateReady && pendingNewNotificationIds.isNotEmpty()
     val canShowNewNotice: Boolean get() = !isResolvingReadState
 
     fun list(category: NotificationCategory): NotificationListState = if (category == NotificationCategory.All) {
@@ -338,14 +343,22 @@ class NotificationsViewModel(
             val remoteMarker = async {
                 withTimeoutOrNull(5_000) { timelineRepository.getNotificationMarker(session).forSession(snapshot) }
             }
+            NotificationOpenTrace.mark("room_restore_start")
             val cached = timelineRepository.getCachedNotifications(session).forSession(snapshot).getOrNull()
+            NotificationOpenTrace.mark("room_restore_end")
             markerId = cached?.lastReadId
             // Keep the pre-display boundary even if rows are acknowledged before the remote marker arrives.
             initialReadState = cached?.readState ?: NotificationReadState()
             readState = NotificationReadState((readState.viewedIds + cached?.readState?.viewedIds.orEmpty()).distinct().take(1000),
                 readState.latestViewedAllId ?: cached?.readState?.latestViewedAllId)
-            _uiState.update { it.copy(pendingNewNotificationIds = it.pendingNewNotificationIds - readState.viewedIds.toSet(),
-                highlightedNotificationIds = it.highlightedNotificationIds - readState.viewedIds.toSet()) }
+            val viewedIds = readState.viewedIds.toSet()
+            _uiState.update {
+                it.copy(
+                    isLocalReadStateReady = cached != null,
+                    pendingNewNotificationIds = it.pendingNewNotificationIds - viewedIds,
+                    highlightedNotificationIds = it.highlightedNotificationIds - viewedIds,
+                )
+            }
             if (cached != null && !_uiState.value.isInitialPageLoaded) {
                 updateList(NotificationCategory.All) { it.copy(notifications =
                     mergeNotifications(it.notifications, visibleFollowRequestNotifications(cached.notifications, revision = 0))) }
@@ -417,6 +430,7 @@ class NotificationsViewModel(
                 // A notification tap or foreground return may arrive after this request's
                 // server snapshot. Coalesce these triggers, then fetch once more.
                 val pending = pendingRefreshes[category]
+                if (pending == null && category == NotificationCategory.All) NotificationOpenTrace.mark("refresh_queued")
                 pendingRefreshes[category] = PendingRefresh(pending?.pull == true || showPullRefreshIndicator,
                     (pending?.keepHighlights ?: true) && keepHighlights)
                 if (showPullRefreshIndicator) updateList(category) { it.copy(isRefreshing = true) }
@@ -438,8 +452,11 @@ class NotificationsViewModel(
             // Start REST immediately; only disk restoration, never the read marker, precedes its display.
             val pageRequest = async {
                 if (category != NotificationCategory.All) capabilityJob?.join()
-                timelineRepository.getNotificationPage(account, category,
+                if (category == NotificationCategory.All) NotificationOpenTrace.mark("api_request_start")
+                val result = timelineRepository.getNotificationPage(account, category,
                     supportsTypeFiltering = _uiState.value.capabilities?.supportsTypeFiltering == true)
+                if (category == NotificationCategory.All) NotificationOpenTrace.mark("api_request_end")
+                result
             }
             cacheReady.await()
             if (category !in restoredCategories) {

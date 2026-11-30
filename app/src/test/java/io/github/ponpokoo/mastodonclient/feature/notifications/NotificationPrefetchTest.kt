@@ -66,6 +66,7 @@ class NotificationPrefetchTest(private val openAfterMillis: Long) : ScreenViewMo
         assertEquals(listOf("new", "old"), vm.uiState.value.notifications.map { it.id })
         assertEquals(remainingMillis, currentTime - openedAt)
         assertTrue(vm.uiState.value.isResolvingReadState)
+        assertFalse(vm.uiState.value.showPendingNotificationDot)
         assertFalse(vm.uiState.value.isPullRefreshingNotifications)
         advanceUntilIdle()
         assertEquals(listOf(NotificationCategory.All, NotificationCategory.All), requested)

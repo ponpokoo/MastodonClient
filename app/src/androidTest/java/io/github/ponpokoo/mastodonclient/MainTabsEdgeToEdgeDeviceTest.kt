@@ -159,6 +159,13 @@ class MainTabsEdgeToEdgeDeviceTest(private val dark: Boolean) {
             rule.runOnIdle { request.value = NotificationOpenRequest(initialSession.sessionId, "notice-0") }
             rule.onNodeWithTag("main_tab_notifications").assertIsSelected()
             rule.runOnIdle { assertEquals(initialSession.sessionId, models.main.uiState.value.session?.sessionId) }
+            completePredictiveBack(commit = true)
+            rule.onNodeWithTag("main_tab_home").assertIsSelected()
+            assertNoBackCallback()
+
+            rule.runOnIdle { request.value = NotificationOpenRequest(initialSession.sessionId, "notice-1") }
+            rule.onNodeWithTag("main_tab_notifications").assertIsSelected()
+            rule.onNodeWithTag("main_tab_home").performClick().assertIsSelected()
             assertNoBackCallback()
         }
     }

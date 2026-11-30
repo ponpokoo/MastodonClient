@@ -454,6 +454,30 @@ Actionsの実行結果で選択・スキップされた範囲を確認する。A
 確認結果はPR・コミットの説明に対象・コマンド・結果を簡潔にまとめ、未実行項目を成功扱いにしない。
 リリース・運用・移行の記録が必要な場合も、同じ結果を複数の文書へ転記しない。
 
+#### Android通知タップから一覧表示までを測る
+
+実アカウントのない Android 17 (API 37) の専用エミュレーターに Debug 版とテスト APK を入れ、通知の権限を許可する。
+ホストで `node tools/notification-open-fixture.mjs` を起動する。
+次の例は合成アカウントと保存済み通知を用意し、Androidの通知シェードから開ける通知を1件発行する。
+
+```powershell
+$serial = 'emulator-5554' # 専用端末のシリアルに置き換える
+$package = 'io.github.ponpokoo.mastodonclient'
+adb -s $serial reverse tcp:10442 tcp:10442
+adb -s $serial shell am instrument -w -e measureNotificationOpen true -e seedCache true -e targetAccount a -e notificationId qa-1 -e class "$package.NotificationOpenMeasurementDeviceTest" "$package.test/androidx.test.runner.AndroidJUnitRunner"
+Invoke-RestMethod http://127.0.0.1:10442/fixture -Method Post -ContentType 'application/json' -Body '{"targetAccount":"a","notificationId":"qa-1","delayMs":700,"published":true}'
+adb -s $serial shell atrace --async_start -b 16384 -a "$package,com.android.systemui" input view am
+```
+
+シェードで合成通知をタップし、対象行が表示されたら `adb -s $serial shell atrace --async_stop` の出力を作業用ディレクトリに保存する。
+通知シェードへの `action=UP` を起点に、`NotificationOpen/` の Intent 受領、セッション確定、Room 復元、
+APIの開始・応答、タブと行の描画、追加取得の予約を確認する。描画イベントはアプリが描画処理を行った時刻を記録する。
+起動済みの条件では、先に `published:false` と `delayMs:0` でホームを開き、先行取得が済んでから上の設定に切り替える。
+コールド起動では、タップ前にアプリのプロセスが存在しないことを確認する。`seedCache:false` は対象アカウントの保存済み行を空にし、
+`targetAccount:b` はホームを開いているアカウントとは別宛ての通知を発行する。通知IDは試行ごとに変える。
+描画条件を比較するときは `-e bottomTabBarStyle LiquidGlass` または `-e bottomTabBarStyle FullWidth` で
+下部バーの設定を指定できる。
+
 #### 投稿本文のリンク判定を可視化・測定する
 
 Debug版には、ネットワーク接続やログインを使わない測定画面がある。確認用Debug APKを

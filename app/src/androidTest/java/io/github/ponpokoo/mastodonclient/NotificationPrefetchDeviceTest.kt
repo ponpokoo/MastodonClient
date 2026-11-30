@@ -6,11 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.ponpokoo.mastodonclient.core.preferences.BottomTabBarStyle
 import io.github.ponpokoo.mastodonclient.core.preferences.FabPosition
 import io.github.ponpokoo.mastodonclient.core.preferences.FabPositionStore
 import io.github.ponpokoo.mastodonclient.domain.model.*
@@ -21,6 +23,8 @@ import io.github.ponpokoo.mastodonclient.feature.profile.ProfileViewModel
 import io.github.ponpokoo.mastodonclient.feature.search.SearchViewModel
 import io.github.ponpokoo.mastodonclient.feature.common.StatusActionsViewModel
 import io.github.ponpokoo.mastodonclient.feature.timeline.HomeTimelineScreen
+import io.github.ponpokoo.mastodonclient.feature.timeline.MainDestination
+import io.github.ponpokoo.mastodonclient.feature.timeline.MainTabBar
 import io.github.ponpokoo.mastodonclient.feature.timeline.TimelineViewModel
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenIntent
 import kotlinx.coroutines.CompletableDeferred
@@ -57,6 +61,31 @@ class NotificationPrefetchDeviceTest {
 
     @Test fun prefetchedRowsStayVisibleWhileTabOpenRefreshIsWaiting() =
         checkAcknowledgement(markerPending = false, delayTabRefresh = true)
+
+    @Test fun eachBottomBarShowsTheNotificationDotThenTheConfirmedCount() {
+        val style = mutableStateOf(BottomTabBarStyle.LiquidGlass)
+        val pending = mutableStateOf(false)
+        val count = mutableStateOf(0)
+        rule.setContent {
+            MaterialTheme {
+                MainTabBar(style.value, MainDestination.Home, unreadNotifications = count.value,
+                    showPendingNotificationDot = pending.value, onTabSelected = {})
+            }
+        }
+        val notificationTab = hasTestTag("main_tab_notifications")
+        val dot = notificationTab and hasContentDescription(appString(R.string.navigation_new_notifications_pending))
+        val confirmed = notificationTab and hasContentDescription(appQuantityString(R.plurals.navigation_unread_notifications, 2, 2))
+        for (barStyle in BottomTabBarStyle.entries) {
+            rule.runOnIdle { style.value = barStyle; pending.value = true }
+            rule.onNode(dot).assertIsDisplayed()
+            rule.onNode(confirmed).assertDoesNotExist()
+            rule.runOnIdle { pending.value = false; count.value = 2 }
+            rule.onNode(dot).assertDoesNotExist()
+            rule.onNode(confirmed).assertIsDisplayed()
+            rule.runOnIdle { count.value = 0 }
+            rule.onNode(confirmed).assertDoesNotExist()
+        }
+    }
 
     private enum class SystemOpen { None, CompletedPrefetch, LoadingPrefetch, OtherAccount }
 
@@ -130,13 +159,15 @@ class NotificationPrefetchDeviceTest {
             // Deliberately finish the page before HomeTimelineScreen installs its effects.
             if (systemOpen == SystemOpen.LoadingPrefetch) rule.waitUntil(5_000) { requests.get() == 1 }
             else rule.waitUntil(5_000) { notifications.uiState.value.isInitialPageLoaded }
-            val request = if (systemOpen == SystemOpen.None) null else NotificationOpenIntent.parse(
-                NotificationOpenIntent.create(InstrumentationRegistry.getInstrumentation().targetContext, account.sessionId, "new"))
+            val request = mutableStateOf(
+                if (systemOpen == SystemOpen.None) null else NotificationOpenIntent.parse(
+                    NotificationOpenIntent.create(InstrumentationRegistry.getInstrumentation().targetContext, account.sessionId, "new")),
+            )
             rule.setContent {
                 MaterialTheme(colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()) {
                     HomeTimelineScreen(timeline, main, search, notifications, profile, actions,
-                        notificationOpenRequest = request,
-                        onNotificationOpenHandled = { handled.incrementAndGet() },
+                        notificationOpenRequest = request.value,
+                        onNotificationOpenHandled = { request.value = null; handled.incrementAndGet() },
                         fabPositionStore = object : FabPositionStore {
                             override val fabPosition = flowOf<FabPosition?>(null)
                             override suspend fun setFabPosition(position: FabPosition) = Unit

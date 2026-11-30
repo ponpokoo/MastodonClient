@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
+import androidx.compose.runtime.saveable.SaverScope
 import io.github.ponpokoo.mastodonclient.feature.timeline.MainDestination.Explore
 import io.github.ponpokoo.mastodonclient.feature.timeline.MainDestination.Home
 import io.github.ponpokoo.mastodonclient.feature.timeline.MainDestination.Notifications
@@ -39,7 +40,20 @@ class MainTabHistoryTest {
 
         val notification = MainTabHistory.fromNotification("second")
         assertEquals(Notifications, notification.selected)
-        assertFalse(notification.canGoBack)
+        assertEquals(secondAccount, notification.goBack())
+        assertEquals(secondAccount, notification.select(Home))
         assertEquals(notification, notification.select(Profile).goBack())
+    }
+
+    @Test fun restoringNotificationHistoryKeepsHomeAsTheBackDestination() {
+        val history = MainTabHistory.fromNotification("account")
+        val saved = with(MainTabHistory.Saver) {
+            SaverScope { true }.save(history)
+        }
+        val home = MainTabHistory("account")
+
+        assertEquals(home, MainTabHistory.Saver.restore(requireNotNull(saved))?.select(Home))
+        assertEquals(home, MainTabHistory.Saver.restore(listOf("account", Notifications.name))?.goBack())
+        assertEquals(home, MainTabHistory.Saver.restore(listOf("account", Notifications.name, Home.name)))
     }
 }

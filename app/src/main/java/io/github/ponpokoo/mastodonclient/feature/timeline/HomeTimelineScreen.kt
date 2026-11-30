@@ -151,6 +151,7 @@ import io.github.ponpokoo.mastodonclient.feature.profile.ProfileViewModel
 import io.github.ponpokoo.mastodonclient.feature.profile.ProfileScreen
 import io.github.ponpokoo.mastodonclient.feature.common.StatusContentText
 import io.github.ponpokoo.mastodonclient.feature.common.AppPullToRefreshBox
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
@@ -160,12 +161,15 @@ import io.github.ponpokoo.mastodonclient.feature.common.appTopBarContainerColor
 import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenDrawTrace
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenTrace
 import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 import io.github.ponpokoo.mastodonclient.ui.theme.glassBackdrop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 
@@ -204,6 +208,7 @@ fun HomeTimelineScreen(
     tabBackEnabled: Boolean = true,
     onTimelineStatusClick: ((TimelineStatus) -> Unit)? = null,
     onOpenFollowRequests: (() -> Unit)? = null,
+    preparingNotificationOpen: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val mainState by mainViewModel.uiState.collectAsStateWithLifecycle()
@@ -240,7 +245,14 @@ fun HomeTimelineScreen(
         mainViewModel.uiState.map { it.session?.sessionId }.filterNotNull().distinctUntilChanged()
             .collect { tabHistory = tabHistory.forSession(it) }
     }
-    val pagerState = remember { PagerState(currentPage = tabHistory.selected.ordinal) { destinations.size } }
+    var notificationEntryCount by rememberSaveable { mutableLongStateOf(0L) }
+    var notificationEntryGeneration by remember { mutableLongStateOf(0L) }
+    var notificationDrawTrace by remember { mutableStateOf<NotificationOpenDrawTrace?>(null) }
+    val openingNotification = preparingNotificationOpen || notificationOpenRequest != null ||
+        notificationsState.sessionGeneration < notificationEntryGeneration
+    val pagerState = remember(notificationEntryCount) {
+        PagerState(currentPage = tabHistory.selected.ordinal) { destinations.size }
+    }
     SideEffect {
         val selectedPage = tabHistory.selected.ordinal
         if (pagerState.currentPage != selectedPage) pagerState.requestScrollToPage(selectedPage)
@@ -324,7 +336,7 @@ fun HomeTimelineScreen(
     // STARTED also includes an uncommitted predictive-back preview.
     val isScreenResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     BackHandler(
-        enabled = tabBackEnabled && isScreenResumed && notificationOpenRequest == null &&
+        enabled = tabBackEnabled && isScreenResumed && !openingNotification &&
             tabHistory.canGoBack && tabHistory.sessionId == mainState.session?.sessionId &&
             !(destination == MainDestination.Explore && searchState.isSearchActive),
     ) {
@@ -337,7 +349,7 @@ fun HomeTimelineScreen(
     val notificationNotice = key(mainState.session?.sessionId) {
         rememberSaveable(saver = NewItemsNoticeState.Saver) { NewItemsNoticeState() }
     }
-    val isHomeVisible = destination == MainDestination.Home
+    val isHomeVisible = !openingNotification && destination == MainDestination.Home
     val homeNewestId = state.statuses.firstOrNull()?.timelineId
     var isStreamAutoScrolling by remember { mutableStateOf(false) }
     val homeAtTop by remember(isHomeVisible, homeNewestId, lifecycleState) {
@@ -349,7 +361,7 @@ fun HomeTimelineScreen(
                     isStreamAutoScrolling)
         }
     }
-    val notificationsVisible = destination == MainDestination.Notifications
+    val notificationsVisible = !openingNotification && destination == MainDestination.Notifications
     LaunchedEffect(homeNotice, state.pendingNewStatusIds, homeAtTop, state.newItemsNoticeResult, state.isResumedWindow) {
         homeNotice.update(state.pendingNewStatusIds.size, homeAtTop,
             resultKey = state.newItemsNoticeResult?.id, resultCount = state.newItemsNoticeResult?.count,
@@ -421,8 +433,19 @@ fun HomeTimelineScreen(
             onNotificationOpenHandled(request)
             return@LaunchedEffect
         }
+        val snapshot = mainViewModel.browsing.snapshot.value
+        NotificationOpenTrace.mark("session_confirmed")
+        // The notification state collector can still have the previous account's list.
+        notificationsViewModel.uiState.first { it.sessionGeneration >= snapshot.generation }
+        if (snapshot != mainViewModel.browsing.snapshot.value || snapshot.account?.sessionId != request.sessionId) {
+            onNotificationOpenHandled(request)
+            return@LaunchedEffect
+        }
+        notificationEntryGeneration = snapshot.generation
+        notificationDrawTrace = if (NotificationOpenTrace.isEnabled()) NotificationOpenDrawTrace(request.notificationId) else null
         notificationFilter = NotificationFilter.All
         tabHistory = MainTabHistory.fromNotification(request.sessionId)
+        notificationEntryCount++
         allNotificationsListState.requestScrollToItem(0)
         notificationsViewModel.onSystemNotificationOpened()
         onNotificationOpenHandled(request)
@@ -520,10 +543,10 @@ fun HomeTimelineScreen(
         if (isScreenResumed && destination == MainDestination.Profile) profileViewModel.loadProfile()
     }
     LaunchedEffect(
-        destination, notificationFilter, notificationsState.list(notificationFilter), lifecycleState, allNotificationRows,
+        notificationsVisible, notificationFilter, notificationsState.list(notificationFilter), lifecycleState, allNotificationRows,
     ) {
         val notificationTabState = notificationsState.forCategory(notificationFilter)
-        if (destination == MainDestination.Notifications &&
+        if (notificationsVisible &&
             notificationTabState.isInitialPageLoaded && !notificationTabState.isLoadingNotifications &&
             (notificationTabState.notificationsError == null || notificationTabState.notificationsErrorIsPagination) &&
             notificationsState.canExplore(notificationFilter)
@@ -555,6 +578,12 @@ fun HomeTimelineScreen(
     val notificationsScrolled = rememberIsScrolled(notificationListStates[notificationFilter.ordinal])
     val profileScrolled = rememberIsScrolled(profileHeaderListState) || rememberIsScrolled(profileListState)
     val notificationsTopBarColor = appTopBarContainerColor(scrolled = notificationsScrolled)
+    if (openingNotification) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+            AppLoadingIndicator()
+        }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -608,6 +637,7 @@ fun HomeTimelineScreen(
                 windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 hidden = navigationHidden,
                 unreadNotifications = notificationsState.unreadNotifications,
+                showPendingNotificationDot = notificationsState.showPendingNotificationDot,
                 hazeState = navigationGlass,
                 onTabSelected = { item ->
                     val sessionId = mainViewModel.uiState.value.session?.sessionId ?: return@MainTabBar
@@ -751,7 +781,7 @@ fun HomeTimelineScreen(
                     onMoreClick = openStatusMenu,
                     preferences = mainState.preferences,
                 )
-                MainDestination.Notifications -> NotificationsContent(
+                MainDestination.Notifications -> key(notificationEntryCount) { NotificationsContent(
                     state = notificationsState,
                     modifier = pageModifier,
                     drawBehindBottomBar = true,
@@ -759,6 +789,9 @@ fun HomeTimelineScreen(
                     headerCollapseOffset = { topBarStates[page].heightOffset.roundToInt() },
                     tabRowContainerColor = notificationsTopBarColor,
                     allDisplayRows = allNotificationRows,
+                    openDrawTrace = notificationDrawTrace?.takeIf {
+                        notificationsVisible && notificationsState.sessionGeneration == notificationEntryGeneration
+                    },
                     padding = pagePadding,
                     onRefresh = notificationsViewModel::refreshNotifications,
                     onLoadMore = notificationsViewModel::loadNextNotifications,
@@ -786,7 +819,7 @@ fun HomeTimelineScreen(
                     noticeContent = {
                         TimelineNoticeStack(notificationNotice.notice, snackbarHostState, onClick = {})
                     },
-                )
+                ) }
                 MainDestination.Profile -> ProfileScreen(
                     viewModel = profileViewModel,
                     modifier = pageModifier,

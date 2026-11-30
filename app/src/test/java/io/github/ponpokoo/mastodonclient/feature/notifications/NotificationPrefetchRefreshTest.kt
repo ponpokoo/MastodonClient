@@ -71,6 +71,70 @@ class NotificationPrefetchRefreshTest : ScreenViewModelTestBase() {
         checkLateMarker(leaveBeforeMarker = true)
     }
 
+    @Test fun streamingArrivalShowsADotAfterLocalRestoreAndACountAfterTheMarker() = runTest(dispatcher) {
+        val cache = CompletableDeferred<Result<CachedNotifications>>()
+        val marker = CompletableDeferred<Result<String?>>()
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getCachedNotifications(session: AccountSession) = cache.await()
+            override suspend fun getNotificationMarker(session: AccountSession) = marker.await()
+            override suspend fun getNotifications(session: AccountSession, maxId: String?, limit: Int) =
+                Result.success(NotificationPage(listOf(testNotification("old")), null, true))
+        }
+        val browsing = BrowsingSession().apply { activate(testAccount) }
+        val vm = own(NotificationsViewModel(repository, browsing))
+        runCurrent()
+        browsing.publish(browsing.snapshot.value, BrowsingSession.Change.Stream(
+            TimelineStreamEvent.NotificationReceived(testNotification("viewed")),
+        ))
+        runCurrent()
+        assertFalse(vm.uiState.value.showPendingNotificationDot)
+
+        cache.complete(Result.success(CachedNotifications(
+            readState = NotificationReadState(viewedIds = listOf("viewed")),
+        )))
+        runCurrent()
+        assertFalse(vm.uiState.value.showPendingNotificationDot)
+
+        browsing.publish(browsing.snapshot.value, BrowsingSession.Change.Stream(
+            TimelineStreamEvent.NotificationReceived(testNotification("new")),
+        ))
+        runCurrent()
+        assertTrue(vm.uiState.value.showPendingNotificationDot)
+        assertEquals(0, vm.uiState.value.unreadNotifications)
+        assertFalse(vm.uiState.value.canShowNewNotice)
+
+        marker.complete(Result.success("old"))
+        runCurrent()
+        assertFalse(vm.uiState.value.showPendingNotificationDot)
+        assertEquals(1, vm.uiState.value.unreadNotifications)
+    }
+
+    @Test fun viewingTheStreamingNotificationClearsTheDotWhileTheMarkerIsPending() = runTest(dispatcher) {
+        val marker = CompletableDeferred<Result<String?>>()
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getNotificationMarker(session: AccountSession) = marker.await()
+            override suspend fun getNotifications(session: AccountSession, maxId: String?, limit: Int) =
+                Result.success(NotificationPage(listOf(testNotification("old")), null, true))
+        }
+        val browsing = BrowsingSession().apply { activate(testAccount) }
+        val vm = own(NotificationsViewModel(repository, browsing))
+        runCurrent()
+        browsing.publish(browsing.snapshot.value, BrowsingSession.Change.Stream(
+            TimelineStreamEvent.NotificationReceived(testNotification("new").copy(createdAt = "2026-11-30T00:00:00Z")),
+        ))
+        runCurrent()
+        assertTrue(vm.uiState.value.showPendingNotificationDot)
+
+        vm.onLatestNotificationsShown(setOf("new"), allNotificationsShown = true)
+        runCurrent()
+        assertFalse(vm.uiState.value.showPendingNotificationDot)
+        assertTrue(repository.markers.isEmpty())
+        marker.complete(Result.success("old"))
+        runCurrent()
+        assertEquals(0, vm.uiState.value.unreadNotifications)
+        assertEquals(listOf(testAccount.sessionId to "new"), repository.markers)
+    }
+
     private suspend fun TestScope.checkLateMarker(leaveBeforeMarker: Boolean) {
         val marker = CompletableDeferred<Result<String?>>()
         val repository = object : ScreenRepositoryFake() {

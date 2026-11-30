@@ -214,6 +214,7 @@
     <string name="navigation_notifications">Notifications</string>
     <string name="navigation_profile">Profile</string>
     <string name="navigation_unread_notifications_over_limit">99+ unread notifications</string>
+    <string name="navigation_new_notifications_pending">New notifications</string>
     <string name="timeline_feed_local">Local</string>
     <string name="timeline_feed_federated">Federated</string>
     <string name="timeline_switch_feed">Switch feed</string>

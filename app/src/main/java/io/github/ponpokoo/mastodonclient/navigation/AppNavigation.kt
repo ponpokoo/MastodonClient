@@ -68,6 +68,7 @@ import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsView
 import io.github.ponpokoo.mastodonclient.feature.notifications.FollowRequestsScreen
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenTrace
 import io.github.ponpokoo.mastodonclient.feature.profile.ProfileViewModel
 import io.github.ponpokoo.mastodonclient.feature.timeline.TimelineViewModel
 import io.github.ponpokoo.mastodonclient.feature.detail.StatusDetailScreen
@@ -206,6 +207,7 @@ fun AppNavigation(
             onNotificationOpenHandled(request)
             return@LaunchedEffect
         }
+        NotificationOpenTrace.mark("account_validated")
         navController.prepareNotificationTimeline()
         val targetEntryId = navController.currentBackStackEntry?.id ?: return@LaunchedEffect
         readyNotificationNavigation = PendingNotificationNavigation(
@@ -434,6 +436,9 @@ fun AppNavigation(
             }
         }
         animatedScreen<Route.Timeline> { backStackEntry ->
+            val pendingNotification = readyNotificationNavigation?.takeIf {
+                it.source == notificationOpenRequest && it.backStackEntryId == backStackEntry.id
+            }
             val mainViewModel: MainSessionViewModel = viewModel(factory = mainSessionFactory)
             val browsing = mainViewModel.browsing
             val timelineViewModel: TimelineViewModel = viewModel(
@@ -461,8 +466,8 @@ fun AppNavigation(
                 profileViewModel = profileViewModel,
                 actionsViewModel = actionsViewModel,
                 tabBackEnabled = currentBackStackEntry?.id == backStackEntry.id && !mediaMotion.active,
-                notificationOpenRequest = readyNotificationNavigation
-                    ?.takeIf { it.backStackEntryId == backStackEntry.id }?.target,
+                notificationOpenRequest = pendingNotification?.target,
+                preparingNotificationOpen = notificationOpenRequest != null && pendingNotification == null,
                 onNotificationOpenHandled = { handled ->
                     val pending = readyNotificationNavigation
                     if (pending?.target == handled && pending.backStackEntryId == backStackEntry.id) {

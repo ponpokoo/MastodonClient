@@ -31,6 +31,7 @@ import io.github.ponpokoo.mastodonclient.feature.compose.IncomingShareBus
 import io.github.ponpokoo.mastodonclient.notification.NotificationPollingScheduler
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenIntent
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenTrace
 import io.github.ponpokoo.mastodonclient.ui.theme.MastodonClientTheme
 
 class MainActivity : ComponentActivity() {
@@ -113,7 +114,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun acceptIncomingIntent(intent: Intent?) {
-        NotificationOpenIntent.parse(intent)?.let { notificationOpenRequest = it }
+        NotificationOpenIntent.parse(intent)?.let {
+            NotificationOpenTrace.mark("intent_received")
+            notificationOpenRequest = it
+        }
         OAuthCallbackBus.accept(intent?.data)
         if (intent?.data?.scheme == "io.github.ponpokoo.mastodonclient") intent.data = null
         IncomingShareBus.accept(intent)

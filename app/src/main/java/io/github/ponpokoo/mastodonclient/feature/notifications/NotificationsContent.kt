@@ -78,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
@@ -98,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenDrawTrace
 import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
@@ -152,6 +154,7 @@ internal fun NotificationsContent(
     onAutoLoadMore: () -> Unit = onLoadMore,
     noticeContent: (@Composable () -> Unit)? = null,
     allDisplayRows: List<NotificationDisplayRow>? = null,
+    openDrawTrace: NotificationOpenDrawTrace? = null,
     drawBehindBottomBar: Boolean = false,
     topContentPadding: Dp = 0.dp,
     headerCollapseOffset: () -> Int = { 0 },
@@ -210,7 +213,11 @@ internal fun NotificationsContent(
             isRefreshing = isPullRefreshing,
             enabled = canPullRefresh,
             onRefresh = onRefresh,
-            modifier = modifier.fillMaxSize().padding(viewportPadding).testTag("notifications_screen"),
+            modifier = modifier.fillMaxSize().padding(viewportPadding).testTag("notifications_screen")
+                .then(if (openDrawTrace == null) Modifier else Modifier.drawWithContent {
+                    drawContent()
+                    openDrawTrace.onTabDrawn()
+                }),
             indicatorModifier = Modifier.offset {
                 IntOffset(0, (with(headerDensity) { topContentPadding.roundToPx() } + headerCollapseOffset() + filterRowHeightPx)
                     .coerceAtLeast(0))
@@ -292,7 +299,16 @@ internal fun NotificationsContent(
                     ) { row ->
                         val notification = row.latest
                         val replyStatus = notification.replyStatus()
-                        Column(Modifier.fillMaxWidth().background(
+                        val rowTrace = if (openDrawTrace != null && filter == NotificationFilter.All) {
+                            val target = openDrawTrace.targetId in row.notificationIds
+                            Modifier.drawWithContent {
+                                drawContent()
+                                if (listStates[page].layoutInfo.visibleItemsInfo.any { it.key == row.key }) {
+                                    openDrawTrace.onRowDrawn(target, pageState.isInitialPageLoaded)
+                                }
+                            }
+                        } else Modifier
+                        Column(Modifier.fillMaxWidth().then(rowTrace).background(
                             if (row.notificationIds.any(state.highlightedNotificationIds::contains)) highlightedBackground
                             else MaterialTheme.colorScheme.surface,
                         ).then(if (row.grouped) Modifier.testTag("notification_grouped_row") else Modifier)) {

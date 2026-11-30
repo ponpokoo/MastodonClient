@@ -98,6 +98,7 @@ internal fun MainTabBar(
     windowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
     hidden: Boolean = false,
     unreadNotifications: Int = 0,
+    showPendingNotificationDot: Boolean = false,
     hazeState: HazeState? = null,
     onTabSelected: ((MainDestination) -> Unit)? = null,
 ) {
@@ -111,6 +112,7 @@ internal fun MainTabBar(
             windowInsets = windowInsets,
             hidden = hidden,
             unreadNotifications = unreadNotifications,
+            showPendingNotificationDot = showPendingNotificationDot,
             visibilityModifier = visibilityModifier,
             onTabSelected = onTabSelected,
         )
@@ -121,6 +123,7 @@ internal fun MainTabBar(
             windowInsets = windowInsets,
             hidden = hidden,
             unreadNotifications = unreadNotifications,
+            showPendingNotificationDot = showPendingNotificationDot,
             hazeState = hazeState,
             visibilityModifier = visibilityModifier,
             onTabSelected = onTabSelected,
@@ -135,6 +138,7 @@ private fun FullWidthMainTabBar(
     windowInsets: WindowInsets,
     hidden: Boolean,
     unreadNotifications: Int,
+    showPendingNotificationDot: Boolean,
     visibilityModifier: Modifier,
     onTabSelected: ((MainDestination) -> Unit)?,
 ) {
@@ -163,6 +167,7 @@ private fun FullWidthMainTabBar(
                             item = item,
                             selected = isSelected,
                             unreadNotifications = unreadNotifications,
+                            showPendingNotificationDot = showPendingNotificationDot,
                             iconModifier = Modifier.testTag("main_tab_${item.name.lowercase()}_icon"),
                         )
                     },
@@ -189,6 +194,7 @@ private fun FloatingMainTabBar(
     windowInsets: WindowInsets,
     hidden: Boolean,
     unreadNotifications: Int,
+    showPendingNotificationDot: Boolean,
     hazeState: HazeState?,
     visibilityModifier: Modifier,
     onTabSelected: ((MainDestination) -> Unit)?,
@@ -285,6 +291,7 @@ private fun FloatingMainTabBar(
                             item = item,
                             selected = isSelected,
                             unreadNotifications = unreadNotifications,
+                            showPendingNotificationDot = showPendingNotificationDot,
                             tint = contentColor,
                             iconModifier = Modifier.size(22.dp),
                         )
@@ -314,6 +321,7 @@ private fun MainTabIcon(
     item: MainDestination,
     selected: Boolean,
     unreadNotifications: Int,
+    showPendingNotificationDot: Boolean,
     tint: Color = Color.Unspecified,
     iconModifier: Modifier = Modifier,
 ) {
@@ -325,17 +333,21 @@ private fun MainTabIcon(
             Icon(iconVector, contentDescription = null, modifier = iconModifier, tint = tint)
         }
     }
-    if (item == MainDestination.Notifications && unreadNotifications > 0) {
-        val badgeText = if (unreadNotifications > 99) "99+" else unreadNotifications.toString()
-        val badgeDescription = if (unreadNotifications > 99) {
-            stringResource(R.string.navigation_unread_notifications_over_limit)
-        } else {
-            pluralStringResource(R.plurals.navigation_unread_notifications, unreadNotifications, unreadNotifications)
+    if (item == MainDestination.Notifications && (unreadNotifications > 0 || showPendingNotificationDot)) {
+        val badgeDescription = when {
+            unreadNotifications == 0 -> stringResource(R.string.navigation_new_notifications_pending)
+            unreadNotifications > 99 -> stringResource(R.string.navigation_unread_notifications_over_limit)
+            else -> pluralStringResource(R.plurals.navigation_unread_notifications, unreadNotifications, unreadNotifications)
         }
         BadgedBox(
             badge = {
-                Badge(modifier = Modifier.clearAndSetSemantics { contentDescription = badgeDescription }) {
-                    Text(badgeText)
+                val badgeModifier = Modifier.clearAndSetSemantics { contentDescription = badgeDescription }
+                if (unreadNotifications == 0) {
+                    Badge(modifier = badgeModifier)
+                } else {
+                    Badge(modifier = badgeModifier) {
+                        Text(if (unreadNotifications > 99) "99+" else unreadNotifications.toString())
+                    }
                 }
             },
         ) {
