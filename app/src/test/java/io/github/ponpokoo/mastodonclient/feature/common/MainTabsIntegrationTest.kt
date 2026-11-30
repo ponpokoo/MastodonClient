@@ -29,6 +29,56 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainTabsIntegrationTest : ScreenViewModelTestBase() {
+    @Test fun replyRefreshUpdatesBothNotificationTabsAndCancelsOnAccountSwitch() = runTest(dispatcher) {
+        val parent = testStatus("parent").copy(favourited = true, favouritesCount = 9)
+        val row = testNotification("old-mention").copy(status = parent)
+        val pending = CompletableDeferred<TimelineStatus>()
+        val requests = mutableListOf<Pair<AccountSession, String>>()
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getNotificationPage(
+                session: AccountSession, category: NotificationCategory, maxId: String?, limit: Int, supportsTypeFiltering: Boolean,
+            ) = Result.success(NotificationPage(listOf(row), null, true))
+
+            override suspend fun refreshReplyCount(session: AccountSession, statusId: String): Result<TimelineStatus> {
+                requests += session to statusId
+                return Result.success(if (requests.size == 1) testStatus(statusId).copy(repliesCount = 4) else pending.await())
+            }
+        }
+        val auth = object : AuthRepository {
+            override suspend fun restoreSession() = testAccount
+            override suspend fun getSessions() = listOf(testAccount, secondAccount)
+            override suspend fun switchSession(sessionId: String) = secondAccount.takeIf { it.sessionId == sessionId }
+            override suspend fun logout() = Unit
+            override suspend fun createAuthorizationUrl(instanceUrl: String) = Result.failure<String>(UnsupportedOperationException())
+            override suspend fun completeAuthorization(callbackUrl: String) = Result.failure<AccountSession>(UnsupportedOperationException())
+        }
+        val main = own(MainSessionViewModel(auth, repository))
+        val notifications = own(NotificationsViewModel(repository, main.browsing))
+        advanceUntilIdle()
+        notifications.selectCategory(NotificationCategory.Mentions)
+        advanceUntilIdle()
+        val snapshot = main.browsing.snapshot.value
+
+        main.refreshReplyCount(snapshot, "parent")
+        advanceUntilIdle()
+        for (category in listOf(NotificationCategory.All, NotificationCategory.Mentions)) {
+            val displayed = requireNotNull(notifications.uiState.value.list(category).notifications.single().status)
+            assertEquals(4L, displayed.repliesCount)
+            assertTrue(displayed.favourited)
+            assertEquals(9L, displayed.favouritesCount)
+        }
+
+        main.refreshReplyCount(snapshot, "parent")
+        runCurrent()
+        main.switchAccount(secondAccount.sessionId)
+        advanceUntilIdle()
+        pending.complete(testStatus("parent").copy(repliesCount = 99))
+        main.refreshReplyCount(snapshot, "parent")
+        advanceUntilIdle()
+        assertEquals(List(2) { testAccount to "parent" }, requests)
+        assertEquals(parent.repliesCount, notifications.uiState.value.list(NotificationCategory.All).notifications.single().status?.repliesCount)
+    }
+
     @Test fun notificationAccountSelectionWaitsForStartupRestore() = runTest(dispatcher) {
         val restoreStarted = CompletableDeferred<Unit>()
         val auth = object : AuthRepository {

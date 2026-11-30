@@ -233,6 +233,9 @@ class DefaultTimelineRepository(
     }
     private val statusVersion = java.util.concurrent.atomic.AtomicLong()
     private val statusWrites = Mutex()
+    private val completedReplyReads = object : LinkedHashMap<StatusCacheKey, Long>(128, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<StatusCacheKey, Long>?) = size > 500
+    }
 
     private fun applyRecentActions(key: StatusCacheKey, status: TimelineStatus, afterVersion: Long = 0): TimelineStatus =
         recentStatusUpdates[key].orEmpty().fold(status) { displayed, update ->
@@ -250,6 +253,7 @@ class DefaultTimelineRepository(
     private fun invalidateCachedStatus(session: AccountSession, statusId: String) = synchronized(statusCache) {
         val key = cacheKey(session, statusId)
         recentStatusUpdates.remove(key)
+        completedReplyReads.remove(key)
         statusCache.remove(key)
     }
 
@@ -348,6 +352,7 @@ class DefaultTimelineRepository(
     override suspend fun getProfile(session: AccountSession, accountId: String): Result<UserProfile> = runCatching { coroutineScope {
         val displayRequest = if (accountId == session.accountId) accountDisplay?.begin(session) else null
         val api = apiClientFactory.create(session.instanceUrl, session.accessToken)
+        val readVersion = statusVersion.incrementAndGet()
         val accountRequest = async { api.getAccount(accountId) }
         val statusesRequest = async { api.getAccountStatuses(accountId, excludeReplies = true) }
         val pinnedRequest = async {
@@ -360,11 +365,9 @@ class DefaultTimelineRepository(
             }
         }
         val account = accountRequest.await()
-        val statuses = statusesRequest.await().map(StatusDto::toDomain)
-        val pinned = pinnedRequest.await()
+        val statuses = statusesRequest.await().map { cacheStatus(session, it.toDomain(), readVersion) }
+        val pinned = pinnedRequest.await().map { cacheStatus(session, it, readVersion) }
         val registered = accountDisplay?.commit(displayRequest, account.toDomain().copy(displayName = account.displayName))
-        pinned.forEach { cacheStatus(session, it) }
-        statuses.forEach { cacheStatus(session, it) }
         account.toProfile(
             author = rememberModerationAuthor(session, account.toDomain().withAccountDisplay(registered)),
             statuses = statuses, pinnedStatuses = pinned,
@@ -385,9 +388,9 @@ class DefaultTimelineRepository(
     }
 
     override suspend fun getPinnedProfileStatuses(session: AccountSession, accountId: String): Result<List<TimelineStatus>> = runCatching {
+        val readVersion = statusVersion.incrementAndGet()
         apiClientFactory.create(session.instanceUrl, session.accessToken)
-            .getAccountStatuses(accountId, pinned = true).map(StatusDto::toDomain)
-            .onEach { cacheStatus(session, it) }
+            .getAccountStatuses(accountId, pinned = true).map { cacheStatus(session, it.toDomain(), readVersion) }
     }
 
     override suspend fun getFeaturedTags(session: AccountSession, accountId: String) = runCatching {
@@ -409,6 +412,7 @@ class DefaultTimelineRepository(
 
     private suspend fun getProfileStatusesPage(session: AccountSession, accountId: String, tab: ProfileStatusTab,
         maxId: String?, hashtag: String? = null): Result<TimelinePage> = runCatching {
+        val readVersion = statusVersion.incrementAndGet()
         val api = if (hashtag == null) apiClientFactory.create(session.instanceUrl, session.accessToken)
             else apiClientFactory.createForProfileTags(session.instanceUrl, session.accessToken)
         val response = api.getAccountStatuses(
@@ -419,8 +423,7 @@ class DefaultTimelineRepository(
             excludeReblogs = hashtag != null,
             tagged = hashtag,
         )
-        val statuses = response.map(StatusDto::toDomain)
-        statuses.forEach { cacheStatus(session, it) }
+        val statuses = response.map { cacheStatus(session, it.toDomain(), readVersion) }
         TimelinePage(statuses, response.lastOrNull()?.id, response.size < 20)
     }
 
@@ -480,6 +483,7 @@ class DefaultTimelineRepository(
         listId: String?,
         maxId: String?,
     ) = runCatching {
+        val readVersion = statusVersion.incrementAndGet()
         if (kind == SavedTimelineKind.Reactions && !capabilitiesRepository.get(session.instanceUrl).supportsReactionHistory) {
             throw UnsupportedTimelineOperation(TimelineOperationFailure.ReactionHistoryUnsupported)
         }
@@ -504,8 +508,7 @@ class DefaultTimelineRepository(
             nextMaxId = nextAccountListCursor(page.headers()["Link"])
             endReached = nextMaxId == null || response.isEmpty()
         }
-        val statuses = response.map(StatusDto::toDomain)
-        statuses.forEach { cacheStatus(session, it) }
+        val statuses = response.map { cacheStatus(session, it.toDomain(), readVersion) }
         TimelinePage(statuses, nextMaxId, endReached)
     }
 
@@ -648,10 +651,10 @@ class DefaultTimelineRepository(
         limit: Int,
     ): Result<NotificationPage> = requestResult {
         require(limit in 1..80) { "通知の取得件数が範囲外です" }
+        val readVersion = statusVersion.incrementAndGet()
         val notifications = apiClientFactory.create(session.instanceUrl, session.accessToken)
             .getNotifications(maxId = maxId, limit = limit)
-            .map(NotificationDto::toDomain)
-        notifications.mapNotNull(TimelineNotification::status).forEach { cacheStatus(session, it) }
+            .map { dto -> dto.toDomain().withCachedStatus(session, readVersion) }
         NotificationPage(
             notifications = notifications.filterNot { moderation.value.hides(session, it) },
             nextMaxId = notifications.lastOrNull()?.id,
@@ -663,7 +666,7 @@ class DefaultTimelineRepository(
 
     override suspend fun getCachedNotifications(session: AccountSession): Result<CachedNotifications> = runCatching {
         (notificationLocalDataSource?.read(session) ?: CachedNotifications()).let { cached ->
-            cached.copy(notifications = cached.notifications.filterNot { moderation.value.hides(session, it) })
+            cached.copy(notifications = withLatestReplyCounts(session, cached.notifications).filterNot { moderation.value.hides(session, it) })
         }
     }
 
@@ -677,6 +680,7 @@ class DefaultTimelineRepository(
         session: AccountSession, category: NotificationCategory, maxId: String?, limit: Int, supportsTypeFiltering: Boolean,
     ): Result<NotificationPage> = requestResult {
         require(limit in 1..40) { "通知の取得件数が範囲外です" }
+        val readVersion = statusVersion.incrementAndGet()
         val capabilities = if (category == NotificationCategory.Reactions) capabilitiesRepository.get(session.instanceUrl)
             else capabilitiesRepository.cached(session.instanceUrl)
         if (category == NotificationCategory.Reactions && capabilities?.supportsEmojiReactions != true) {
@@ -699,8 +703,7 @@ class DefaultTimelineRepository(
             usedFilter = false
             api.getNotifications(maxId, limit)
         }
-        val raw = dtos.map(NotificationDto::toDomain)
-        raw.mapNotNull(TimelineNotification::status).forEach { cacheStatus(session, it) }
+        val raw = dtos.map { dto -> dto.toDomain().withCachedStatus(session, readVersion) }
         NotificationPage(
             notifications = raw.filter(category::includes).filterNot { moderation.value.hides(session, it) },
             nextMaxId = raw.lastOrNull()?.id,
@@ -711,12 +714,14 @@ class DefaultTimelineRepository(
 
     override suspend fun getCachedNotificationCategory(session: AccountSession, category: NotificationCategory) = runCatching {
         val cached = notificationLocalDataSource?.readCategory(session, category) ?: CachedNotifications()
-        cached.copy(notifications = cached.notifications.filterNot { moderation.value.hides(session, it) })
+        cached.copy(notifications = withLatestReplyCounts(session, cached.notifications).filterNot { moderation.value.hides(session, it) })
     }
 
     override suspend fun cacheNotificationCategory(session: AccountSession, category: NotificationCategory, notifications: List<TimelineNotification>) = runCatching {
-        notificationLocalDataSource?.writeCategory(session, category, notifications)
-        Unit
+        statusWrites.withLock {
+            notificationLocalDataSource?.writeCategory(session, category, withLatestReplyCounts(session, notifications))
+            Unit
+        }
     }
 
     override suspend fun deleteCachedFollowRequestNotifications(session: AccountSession, accountId: String): Result<Set<String>> =
@@ -728,9 +733,25 @@ class DefaultTimelineRepository(
     }
 
     override suspend fun cacheNotifications(session: AccountSession, notifications: List<TimelineNotification>): Result<Unit> = runCatching {
-        notificationLocalDataSource?.write(session, notifications)
-        Unit
+        val local = notificationLocalDataSource ?: return@runCatching
+        statusWrites.withLock {
+            local.write(session, withLatestReplyCounts(session, notifications))
+        }
     }
+
+    private fun TimelineNotification.withCachedStatus(session: AccountSession, readVersion: Long): TimelineNotification =
+        status?.let { copy(status = cacheStatus(session, it, readVersion)) } ?: this
+
+    override fun withLatestReplyCounts(session: AccountSession, notifications: List<TimelineNotification>): List<TimelineNotification> =
+        synchronized(statusCache) {
+            notifications.map { notification ->
+                val status = notification.status ?: return@map notification
+                val update = recentStatusUpdates[cacheKey(session, status.statusId)]?.lastOrNull {
+                    it.change.field == StatusActionField.Replies || it.change.field == null
+                } ?: return@map notification
+                notification.copy(status = status.copy(repliesCount = update.change.status.repliesCount))
+            }
+        }
 
     override suspend fun saveNotificationMarker(
         session: AccountSession,
@@ -751,7 +772,10 @@ class DefaultTimelineRepository(
 
     override suspend fun search(
         session: AccountSession, query: String, target: SearchTarget, offset: Int, limit: Int,
-    ): Result<SearchPage> = loadSearchPage(apiClientFactory, { cacheStatus(session, it) }, session, query, target, offset, limit)
+    ): Result<SearchPage> {
+        val readVersion = statusVersion.incrementAndGet()
+        return loadSearchPage(apiClientFactory, { cacheStatus(session, it, readVersion) }, session, query, target, offset, limit)
+    }
 
     override suspend fun resolveStatusUrl(session: AccountSession, url: String): Result<String?> = requestResult {
         val status = apiClientFactory.createForSearch(session.instanceUrl, session.accessToken)
@@ -764,8 +788,10 @@ class DefaultTimelineRepository(
         }
     }
 
-    override suspend fun getExplore(session: AccountSession, feed: ExploreFeed, cursor: String?, limit: Int): Result<ExplorePage> =
-        loadExplorePage(apiClientFactory, { cacheStatus(session, it) }, session, feed, cursor, limit)
+    override suspend fun getExplore(session: AccountSession, feed: ExploreFeed, cursor: String?, limit: Int): Result<ExplorePage> {
+        val readVersion = statusVersion.incrementAndGet()
+        return loadExplorePage(apiClientFactory, { cacheStatus(session, it, readVersion) }, session, feed, cursor, limit)
+    }
 
     override suspend fun getTag(session: AccountSession, name: String): Result<SearchTag> =
         loadExploreTag(apiClientFactory, session, name)
@@ -794,9 +820,7 @@ class DefaultTimelineRepository(
                     }
                     "notification" -> runCatching {
                         TimelineStreamEvent.NotificationReceived(
-                            json.decodeFromString<NotificationDto>(message.payload).toDomain().also {
-                                it.status?.let { status -> cacheStatus(session, status) }
-                            },
+                            json.decodeFromString<NotificationDto>(message.payload).toDomain().withCachedStatus(session, readVersion = 0),
                         ).takeUnless { moderation.value.hides(session, it.notification) }
                     }.getOrNull()
                     else -> null
@@ -842,6 +866,7 @@ class DefaultTimelineRepository(
         getHomeTimeline(session, maxId, limit)
     } else requestResult {
         require(limit in 1..40) { "タイムラインの取得件数が範囲外です" }
+        val readVersion = statusVersion.incrementAndGet()
         val response = apiClientFactory.create(session.instanceUrl, session.accessToken)
             .getPublicTimeline(
                 local = feed == TimelineFeed.Local,
@@ -849,8 +874,7 @@ class DefaultTimelineRepository(
                 maxId = maxId,
                 limit = limit,
             )
-        val statuses = response.map(StatusDto::toDomain)
-        statuses.forEach { cacheStatus(session, it) }
+        val statuses = response.map { cacheStatus(session, it.toDomain(), readVersion) }
         TimelinePage(
             statuses = statuses,
             nextMaxId = response.lastOrNull()?.id,
@@ -865,6 +889,37 @@ class DefaultTimelineRepository(
         cacheStatus(session, status, readVersion)
     }
 
+    override suspend fun refreshReplyCount(session: AccountSession, statusId: String): Result<TimelineStatus> = requestResult {
+        val readVersion = statusVersion.incrementAndGet()
+        val status = apiClientFactory.create(session.instanceUrl, session.accessToken).getStatus(statusId).toDomain()
+        statusWrites.withLock {
+            currentCoroutineContext().ensureActive()
+            val refreshed = cacheReplyCount(session, status, readVersion)
+            storeReplyCounts(session, refreshed)
+            refreshed
+        }
+    }
+
+    private fun cacheReplyCount(session: AccountSession, status: TimelineStatus, readVersion: Long): TimelineStatus =
+        synchronized(statusCache) {
+            val key = cacheKey(session, status.statusId)
+            if (readVersion >= (completedReplyReads[key] ?: 0)) {
+                completedReplyReads[key] = readVersion
+                // Protect the count from list reads already running when the refresh completes.
+                recordStatusUpdate(key, StatusUpdated(status, StatusActionField.Replies), statusVersion.incrementAndGet())
+            }
+            val merged = applyRecentActions(key, status, readVersion)
+            val cached = statusCache[key]?.copy(repliesCount = merged.repliesCount) ?: merged
+            if (!moderation.value.hides(session, cached)) statusCache[key] = cached
+            merged
+        }
+
+    private suspend fun storeReplyCounts(session: AccountSession, status: TimelineStatus) {
+        val update = StatusUpdated(status, StatusActionField.Replies)
+        storeStatusUpdates(session, listOf(update))
+        runCatching { notificationLocalDataSource?.applyReplyCount(session, status.statusId, status.repliesCount) }
+    }
+
     override suspend fun getHashtagTimeline(
         session: AccountSession,
         hashtag: String,
@@ -873,10 +928,10 @@ class DefaultTimelineRepository(
     ): Result<TimelinePage> = runCatching {
         require(hashtag.isNotBlank()) { "ハッシュタグが空です" }
         require(limit in 1..40) { "タイムラインの取得件数が範囲外です" }
+        val readVersion = statusVersion.incrementAndGet()
         val response = apiClientFactory.create(session.instanceUrl, session.accessToken)
             .getHashtagTimeline(hashtag = hashtag, maxId = maxId, limit = limit)
-        val statuses = response.map(StatusDto::toDomain)
-        statuses.forEach { cacheStatus(session, it) }
+        val statuses = response.map { cacheStatus(session, it.toDomain(), readVersion) }
         TimelinePage(
             statuses = statuses,
             nextMaxId = response.lastOrNull()?.id,
@@ -887,6 +942,18 @@ class DefaultTimelineRepository(
     override suspend fun getStatusDetail(
         session: AccountSession,
         statusId: String,
+    ): Result<StatusDetail> = loadStatusDetail(session, statusId)
+
+    override suspend fun getStatusDetailAfterReply(
+        session: AccountSession,
+        statusId: String,
+        replyToId: String,
+    ): Result<StatusDetail> = loadStatusDetail(session, statusId, replyToId)
+
+    private suspend fun loadStatusDetail(
+        session: AccountSession,
+        statusId: String,
+        replyToId: String? = null,
     ): Result<StatusDetail> = requestResult { coroutineScope {
         val api = apiClientFactory.create(session.instanceUrl, session.accessToken)
         val readVersion = statusVersion.incrementAndGet()
@@ -899,6 +966,7 @@ class DefaultTimelineRepository(
             val detail = synchronized(statusCache) {
                 fun remember(post: StatusDto): TimelineStatus {
                     val mapped = post.toDomain()
+                    if (mapped.statusId == replyToId) return cacheReplyCount(session, mapped, readVersion)
                     recordStatusUpdate(cacheKey(session, mapped.statusId), StatusUpdated(mapped), readVersion)
                     return cacheStatus(session, mapped)
                 }
@@ -906,7 +974,8 @@ class DefaultTimelineRepository(
             }
             val posts = (listOf(detail.status) + detail.ancestors + detail.descendants).distinctBy { it.statusId }
             conversationCache[cacheKey(session, statusId)] = CachedConversation(session, posts.map { it.statusId })
-            storeStatusUpdates(session, posts.map { StatusUpdated(it) })
+            storeStatusUpdates(session, posts.filter { it.statusId != replyToId }.map { StatusUpdated(it) })
+            posts.firstOrNull { it.statusId == replyToId }?.let { storeReplyCounts(session, it) }
             detail
         }
     } }

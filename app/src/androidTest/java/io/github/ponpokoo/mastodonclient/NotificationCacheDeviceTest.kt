@@ -55,6 +55,32 @@ class NotificationCacheDeviceTest {
         }
     }
 
+    @Test fun replyCountUpdatesSavedTabsByOriginalPostWithoutChangingOtherFields() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(context, BrowsingDatabase::class.java).build()
+        try {
+            val source = RoomNotificationLocalDataSource(database) { true }
+            val other = account.copy(sessionId = "other")
+            val original = notification("a")
+            val boost = notification("b").let { it.copy(status = original.status!!.copy(timelineId = "boost", boostedBy = author)) }
+            val unrelated = notification("c")
+            source.write(account, listOf(original, boost, unrelated))
+            source.writeCategory(account, NotificationCategory.Mentions, listOf(boost))
+            source.write(other, listOf(original))
+            source.writeMarker(account, "marker")
+
+            source.applyReplyCount(account, "post-a", 5)
+
+            val expectedOriginal = original.copy(status = original.status!!.copy(repliesCount = 5))
+            val expectedBoost = boost.copy(status = boost.status!!.copy(repliesCount = 5))
+            assertEquals(listOf(expectedOriginal, expectedBoost, unrelated), source.read(account).notifications)
+            assertEquals(listOf(expectedBoost), source.readCategory(account, NotificationCategory.Mentions).notifications)
+            assertEquals(listOf(original), source.read(other).notifications)
+            assertEquals("marker", source.read(account).lastReadId)
+        } finally {
+            database.close()
+        }
+    }
+
     @Test fun accountAndInstanceAreIsolatedAndLateWritesAfterLogoutAreRejected() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(context, BrowsingDatabase::class.java).build()
         val second = account.copy(sessionId = "two")

@@ -241,11 +241,17 @@ class StatusDetailActionsTest : ScreenViewModelTestBase() {
         val posted = testStatus("new-reply").copy(inReplyToId = "parent")
         val staleResponse = CompletableDeferred<Result<StatusDetail>>()
         var requests = 0
+        val replyTargets = mutableListOf<String>()
         val repository = object : Repository() {
             override fun getCachedConversation(session: AccountSession, sourceStatusId: String, statusId: String) = cached
-            override suspend fun getStatusDetail(session: AccountSession, statusId: String): Result<StatusDetail> =
-                if (++requests == 1) withContext(NonCancellable) { staleResponse.await() }
-                else Result.success(cached.copy(descendants = cached.descendants + posted))
+            override suspend fun getStatusDetail(session: AccountSession, statusId: String): Result<StatusDetail> {
+                requests++
+                return withContext(NonCancellable) { staleResponse.await() }
+            }
+            override suspend fun getStatusDetailAfterReply(session: AccountSession, statusId: String, replyToId: String): Result<StatusDetail> {
+                replyTargets += replyToId
+                return Result.success(cached.copy(descendants = listOf(cached.descendants.single().copy(repliesCount = 1), posted)))
+            }
         }
         val model = own(StatusDetailViewModel("root", repository, auth))
         runCurrent()
@@ -258,8 +264,10 @@ class StatusDetailActionsTest : ScreenViewModelTestBase() {
         staleResponse.complete(Result.success(cached))
         advanceUntilIdle()
 
-        assertEquals(2, requests)
+        assertEquals(1, requests)
+        assertEquals(listOf("parent"), replyTargets)
         assertEquals(listOf("parent", "new-reply"), model.uiState.value.detail!!.descendants.map { it.statusId })
+        assertEquals(1L, model.uiState.value.detail!!.descendants.first().repliesCount)
         assertFalse(model.uiState.value.isLoading)
     }
 

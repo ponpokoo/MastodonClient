@@ -64,6 +64,12 @@ interface TimelineRepository : ServerAccountSettingsRepository {
     fun getCachedStatus(session: AccountSession, statusId: String): TimelineStatus? = null
     suspend fun getCachedHomeStatus(session: AccountSession, statusId: String): TimelineStatus? = null
 
+    suspend fun refreshReplyCount(session: AccountSession, statusId: String): Result<TimelineStatus> =
+        getTimelineStatus(session, statusId)
+
+    fun withLatestReplyCounts(session: AccountSession, notifications: List<TimelineNotification>): List<TimelineNotification> =
+        notifications
+
     suspend fun getTimelineStatus(session: AccountSession, timelineId: String): Result<TimelineStatus> =
         Result.failure(UnsupportedOperationException("投稿の取得は未対応です"))
 
@@ -200,6 +206,9 @@ interface TimelineRepository : ServerAccountSettingsRepository {
     suspend fun resolveStatusUrl(session: AccountSession, url: String): Result<String?> = Result.success(null)
 
     fun observeUserStream(session: AccountSession): Flow<TimelineStreamEvent> = emptyFlow()
+
+    suspend fun getStatusDetailAfterReply(session: AccountSession, statusId: String, replyToId: String): Result<StatusDetail> =
+        getStatusDetail(session, statusId)
 
     suspend fun getStatusDetail(session: AccountSession, statusId: String): Result<StatusDetail> =
         Result.failure(UnsupportedOperationException("投稿詳細は未対応です"))

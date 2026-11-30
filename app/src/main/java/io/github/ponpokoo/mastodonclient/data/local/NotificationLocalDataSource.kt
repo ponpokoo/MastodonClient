@@ -26,6 +26,7 @@ interface NotificationLocalDataSource {
         if (category == NotificationCategory.All) write(session, notifications)
     }
     suspend fun writeReadState(session: AccountSession, state: NotificationReadState) = Unit
+    suspend fun applyReplyCount(session: AccountSession, statusId: String, repliesCount: Long) = Unit
     suspend fun deleteFollowRequestNotifications(session: AccountSession, accountId: String): Set<String> = emptySet()
 }
 
@@ -98,6 +99,35 @@ class RoomNotificationLocalDataSource(
             dao.writeMarker(NotificationMarkerEntity(session.sessionId, session.instanceUrl.trimEnd('/'), lastReadId))
         }
     }
+
+    override suspend fun applyReplyCount(session: AccountSession, statusId: String, repliesCount: Long) =
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                if (!isAccountPresent(session)) return@withTransaction
+                currentCoroutineContext().ensureActive()
+                val instance = session.instanceUrl.trimEnd('/')
+                fun update(notification: TimelineNotification): TimelineNotification {
+                    val status = notification.status ?: return notification
+                    if (status.statusId != statusId || status.repliesCount == repliesCount) return notification
+                    return notification.copy(status = status.copy(repliesCount = repliesCount))
+                }
+
+                val changedRows = dao.read(session.sessionId, instance).mapNotNull { row ->
+                    val notification = try { json.decodeFromString<TimelineNotification>(row.payload) }
+                        catch (_: SerializationException) { return@mapNotNull null }
+                    val updated = update(notification)
+                    if (updated == notification) null else row.copy(payload = json.encodeToString(updated))
+                }
+                if (changedRows.isNotEmpty()) dao.insert(changedRows)
+                for (category in listOf(NotificationCategory.Mentions, NotificationCategory.Reactions)) {
+                    val rows = decodeNotifications(dao.readCategory(session.sessionId, instance, category.name))
+                    val updated = rows.map(::update)
+                    if (updated != rows) {
+                        dao.writeCategory(NotificationCategoryCacheEntity(session.sessionId, instance, category.name, json.encodeToString(updated)))
+                    }
+                }
+            }
+        }
 
     override suspend fun deleteFollowRequestNotifications(session: AccountSession, accountId: String): Set<String> =
         withContext(Dispatchers.IO) {

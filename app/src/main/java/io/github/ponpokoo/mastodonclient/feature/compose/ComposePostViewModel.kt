@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
+
 import io.github.ponpokoo.mastodonclient.domain.model.DraftMediaFailure
 import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
 import io.github.ponpokoo.mastodonclient.domain.model.PollValidationError
@@ -119,7 +121,18 @@ class ComposePostViewModel(
     private val initialSharedText: String? = null,
     private val initialSharedMediaUris: List<String> = emptyList(),
     private val logMediaFailure: (String) -> Unit = { android.util.Log.w("MediaUpload", it) },
+    private val browsing: BrowsingSession? = null,
 ) : ViewModel() {
+    data class PostedReply(
+        val snapshot: BrowsingSession.Snapshot,
+        val account: AccountSession,
+        val statusId: String,
+    )
+
+    private var postedReply: PostedReply? = null
+
+    fun consumePostedReply(): PostedReply? = postedReply.also { postedReply = null }
+
     private val _uiState = MutableStateFlow(ComposePostUiState(
         replyToId = initialReplyToId,
         needsInitialReplyMentions = initialReplyToId != null,
@@ -739,6 +752,7 @@ class ComposePostViewModel(
             _uiState.update { it.copy(altReminderVisible = true) }
             return
         }
+        val postingSnapshot = browsing?.snapshot?.value
         _uiState.update { it.copy(isPosting = true, errorMessage = null) }
         postingJob = viewModelScope.launch {
             scheduleAttachments()
@@ -794,6 +808,10 @@ class ComposePostViewModel(
             currentCoroutineContext().ensureActive()
             result
                 .onSuccess {
+                    val replyToId = request.replyToId
+                    if (editStatusId == null && postingSnapshot != null && replyToId != null) {
+                        postedReply = PostedReply(postingSnapshot, session, replyToId)
+                    }
                     resetSubmission()
                     preferencesStore.removeComposeBuffer(draftKey(session.sessionId))
                     val completedDraftKey = restoredDraftKey
@@ -1152,11 +1170,12 @@ class ComposePostViewModel(
         private val nativeQuote: Boolean = false,
         private val initialSharedText: String? = null,
         private val initialSharedMediaUris: List<String> = emptyList(),
+        private val browsing: BrowsingSession? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
             ComposePostViewModel(replyToId, editStatusId, timelineRepository, authRepository, preferencesStore,
                 deleteDraftFile, draftMediaRepository, quoteStatusId, quoteStatusUrl, nativeQuote,
-                initialSharedText, initialSharedMediaUris) as T
+                initialSharedText, initialSharedMediaUris, browsing = browsing) as T
     }
 }

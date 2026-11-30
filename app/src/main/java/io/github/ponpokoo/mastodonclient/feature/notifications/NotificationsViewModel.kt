@@ -401,6 +401,7 @@ class NotificationsViewModel(
         keepHighlights: Boolean = false) {
         requestedCategories += category
         val snapshot = currentSnapshot() ?: return
+        val account = snapshot.account ?: return
         ensureReadState(snapshot)
         checkCapabilities()
         if (!_uiState.value.canExplore(category)) {
@@ -437,19 +438,22 @@ class NotificationsViewModel(
             // Start REST immediately; only disk restoration, never the read marker, precedes its display.
             val pageRequest = async {
                 if (category != NotificationCategory.All) capabilityJob?.join()
-                timelineRepository.getNotificationPage(snapshot.account!!, category,
+                timelineRepository.getNotificationPage(account, category,
                     supportsTypeFiltering = _uiState.value.capabilities?.supportsTypeFiltering == true)
             }
             cacheReady.await()
             if (category !in restoredCategories) {
-                val cached = timelineRepository.getCachedNotificationCategory(snapshot.account!!, category).forSession(snapshot).getOrNull()
+                val cached = timelineRepository.getCachedNotificationCategory(account, category).forSession(snapshot).getOrNull()
                 restoredCategories += category
-                if (cached != null) updateList(category) { it.copy(notifications =
-                    mergeNotifications(it.notifications, cached.notifications)) }
+                if (cached != null) {
+                    val restored = timelineRepository.withLatestReplyCounts(account, cached.notifications)
+                    updateList(category) { it.copy(notifications = mergeNotifications(it.notifications, restored)) }
+                }
             }
             pageRequest.await().forSession(snapshot).onSuccess { page ->
+                val withLatestCounts = timelineRepository.withLatestReplyCounts(account, page.notifications)
                 val pageRows = if (category == NotificationCategory.All)
-                    visibleFollowRequestNotifications(page.notifications, followRequestRevisionAtStart) else page.notifications
+                    visibleFollowRequestNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts
                 updateList(category) { tab ->
                     // Only join restored history after the fresh page's tail. Keeping the
                     // whole snapshot could hide a gap or resurrect rows omitted by REST.
@@ -578,6 +582,7 @@ class NotificationsViewModel(
 
     private fun loadNext(automatic: Boolean) {
         val snapshot = currentSnapshot() ?: return
+        val account = snapshot.account ?: return
         val category = _uiState.value.selectedCategory
         val tab = _uiState.value.list(category)
         val cursor = tab.nextMaxId ?: return
@@ -586,11 +591,12 @@ class NotificationsViewModel(
         val followRequestRevisionAtStart = followRequestRevision
         updateList(category) { it.copy(isLoadingMore = true, error = null, errorIsPagination = false) }
         pageJobs[category] = requestScope.launch {
-            timelineRepository.getNotificationPage(snapshot.account!!, category, cursor,
+            timelineRepository.getNotificationPage(account, category, cursor,
                 supportsTypeFiltering = tab.serverFiltered && _uiState.value.capabilities?.supportsTypeFiltering == true)
                 .forSession(snapshot).onSuccess { page ->
+                    val withLatestCounts = timelineRepository.withLatestReplyCounts(account, page.notifications)
                     val pageRows = if (category == NotificationCategory.All)
-                        visibleFollowRequestNotifications(page.notifications, followRequestRevisionAtStart) else page.notifications
+                        visibleFollowRequestNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts
                     updateList(category) { current ->
                         val added = pageRows.filterNot { n -> current.notifications.any { it.id == n.id } }
                         current.copy(notifications = mergeNotifications(current.notifications, pageRows),

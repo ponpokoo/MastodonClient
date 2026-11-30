@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
+import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
+
 import androidx.lifecycle.viewModelScope
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -37,7 +39,8 @@ class ComposeReplyTest : ScreenViewModelTestBase() {
         override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
             transform(data.value).also { data.value = it }
     }
-    private fun model(repository: ScreenRepositoryFake, preferences: UserPreferencesStore, replyId: String? = "parent") = own(
+    private fun model(repository: ScreenRepositoryFake, preferences: UserPreferencesStore, replyId: String? = "parent",
+        browsing: BrowsingSession? = null) = own(
         ComposePostViewModel(replyId, null, repository, object : AuthRepository {
             override suspend fun createAuthorizationUrl(instanceUrl: String) = Result.success("")
             override suspend fun completeAuthorization(callbackUrl: String) = Result.success(testAccount)
@@ -46,7 +49,7 @@ class ComposeReplyTest : ScreenViewModelTestBase() {
             override suspend fun logout() = Unit
         }, preferences, {}, object : DraftMediaRepository {
             override suspend fun importMedia(sessionId: String, uris: List<String>) = Result.success(io.github.ponpokoo.mastodonclient.domain.model.MediaImportResult())
-        }, logMediaFailure = {}),
+        }, logMediaFailure = {}, browsing = browsing),
     )
 
     @Test fun directReplyOverridesLocalAndServerDefaultsAndSendsAllOtherParticipants() = runTest(dispatcher) {
@@ -64,7 +67,8 @@ class ComposeReplyTest : ScreenViewModelTestBase() {
             }
             val preferences = UserPreferencesStore(MemoryPreferences())
             preferences.setAccountPreferences(testAccount.sessionId, AccountPreferences(defaultVisibility = default))
-            val vm = model(repository, preferences)
+            val browsing = BrowsingSession().also { it.activate(testAccount) }
+            val vm = model(repository, preferences, browsing = browsing)
             advanceUntilIdle()
             assertEquals(PostVisibility.Direct, vm.uiState.value.visibility)
             assertEquals("@alice@example.org @bob@other.example ", vm.uiState.value.text)
@@ -74,6 +78,8 @@ class ComposeReplyTest : ScreenViewModelTestBase() {
             assertEquals("direct", posts.single().visibility)
             assertEquals("parent", posts.single().replyToId)
             assertEquals("@alice@example.org @bob@other.example hello", posts.single().text)
+            assertEquals(ComposePostViewModel.PostedReply(browsing.snapshot.value, testAccount, "parent"), vm.consumePostedReply())
+            assertNull(vm.consumePostedReply())
         }
     }
 

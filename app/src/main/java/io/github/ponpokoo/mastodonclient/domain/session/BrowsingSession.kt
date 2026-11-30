@@ -73,7 +73,7 @@ fun BrowsingSession.Change.applyStatusUpdateTo(status: TimelineStatus): Timeline
 /** Stored updates have already been handled by the repository's Home cache write. */
 enum class StatusUpdateKind { Confirmed, Optimistic, RolledBack, Stored }
 
-enum class StatusActionField { Favourite, Reblog, Reaction, Bookmark, Pin, Poll }
+enum class StatusActionField { Favourite, Reblog, Reaction, Bookmark, Pin, Poll, Replies }
 
 /** Keep boost context/identity when updating a status displayed in multiple lists. */
 fun TimelineStatus.withUpdatedActions(
@@ -86,6 +86,7 @@ fun TimelineStatus.withUpdatedActions(
     StatusActionField.Bookmark -> copy(bookmarked = updated.bookmarked)
     StatusActionField.Pin -> copy(pinned = updated.pinned)
     StatusActionField.Poll -> copy(poll = updated.poll)
+    StatusActionField.Replies -> copy(repliesCount = updated.repliesCount)
     null -> copy(
         repliesCount = updated.repliesCount,
         boostsCount = updated.boostsCount,

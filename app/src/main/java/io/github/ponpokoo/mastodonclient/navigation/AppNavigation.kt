@@ -1,5 +1,7 @@
 package io.github.ponpokoo.mastodonclient.navigation
 
+import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
+
 import io.github.ponpokoo.mastodonclient.feature.common.resolve
 import io.github.ponpokoo.mastodonclient.R
 import androidx.compose.ui.res.stringResource
@@ -106,6 +108,8 @@ private data class PendingNotificationNavigation(
 )
 
 private const val POSTED_REPLY_TO_ID = "postedReplyToId"
+private const val POSTED_REPLY_GENERATION = "postedReplyGeneration"
+private const val POSTED_REPLY_SESSION_ID = "postedReplySessionId"
 
 @Composable
 fun AppNavigation(
@@ -535,7 +539,13 @@ fun AppNavigation(
                 val handle = backStackEntry.savedStateHandle
                 handle.getStateFlow<String?>(POSTED_REPLY_TO_ID, null).collect { replyToId ->
                     if (replyToId != null) {
-                        detailViewModel.onReplyPosted(replyToId)
+                        val snapshot = mainModel.browsing.snapshot.value
+                        if (handle.get<Long>(POSTED_REPLY_GENERATION) == snapshot.generation &&
+                            handle.get<String>(POSTED_REPLY_SESSION_ID) == snapshot.account?.sessionId &&
+                            !detailViewModel.onReplyPosted(replyToId)
+                        ) {
+                            mainModel.refreshReplyCount(snapshot, replyToId)
+                        }
                         handle.set<String?>(POSTED_REPLY_TO_ID, null)
                     }
                 }
@@ -590,6 +600,8 @@ fun AppNavigation(
                 }
             }
             val route = backStackEntry.toRoute<Route.ComposePost>()
+            val mainEntry = remember(backStackEntry) { runCatching { navController.getBackStackEntry(Route.Timeline) }.getOrNull() }
+            val mainModel = mainEntry?.let { mainSessionViewModel(it, mainSessionFactory) }
             val composeViewModel: ComposePostViewModel = viewModel(
                 factory = ComposePostViewModel.Factory(
                     route.replyToId,
@@ -608,6 +620,7 @@ fun AppNavigation(
                     nativeQuote = route.nativeQuote,
                     initialSharedText = route.sharedText,
                     initialSharedMediaUris = (route.sharedMediaUris + listOfNotNull(route.sharedImageUri)).distinct(),
+                    browsing = mainModel?.browsing,
                 ),
             )
             androidx.compose.runtime.DisposableEffect(backStackEntry.id, composeViewModel) {
@@ -619,11 +632,17 @@ fun AppNavigation(
                 isEditing = route.editStatusId != null,
                 onClose = { navController.popBackStack() },
                 onPosted = {
-                    if (route.editStatusId == null) {
+                    val reply = composeViewModel.consumePostedReply()
+                    if (reply != null && mainModel != null && mainModel.browsing.snapshot.value == reply.snapshot) {
                         val previous = navController.previousBackStackEntry
-                        val replyToId = composeViewModel.uiState.value.replyToId
-                        if (replyToId != null && previous?.destination?.hasRoute<Route.StatusDetail>() == true) {
-                            previous.savedStateHandle[POSTED_REPLY_TO_ID] = replyToId
+                        if (previous?.destination?.hasRoute<Route.StatusDetail>() == true &&
+                            reply.account.hasSameCredentials(reply.snapshot.account)
+                        ) {
+                            previous.savedStateHandle[POSTED_REPLY_GENERATION] = reply.snapshot.generation
+                            previous.savedStateHandle[POSTED_REPLY_SESSION_ID] = reply.account.sessionId
+                            previous.savedStateHandle[POSTED_REPLY_TO_ID] = reply.statusId
+                        } else {
+                            mainModel.refreshReplyCount(reply.snapshot, reply.statusId, reply.account)
                         }
                     }
                     navController.popBackStack()

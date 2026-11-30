@@ -1274,6 +1274,59 @@ class DefaultTimelineRepositoryTest {
         }
     }
 
+    @Test fun replyRefreshKeepsNewCountAcrossAnInFlightNotificationPageAndPreservesOtherFields() = runTest {
+        MockWebServer().use { server ->
+            val replyRequested = CompletableDeferred<Unit>()
+            val notificationRequested = CompletableDeferred<Unit>()
+            val releaseReply = CountDownLatch(1)
+            val releaseNotification = CountDownLatch(1)
+            val original = basicStatusJson("original")
+            val updated = original.dropLast(1) + ""","replies_count":4,"favourites_count":1}"""
+            val favourite = original.dropLast(1) + ""","favourited":true,"favourites_count":5}"""
+            val boost = basicStatusJson("boost").dropLast(1) + ""","reblog":$favourite}"""
+            val notification = """[{"id":"old-mention","type":"mention","created_at":"2026-09-08T00:00:00Z",
+                "account":{"id":"a","username":"alice","acct":"alice"},"status":$boost}]"""
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.requestUrl?.encodedPath) {
+                    "/api/v1/statuses/original" -> {
+                        replyRequested.complete(Unit)
+                        if (releaseReply.await(10, TimeUnit.SECONDS)) MockResponse().setBody(updated)
+                        else MockResponse().setResponseCode(500)
+                    }
+                    "/api/v1/statuses/original/favourite" -> MockResponse().setBody(favourite)
+                    "/api/v1/notifications" -> {
+                        notificationRequested.complete(Unit)
+                        if (releaseNotification.await(10, TimeUnit.SECONDS)) MockResponse().setBody(notification)
+                        else MockResponse().setResponseCode(500)
+                    }
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+            val session = testSession(server)
+            val repository = DefaultTimelineRepository(ApiClientFactory())
+            val refreshing = async { repository.refreshReplyCount(session, "original").getOrThrow() }
+            replyRequested.await()
+            val page = async { repository.getNotifications(session, maxId = "previous", limit = 40).getOrThrow() }
+            try {
+                notificationRequested.await()
+                repository.setFavourite(session, "original", true).getOrThrow()
+                releaseReply.countDown()
+                assertEquals(4L, refreshing.await().repliesCount)
+                assertEquals(5L, repository.getCachedStatus(session, "original")?.favouritesCount)
+            } finally {
+                releaseReply.countDown()
+                releaseNotification.countDown()
+            }
+            val displayed = requireNotNull(page.await().notifications.single().status)
+            assertEquals("boost", displayed.timelineId)
+            assertEquals("original", displayed.statusId)
+            assertEquals(4L, displayed.repliesCount)
+            assertTrue(displayed.favourited)
+            assertEquals(5L, displayed.favouritesCount)
+            assertNull(repository.getCachedStatus(session.copy(sessionId = "other"), "original"))
+        }
+    }
+
     private fun testSession(server: MockWebServer) = AccountSession(
         sessionId = "session",
         instanceUrl = server.url("/").toString().removeSuffix("/"),

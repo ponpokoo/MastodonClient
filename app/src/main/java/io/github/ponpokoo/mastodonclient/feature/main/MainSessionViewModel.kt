@@ -14,7 +14,11 @@ import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
 import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
+import io.github.ponpokoo.mastodonclient.domain.session.StatusActionField
+import io.github.ponpokoo.mastodonclient.domain.session.StatusUpdateKind
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -56,6 +60,7 @@ class MainSessionViewModel(
     private var displayRefreshJob: Job? = null
     private var settingsJob: Job? = null
     private var filterSyncJob: Job? = null
+    private val replyRefreshJob = SupervisorJob(viewModelScope.coroutineContext[Job])
     private var filtersDirty = false
     private var streamingSnapshot: BrowsingSession.Snapshot? = null
     private var preferencesReady = preferencesStore == null
@@ -123,6 +128,18 @@ class MainSessionViewModel(
         }
     }
 
+    fun refreshReplyCount(snapshot: BrowsingSession.Snapshot, statusId: String, account: AccountSession? = snapshot.account) {
+        if (account == null) return
+        if (browsing.snapshot.value != snapshot) return
+        viewModelScope.launch(replyRefreshJob) {
+            val status = timelineRepository.refreshReplyCount(account, statusId).getOrNull() ?: return@launch
+            currentCoroutineContext().ensureActive()
+            if (!account.hasSameCredentials(snapshot.account)) return@launch
+            val update = BrowsingSession.Change.StatusUpdated(status, StatusActionField.Replies, StatusUpdateKind.Stored)
+            browsing.publish(snapshot, BrowsingSession.Change.StoredStatusUpdates(listOf(update)))
+        }
+    }
+
     fun switchAccount(sessionId: String) {
         if (uiState.value.session?.sessionId == sessionId || accountChangeJob?.isActive == true) return
         restoreJob?.cancel()
@@ -157,6 +174,7 @@ class MainSessionViewModel(
         streamingJob?.cancel()
         settingsJob?.cancel()
         filterSyncJob?.cancel()
+        replyRefreshJob.cancelChildren()
         browsing.activate(null)
         accountChangeJob = viewModelScope.launch {
             runCatchingCancellable {
@@ -194,6 +212,7 @@ class MainSessionViewModel(
         settingsJob?.cancel()
         filterSyncJob?.cancel()
         displayRefreshJob?.cancel()
+        replyRefreshJob.cancelChildren()
         browsing.activate(account)
         val snapshot = browsing.snapshot.value
         mutableState.update { it.copy(session = account, sessions = sessions, requiresLogin = account == null, errorMessage = null) }

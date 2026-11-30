@@ -23,7 +23,7 @@ internal suspend fun loadSearchPage(
         .let { result ->
             val results = SearchResults(
                 accounts = if (target == SearchTarget.Accounts) result.accounts.map(AccountDto::toDomain) else emptyList(),
-                statuses = if (target == SearchTarget.Posts) result.statuses.map(StatusDto::toDomain).onEach { cacheStatus(it) } else emptyList(),
+                statuses = if (target == SearchTarget.Posts) result.statuses.map { cacheStatus(it.toDomain()) } else emptyList(),
                 hashtags = if (target == SearchTarget.Hashtags) result.hashtags.map { it.toSearchTag() } else emptyList(),
             )
             val count = results.count(target)

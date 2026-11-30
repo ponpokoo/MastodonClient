@@ -18,6 +18,7 @@ import io.github.ponpokoo.mastodonclient.domain.model.StatusDetail
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
 import io.github.ponpokoo.mastodonclient.domain.model.MastodonList
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
+import io.github.ponpokoo.mastodonclient.domain.session.StatusActionField
 import io.github.ponpokoo.mastodonclient.domain.session.StatusUpdateKind
 import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
@@ -159,8 +160,10 @@ class StatusDetailViewModel(
         if (!_uiState.value.isLoading) load()
     }
 
-    fun onReplyPosted(replyToId: String) {
-        if (replyToId == statusId || findStatus(replyToId) != null) load()
+    fun onReplyPosted(replyToId: String): Boolean {
+        if (replyToId != statusId && findStatus(replyToId) == null) return false
+        load(replyToId = replyToId)
+        return true
     }
 
     fun toggleFavourite(status: TimelineStatus) = runOptimisticAction(status, statusActionManager::beginFavourite)
@@ -273,13 +276,13 @@ class StatusDetailViewModel(
         } else error.messageOrResource(fallback)) }
     }
 
-    private fun load(showCachedDetail: Boolean = false): Job {
+    private fun load(showCachedDetail: Boolean = false, replyToId: String? = null): Job {
         loadJob?.cancel()
         return actionScope.launch {
             val updates = mutableMapOf<String, MutableList<BrowsingSession.Change.StatusUpdated>>()
             updatesDuringLoad = updates
             try {
-                loadConversation(showCachedDetail, updates)
+                loadConversation(showCachedDetail, updates, replyToId)
             } finally {
                 if (updatesDuringLoad === updates) updatesDuringLoad = null
             }
@@ -289,6 +292,7 @@ class StatusDetailViewModel(
     private suspend fun loadConversation(
         showCachedDetail: Boolean,
         updates: MutableMap<String, MutableList<BrowsingSession.Change.StatusUpdated>>,
+        replyToId: String?,
     ) {
         val snapshot = browsing?.snapshot?.value
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -320,7 +324,8 @@ class StatusDetailViewModel(
         }
         _uiState.update { it.copy(showInitialLoadingIndicator = it.detail == null) }
         updates.clear()
-        val result = timelineRepository.getStatusDetail(current, statusId)
+        val result = if (replyToId == null) timelineRepository.getStatusDetail(current, statusId)
+            else timelineRepository.getStatusDetailAfterReply(current, statusId, replyToId)
         if (!isCurrentAction(current, snapshot)) return
         result.onSuccess { detail ->
             val confirmed = detail.mapStatuses { status -> updates[status.statusId].orEmpty().fold(status) { post, change -> change.applyTo(post) } }
@@ -330,7 +335,10 @@ class StatusDetailViewModel(
             if (snapshot != null) {
                 val updatesToPublish = (listOf(confirmed.status) + confirmed.ancestors + confirmed.descendants)
                     .distinctBy { it.statusId }
-                    .map { BrowsingSession.Change.StatusUpdated(it, kind = StatusUpdateKind.Stored) }
+                    .map { status ->
+                        val field = if (status.statusId == replyToId) StatusActionField.Replies else null
+                        BrowsingSession.Change.StatusUpdated(status, field, StatusUpdateKind.Stored)
+                    }
                 browsing.publish(snapshot, BrowsingSession.Change.StoredStatusUpdates(updatesToPublish, source = conversationUpdateSource))
             }
         }
