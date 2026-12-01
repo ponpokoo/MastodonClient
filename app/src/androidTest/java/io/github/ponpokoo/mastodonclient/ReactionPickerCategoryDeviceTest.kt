@@ -3,21 +3,29 @@ package io.github.ponpokoo.mastodonclient
 import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.View
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.OverscrollFactory
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -26,27 +34,44 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Velocity
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.RootMatchers.isDialog as isAndroidDialog
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.Uri
+import coil3.asImage
+import coil3.decode.DataSource
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
 import io.github.ponpokoo.mastodonclient.domain.model.CustomEmoji
 import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerSheet
 import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerDataState
+import io.github.ponpokoo.mastodonclient.feature.emoji.PICKER_GRID_HORIZONTAL_PADDING
+import io.github.ponpokoo.mastodonclient.feature.emoji.emojiPickerGrid
 import io.github.ponpokoo.mastodonclient.ui.theme.MastodonClientTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlinx.coroutines.CompletableDeferred
 import java.io.File
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class ReactionPickerCategoryDeviceTest {
     @get:Rule val composeRule = createComposeRule()
@@ -298,8 +323,89 @@ class ReactionPickerCategoryDeviceTest {
         composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, group19Label)).assertIsSelected()
     }
 
+    @Test fun horizontalSwipeSwitchesBetweenCategoriesAndSyncsStrip() {
+        composeRule.setContent {
+            MastodonClientTheme {
+                EmojiPickerSheet(
+                    canUndo = false,
+                    onDismiss = {},
+                    onSelected = {},
+                    data = EmojiPickerDataState(
+                        customEmojis = listOf(emoji("custom_a", "カスタムA")),
+                        history = listOf("👍"),
+                    ),
+                )
+            }
+        }
+        val allDescription = appString(R.string.emoji_category_description, appString(R.string.emoji_category_all))
+        val historyDescription = appString(R.string.emoji_category_description, appString(R.string.emoji_category_history))
+        val favoritesDescription = appString(R.string.emoji_category_description, appString(R.string.emoji_category_favourites))
+        val inActiveList = hasAnyAncestor(hasTestTag("reaction_emoji_list"))
+        composeRule.onNodeWithContentDescription(allDescription).assertIsSelected()
+
+        composeRule.onNodeWithTag("reaction_emoji_list").performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription(historyDescription).assertIsSelected()
+        composeRule.onNode(hasText("👍") and inActiveList).assertIsDisplayed()
+        composeRule.onNode(hasText("😊") and inActiveList).assertDoesNotExist()
+
+        composeRule.onNodeWithTag("reaction_emoji_list").performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription(favoritesDescription).assertIsSelected()
+        composeRule.onNode(hasText(appString(R.string.emoji_favourites_empty)) and inActiveList).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("reaction_emoji_list").performTouchInput { swipeRight() }
+        composeRule.onNodeWithContentDescription(historyDescription).assertIsSelected()
+        composeRule.onNode(hasText("👍") and inActiveList).assertIsDisplayed()
+    }
+
+    @Test fun categoryStripScrollsWithoutAnOverscrollEffectAtItsEdge() {
+        var horizontalOverscroll = false
+        var verticalOverscroll = false
+        val factory = object : OverscrollFactory {
+            override fun equals(other: Any?): Boolean = this === other
+
+            override fun hashCode(): Int = System.identityHashCode(this)
+
+            override fun createOverscrollEffect(): OverscrollEffect = object : OverscrollEffect {
+                override val isInProgress = false
+
+                override fun applyToScroll(delta: Offset, source: NestedScrollSource, performScroll: (Offset) -> Offset): Offset {
+                    val consumed = performScroll(delta)
+                    val remaining = delta - consumed
+                    if (abs(remaining.x) > 1f) horizontalOverscroll = true
+                    if (abs(remaining.y) > 1f) verticalOverscroll = true
+                    return consumed
+                }
+
+                override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
+                    performFling(velocity)
+                }
+            }
+        }
+        val emojis = (0 until 20).map { emoji("custom_$it", "group_$it") }
+        composeRule.setContent {
+            MastodonClientTheme {
+                CompositionLocalProvider(LocalOverscrollFactory provides factory) {
+                    EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis))
+                }
+            }
+        }
+        val allDescription = appString(R.string.emoji_category_description, appString(R.string.emoji_category_all))
+        val strip = composeRule.onNode(hasScrollAction() and hasAnyDescendant(hasContentDescription(allDescription)))
+        strip.performTouchInput { swipeRight() }
+        composeRule.onNodeWithContentDescription(allDescription).assertIsDisplayed()
+        strip.performTouchInput { swipeLeft() }
+        composeRule.onNodeWithContentDescription(allDescription).assertIsNotDisplayed()
+
+        composeRule.onNodeWithTag("reaction_emoji_list").performTouchInput { swipeRight() }
+        composeRule.onNodeWithTag("reaction_emoji_list").performTouchInput { swipeDown() }
+        composeRule.runOnIdle {
+            assertTrue("The emoji list should still receive vertical overscroll", verticalOverscroll)
+            assertEquals(false, horizontalOverscroll)
+        }
+    }
+
     @Test fun wideCategoryRepresentativeKeepsItsHeightAndOriginalAspectRatio() {
-        val wide = imageEmoji("wide_representative", "横長", 320, 40)
+        val wide = imageEmoji("wide_representative_6_to_1", "横長", 240, 40)
         val square = imageEmoji("square_representative", "正方形", 40, 40)
         composeRule.setContent {
             MastodonClientTheme {
@@ -313,11 +419,11 @@ class ReactionPickerCategoryDeviceTest {
         val squareImage = composeRule.onNodeWithTag("reaction_category_image:custom:正方形", useUnmergedTree = true)
         composeRule.waitUntil(5_000) {
             val bounds = wideImage.fetchSemanticsNode().boundsInRoot
-            bounds.width > bounds.height * 7
+            bounds.width > bounds.height * 5
         }
         val wideBounds = wideImage.fetchSemanticsNode().boundsInRoot
         val squareBounds = squareImage.fetchSemanticsNode().boundsInRoot
-        assertEquals(8f, wideBounds.width / wideBounds.height, 0.1f)
+        assertEquals(6f, wideBounds.width / wideBounds.height, 0.1f)
         assertEquals(squareBounds.height, wideBounds.height, 1f)
         val categoryBounds = composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, wideLabel))
             .fetchSemanticsNode().boundsInRoot
@@ -329,6 +435,135 @@ class ReactionPickerCategoryDeviceTest {
         chooseCategory(wideLabel)
         assertEquals(wideBounds.width, wideImage.fetchSemanticsNode().boundsInRoot.width, 1f)
         composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, wideLabel)).assertIsSelected()
+    }
+
+    @Test fun extraWideCategoryRepresentativeLeavesRoomForTheNextTab() {
+        val wide = imageEmoji("extra_wide_representative", "横長", 720, 40)
+        val next = emoji("next", "次")
+        composeRule.setContent {
+            MastodonClientTheme {
+                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {},
+                    data = EmojiPickerDataState(customEmojis = listOf(wide, next)))
+            }
+        }
+        val wideLabel = appString(R.string.emoji_category_custom, "横長")
+        chooseCategory(wideLabel)
+        val wideImage = composeRule.onNodeWithTag("reaction_category_image:custom:横長", useUnmergedTree = true)
+        val nextTab = composeRule.onNodeWithContentDescription(
+            appString(R.string.emoji_category_description, appString(R.string.emoji_category_custom, "次")),
+        )
+        composeRule.waitUntil(5_000) {
+            runCatching {
+                val bounds = wideImage.fetchSemanticsNode().boundsInRoot
+                bounds.height > 0f && abs(bounds.width / bounds.height - 18f) < 1f
+            }.getOrDefault(false)
+        }
+        val nextBounds = nextTab.fetchSemanticsNode().boundsInRoot
+        assertEquals(nextBounds.height, nextBounds.width, 1f)
+        composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_list)).assertIsDisplayed()
+        nextTab.performClick().assertIsSelected()
+    }
+
+    @Test fun wideCustomEmojiExpandsInPickerGridAndRetainsWidthAcrossCategorySwitches() {
+        val wide = imageEmoji("wide_tile", "横長一覧", 240, 40)
+        val square = imageEmoji("square_tile", "横長一覧", 40, 40)
+        val extraWide = imageEmoji("extra_wide_tile", "横長一覧", 720, 40)
+        composeRule.setContent {
+            MastodonClientTheme {
+                EmojiPickerSheet(
+                    canUndo = false,
+                    onDismiss = {},
+                    onSelected = {},
+                    data = EmojiPickerDataState(customEmojis = listOf(square, wide, extraWide)),
+                )
+            }
+        }
+        val categoryLabel = appString(R.string.emoji_category_custom, "横長一覧")
+        chooseCategory(categoryLabel)
+        val listBounds = composeRule.onNodeWithTag("reaction_emoji_list").fetchSemanticsNode().boundsInRoot
+        val squareNode = composeRule.onNodeWithContentDescription(":square_tile:", useUnmergedTree = true)
+        val wideNode = composeRule.onNodeWithContentDescription(":wide_tile:", useUnmergedTree = true)
+        val extraWideNode = composeRule.onNodeWithContentDescription(":extra_wide_tile:", useUnmergedTree = true)
+        composeRule.waitUntil(5_000) {
+            runCatching {
+                val sq = squareNode.fetchSemanticsNode().boundsInRoot
+                val wd = wideNode.fetchSemanticsNode().boundsInRoot
+                wd.height > 0f && wd.height < sq.height && abs(wd.width / wd.height - 6f) < 0.2f
+            }.getOrDefault(false)
+        }
+        val squareBounds = squareNode.fetchSemanticsNode().boundsInRoot
+        val wideBounds = wideNode.fetchSemanticsNode().boundsInRoot
+        val extraWideBounds = extraWideNode.fetchSemanticsNode().boundsInRoot
+        assertTrue("Wide emoji should render at timeline height, shorter than square cell: $wideBounds vs $squareBounds",
+            wideBounds.height < squareBounds.height)
+        assertEquals(6f, wideBounds.width / wideBounds.height, 0.2f)
+        assertTrue("Wide emoji should fit inside list: $wideBounds vs $listBounds",
+            wideBounds.right <= listBounds.right + 1f)
+        assertTrue("Extra-wide emoji should clamp to row width: $extraWideBounds vs $listBounds",
+            extraWideBounds.width >= wideBounds.width && extraWideBounds.right <= listBounds.right + 1f)
+        savePreview("wide-grid-tiles")
+        chooseCategory(appString(R.string.emoji_category_standard))
+        chooseCategory(categoryLabel)
+        assertEquals(wideBounds.width, wideNode.fetchSemanticsNode().boundsInRoot.width, 1f)
+    }
+
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
+    @Test fun delayedWideFavoritesStaySelectableAndKeepTheVisibleRowWhenTheyRepack() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefix = "https://emoji.test/picker/${UUID.randomUUID()}/"
+        val gate = CompletableDeferred<Unit>()
+        val previousLoader = SingletonImageLoader.get(context)
+        val loader = ImageLoader.Builder(context).components {
+            add(Fetcher.Factory<Uri> { data, _, _ ->
+                if (!data.toString().startsWith(prefix)) return@Factory null
+                Fetcher {
+                    gate.await()
+                    val bitmap = android.graphics.Bitmap.createBitmap(2048, 32, android.graphics.Bitmap.Config.ARGB_8888)
+                    ImageFetchResult(bitmap.asImage(), false, DataSource.MEMORY)
+                }
+            })
+        }.build()
+        SingletonImageLoader.setUnsafe(loader)
+        try {
+            val wide = (0..1).map { CustomEmoji("wide_$it", "$prefix$it", "$prefix$it", "バナー") }
+            val favorites = wide.map { it.shortcode } + "👍" + (3 until 80).map { "saved_$it" }
+            var selection: String? = null
+            composeRule.setContent {
+                MastodonClientTheme {
+                    EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = { selection = it },
+                        data = EmojiPickerDataState(customEmojis = wide, favorites = favorites))
+                }
+            }
+            chooseCategory(appString(R.string.emoji_category_favourites))
+            composeRule.onNodeWithText("👍").performClick()
+            composeRule.runOnIdle { assertEquals("👍", selection) }
+            val list = composeRule.onNodeWithTag("reaction_emoji_list")
+            val listWidth = list.fetchSemanticsNode().boundsInRoot.width.roundToInt()
+            val columns = with(composeRule.density) {
+                emojiPickerGrid(listWidth + 2 * PICKER_GRID_HORIZONTAL_PADDING.roundToPx()).columns
+            }
+            list.performScrollToIndex(2)
+            val anchor = composeRule.onNodeWithText("saved_${2 * columns}")
+            val newRowStart = composeRule.onNodeWithText("saved_${columns + 2}")
+            val before = anchor.fetchSemanticsNode().boundsInRoot
+            val listBefore = list.fetchSemanticsNode().boundsInRoot
+            gate.complete(Unit)
+            composeRule.waitUntil(5_000) {
+                runCatching {
+                    val after = anchor.fetchSemanticsNode().boundsInRoot
+                    val newStart = newRowStart.fetchSemanticsNode().boundsInRoot
+                    after.left > before.left + 1f && abs(newStart.top - after.top) <= 1f
+                }.getOrDefault(false)
+            }
+            val after = anchor.fetchSemanticsNode().boundsInRoot
+            val listAfter = list.fetchSemanticsNode().boundsInRoot
+            assertEquals("Anchor $before → $after, viewport $listBefore → $listAfter",
+                before.top - listBefore.top, after.top - listAfter.top, 1f)
+        } finally {
+            gate.complete(Unit)
+            SingletonImageLoader.setUnsafe(previousLoader)
+            loader.shutdown()
+        }
     }
 
     private fun imageEmoji(shortcode: String, category: String, width: Int, height: Int): CustomEmoji {

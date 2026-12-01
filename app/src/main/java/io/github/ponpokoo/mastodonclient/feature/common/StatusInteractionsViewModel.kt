@@ -142,6 +142,11 @@ class StatusInteractionsViewModel(
         return pickerConnection?.takeIf { it.sessionKey == key } ?: EmojiPickerConnection(key) {
             EmojiPickerState(viewModelScope, EmojiPickerDataSource(
                 customEmojis = flow {
+                    val cached = emojiCache[account.instanceUrl]
+                    if (cached != null) {
+                        emit(EmojiPickerEmojis(cached))
+                        return@flow
+                    }
                     emit(EmojiPickerEmojis(loading = true))
                     emit(loadCustomEmojis().fold(
                         onSuccess = { EmojiPickerEmojis(it) },
