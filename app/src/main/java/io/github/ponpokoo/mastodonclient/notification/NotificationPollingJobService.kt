@@ -13,6 +13,7 @@ import io.github.ponpokoo.mastodonclient.core.network.ApiClientFactory
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.core.security.SecureAuthStore
 import io.github.ponpokoo.mastodonclient.data.repository.DefaultTimelineRepository
+import io.github.ponpokoo.mastodonclient.domain.model.isFollowedNotification
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +78,7 @@ class NotificationPollingJobService : JobService() {
             if (previousId != null) {
                 page.notifications
                     .takeWhile { it.id != previousId }
+                    .filterNot { it.isFollowedNotification }
                     .take(MAX_NOTIFICATIONS_PER_ACCOUNT)
                     .asReversed()
                     .forEach { notification ->

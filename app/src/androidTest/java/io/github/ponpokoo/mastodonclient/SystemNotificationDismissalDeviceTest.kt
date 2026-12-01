@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.os.Build
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
+import io.github.ponpokoo.mastodonclient.domain.model.PushNotification
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
 import io.github.ponpokoo.mastodonclient.notification.SystemNotificationDataSource
@@ -17,6 +18,35 @@ import org.junit.Test
 import java.util.UUID
 
 class SystemNotificationDismissalDeviceTest {
+    @Test fun outgoingFollowIsHiddenWhileIncomingFollowNotificationsArePosted() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        if (Build.VERSION.SDK_INT >= 33) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val session = AccountSession("follow-${UUID.randomUUID()}", "https://instance.example", "test", "test", "Test", "", "test-token")
+        val local = SystemNotificationDataSource(context) { listOf(session) }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val author = StatusAuthor("sender", "Sender", "sender", "")
+        val expectedTags = setOf("${session.sessionId}:incoming-follow", "${session.sessionId}:incoming-request")
+        fun activeTags() = manager.activeNotifications.mapNotNull { it.tag }
+            .filter { it.startsWith("${session.sessionId}:") }.toSet()
+
+        try {
+            local.showNotification(session, TimelineNotification("outgoing-stream", "followed", "", author, null))
+            local.showPush(session, PushNotification("outgoing-push", "followed", "Follow accepted", "", null)) { true }
+            local.showNotification(session, TimelineNotification("incoming-follow", "follow", "", author, null))
+            local.showPush(session, PushNotification("incoming-request", "follow_request", "New follow request", "", null)) { true }
+
+            withTimeout(5_000) {
+                while (!activeTags().containsAll(expectedTags)) delay(25)
+            }
+            assertEquals(expectedTags, activeTags())
+        } finally {
+            local.deleteAccount(session.sessionId)
+        }
+    }
+
     @Test fun dismissingOneAccountKeepsOtherAccountsNotifications() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

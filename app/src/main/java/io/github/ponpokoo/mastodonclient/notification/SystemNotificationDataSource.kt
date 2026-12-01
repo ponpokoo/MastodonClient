@@ -17,7 +17,9 @@ import coil3.toBitmap
 import io.github.ponpokoo.mastodonclient.core.image.AvatarImages
 import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
+import io.github.ponpokoo.mastodonclient.domain.model.FOLLOWED_NOTIFICATION_TYPE
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
+import io.github.ponpokoo.mastodonclient.domain.model.isFollowedNotification
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -56,6 +58,7 @@ class SystemNotificationDataSource(private val context: android.content.Context,
         notification: TimelineNotification,
         isCurrent: suspend () -> Boolean = { true },
     ): Unit = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        if (notification.isFollowedNotification) return@withContext
         NotificationPollingScheduler.ensureNotificationChannel(context)
         val accountName = notification.account.displayName.ifBlank { notification.account.accountName }
         val title = context.getString(notificationTitleRes(notification.type), accountName)
@@ -66,12 +69,14 @@ class SystemNotificationDataSource(private val context: android.content.Context,
         showContent(session, notification.id, title, body, notification.account.avatarUrl) { isCurrent() }
     }
 
-    suspend fun showPush(session: AccountSession, notification: PushNotification, isCurrent: suspend () -> Boolean) =
+    suspend fun showPush(session: AccountSession, notification: PushNotification, isCurrent: suspend () -> Boolean) {
+        if (notification.type == FOLLOWED_NOTIFICATION_TYPE) return
         showContent(
             session, notification.id,
             notification.title ?: context.getString(R.string.notification_push_reaction_default_title),
             notification.body, notification.icon.orEmpty(), isCurrent,
         )
+    }
 
     suspend fun dismissForAccount(sessionId: String): Unit = kotlinx.coroutines.withContext(Dispatchers.IO) {
         if (sessionId.isBlank()) return@withContext

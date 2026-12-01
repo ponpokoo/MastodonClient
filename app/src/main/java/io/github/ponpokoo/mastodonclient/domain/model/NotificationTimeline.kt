@@ -4,6 +4,11 @@ import kotlinx.serialization.Serializable
 
 enum class FollowRequestDecision { Approve, Reject }
 
+internal const val FOLLOWED_NOTIFICATION_TYPE = "followed"
+
+internal val TimelineNotification.isFollowedNotification: Boolean
+    get() = type == FOLLOWED_NOTIFICATION_TYPE
+
 internal val TimelineNotification.isFollowRequest: Boolean
     get() = type == "follow_request"
 

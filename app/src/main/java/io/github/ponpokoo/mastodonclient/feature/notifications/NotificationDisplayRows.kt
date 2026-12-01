@@ -5,8 +5,7 @@ import androidx.compose.runtime.remember
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
-
-internal val TimelineNotification.isFollowedNotification: Boolean get() = type == "followed"
+import io.github.ponpokoo.mastodonclient.domain.model.isFollowedNotification
 
 /** Presentation only: the underlying notifications still drive paging, persistence and read state. */
 internal data class NotificationDisplayRow(
