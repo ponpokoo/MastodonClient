@@ -25,6 +25,7 @@
 | 0006 | [スワイプの選択表示とデータ取得の分離](0006-shared-swipe-tabs.md) | accepted |
 | 0007 | [種類別通知ページと独立した閲覧記録](0007-notification-category-pages-and-read-state.md) | accepted |
 | 0019 | [自アカウントのアイコン取得を共通キャッシュへ統合](0019-unify-own-avatar-cache.md) | accepted |
+| 0020 | [絵文字ピッカーの横長可変幅配置・比率キャッシュ・静止画とアニメーションの分離](0020-emoji-picker-wide-layout-and-media-cache.md) | accepted |
 
 ### モデレーション
 
