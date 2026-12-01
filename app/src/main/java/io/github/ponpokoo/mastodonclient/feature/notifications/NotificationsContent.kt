@@ -483,7 +483,6 @@ private fun NotificationHeader(
         "favourite" -> Icons.Filled.Star to stringResource(R.string.notifications_action_favourited)
         "follow" -> Icons.Filled.PersonAdd to stringResource(R.string.notifications_action_followed)
         "follow_request" -> Icons.Filled.HowToReg to stringResource(R.string.notifications_action_requested_follow)
-        "followed" -> Icons.Filled.HowToReg to stringResource(R.string.notifications_action_follow_request_accepted)
         "poll" -> Icons.Filled.Poll to stringResource(R.string.notification_title_poll)
         "status" -> Icons.Filled.Campaign to stringResource(R.string.notifications_action_new_post)
         "update" -> Icons.Filled.Edit to stringResource(R.string.notifications_action_edited)
@@ -516,22 +515,11 @@ private fun NotificationHeader(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            if (notification.type == "followed") {
-                Text(action, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    "@${notification.account.accountName}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Text(
-                    "@${notification.account.accountName} · $action",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                "@${notification.account.accountName} · $action",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

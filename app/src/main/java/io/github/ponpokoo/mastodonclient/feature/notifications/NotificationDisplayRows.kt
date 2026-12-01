@@ -6,6 +6,8 @@ import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
 
+internal val TimelineNotification.isFollowedNotification: Boolean get() = type == "followed"
+
 /** Presentation only: the underlying notifications still drive paging, persistence and read state. */
 internal data class NotificationDisplayRow(
     val key: String,
@@ -40,6 +42,7 @@ internal class NotificationRowGrouper {
         val groups = linkedMapOf<String, MutableList<TimelineNotification>>()
         val groupedKeys = mutableSetOf<String>()
         notifications.distinctBy(TimelineNotification::id).forEach { notification ->
+            if (notification.isFollowedNotification) return@forEach
             val group = if (grouped) notification.groupKey() else null
             val key = group?.rowKey ?: "notification:${notification.id}"
             if (group != null) groupedKeys += key

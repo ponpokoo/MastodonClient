@@ -32,6 +32,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,12 +49,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import androidx.lifecycle.compose.currentStateAsState
@@ -66,6 +70,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
 import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
+import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
 import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -128,10 +133,17 @@ fun AccountListScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    val snackbarHostState = remember(viewModel) { SnackbarHostState() }
+    val resources = LocalResources.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateAsState()
     val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     var pendingUnfollow by remember { mutableStateOf<io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor?>(null) }
+    LaunchedEffect(viewModel, lifecycle, resources) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.messages.collect { snackbarHostState.showTwoSecondSnackbar(it.resolve(resources)) }
+        }
+    }
     LaunchedEffect(listState, state.accounts.size, state.endReached, state.errorMessage, isResumed) {
         if (isResumed && state.accounts.isNotEmpty() && !state.endReached && state.errorMessage == null) {
             snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
@@ -142,6 +154,7 @@ fun AccountListScreen(
         }
     }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 expandedHeight = AppTopBarHeight,

@@ -14,6 +14,13 @@ data class AccountModerationMenuState(
     val error: UiMessage? = null,
 )
 
+internal fun followResultMessage(following: Boolean, result: AccountRelationship): UiMessage.Resource? = when {
+    following && result.following -> messageResource(R.string.account_followed)
+    following && result.requested -> messageResource(R.string.account_follow_request_sent)
+    !following && !result.following && !result.requested -> messageResource(R.string.account_unfollowed)
+    else -> null
+}
+
 /** Each screen owns its menu; requests never use another account or a superseded menu response. */
 class AccountModerationMenu(
     private val repository: TimelineRepository,
@@ -89,13 +96,9 @@ class AccountModerationMenu(
     fun setFollowing(accountId: String, following: Boolean) {
         val relationship = mutableState.value.relationship ?: return
         if (relationship.requested || relationship.following == following) return
-        mutate(accountId, { result ->
-            when {
-                !following -> messageResource(R.string.account_unfollowed)
-                result.requested -> messageResource(R.string.account_follow_request_sent)
-                else -> messageResource(R.string.account_followed)
-            }
-        }) { repository.setFollowing(it, accountId, following) }
+        mutate(accountId, { result -> followResultMessage(following, result) }) {
+            repository.setFollowing(it, accountId, following)
+        }
     }
 
     fun mute(accountId: String, enabled: Boolean) = mutate(accountId,
@@ -104,7 +107,7 @@ class AccountModerationMenu(
     fun block(accountId: String, enabled: Boolean) = mutate(accountId,
         { if (enabled) messageResource(R.string.account_blocked) else messageResource(R.string.account_unblocked) }) { repository.setBlocked(it, accountId, enabled) }
 
-    private fun mutate(accountId: String, success: (AccountRelationship) -> UiMessage.Resource,
+    private fun mutate(accountId: String, success: (AccountRelationship) -> UiMessage.Resource?,
         request: suspend (AccountSession) -> Result<AccountRelationship>) {
         if (mutationJob?.isActive == true) return
         val before = mutableState.value
@@ -127,10 +130,11 @@ class AccountModerationMenu(
                             mutableState.update { it.copy(relationship = relationship) }
                         }
                         updated(accountId, relationship)
-                        val resultMessage = success(relationship)
-                        message(if (repository.moderation.value.hasCleanupFailure(current, accountId)) {
-                            messageResource(R.string.account_moderation_cleanup_failed, resultMessage)
-                        } else resultMessage)
+                        success(relationship)?.let { resultMessage ->
+                            message(if (repository.moderation.value.hasCleanupFailure(current, accountId)) {
+                                messageResource(R.string.account_moderation_cleanup_failed, resultMessage)
+                            } else resultMessage)
+                        }
                     },
                     { message(it.messageOrResource(messageResource(R.string.action_failed))) },
                 )

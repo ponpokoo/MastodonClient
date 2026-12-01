@@ -157,7 +157,7 @@
     <string name="welcome_open_usage">View usage guide</string>
     <string name="update_notice_title">What\'s new in %1$s</string>
     <string name="update_notice_v42_translation">Translate post text from the post menu on supported servers.</string>
-    <string name="update_notice_v42_notifications">Improved unread badges and the display of follow notifications. Added notifications for approved follow requests.</string>
+    <string name="update_notice_v42_notifications">Improved unread badges and the display of follow notifications.</string>
     <string name="update_notice_v42_mentions">Improved how you add mentions when writing a post. You can now search for accounts you don’t follow.</string>
     <string name="update_notice_v42_visual_improvements">Made several visual improvements.</string>
     <string name="settings_storage_cache_title">Image cache</string>
@@ -437,7 +437,6 @@
     <string name="notifications_action_replied">replied</string>
     <string name="notifications_action_followed">followed you</string>
     <string name="notifications_action_requested_follow">requested to follow you</string>
-    <string name="notifications_action_follow_request_accepted">Your follow request was approved</string>
     <string name="notifications_action_new_post">posted</string>
     <string name="notifications_action_edited">edited a post</string>
     <string name="post_menu_title">Post menu</string>

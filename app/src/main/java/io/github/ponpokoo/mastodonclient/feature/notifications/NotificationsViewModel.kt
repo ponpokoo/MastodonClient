@@ -327,12 +327,12 @@ class NotificationsViewModel(
         }
     }
 
-    private fun visibleFollowRequestNotifications(notifications: List<TimelineNotification>, revision: Long): List<TimelineNotification> =
+    private fun visibleAllNotifications(notifications: List<TimelineNotification>, revision: Long): List<TimelineNotification> =
         notifications.filterNot { notification ->
             if (notification.isFollowRequest && (resolvedFollowRequests[notification.account.id] ?: 0) > revision) {
                 removedFollowRequestNotificationIds += notification.id
             }
-            notification.id in removedFollowRequestNotificationIds
+            notification.isFollowedNotification || notification.id in removedFollowRequestNotificationIds
         }
 
     private fun ensureReadState(snapshot: BrowsingSession.Snapshot) {
@@ -361,7 +361,7 @@ class NotificationsViewModel(
             }
             if (cached != null && !_uiState.value.isInitialPageLoaded) {
                 updateList(NotificationCategory.All) { it.copy(notifications =
-                    mergeNotifications(it.notifications, visibleFollowRequestNotifications(cached.notifications, revision = 0))) }
+                    mergeNotifications(it.notifications, visibleAllNotifications(cached.notifications, revision = 0))) }
             }
             restoredCategories += NotificationCategory.All
             cacheReady.complete(Unit)
@@ -470,7 +470,7 @@ class NotificationsViewModel(
             pageRequest.await().forSession(snapshot).onSuccess { page ->
                 val withLatestCounts = timelineRepository.withLatestReplyCounts(account, page.notifications)
                 val pageRows = if (category == NotificationCategory.All)
-                    visibleFollowRequestNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts
+                    visibleAllNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts
                 updateList(category) { tab ->
                     // Only join restored history after the fresh page's tail. Keeping the
                     // whole snapshot could hide a gap or resurrect rows omitted by REST.
@@ -511,7 +511,10 @@ class NotificationsViewModel(
     /** A boundary must occur in the server-ordered page; opaque IDs are never compared numerically. */
     private fun beforeBoundary(page: List<TimelineNotification>, boundary: String?): Set<String> {
         val index = page.indexOfFirst { it.id == boundary }
-        return if (boundary == null || index < 0) emptySet() else page.take(index).mapTo(mutableSetOf(), TimelineNotification::id)
+        if (index < 0) return emptySet()
+        // A hidden follow confirmation may still be an existing read marker.
+        return page.subList(0, index).filterNot { it.isFollowedNotification }
+            .mapTo(mutableSetOf(), TimelineNotification::id)
     }
 
     private fun applyInitialUnread() {
@@ -613,7 +616,7 @@ class NotificationsViewModel(
                 .forSession(snapshot).onSuccess { page ->
                     val withLatestCounts = timelineRepository.withLatestReplyCounts(account, page.notifications)
                     val pageRows = if (category == NotificationCategory.All)
-                        visibleFollowRequestNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts
+                        visibleAllNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts
                     updateList(category) { current ->
                         val added = pageRows.filterNot { n -> current.notifications.any { it.id == n.id } }
                         current.copy(notifications = mergeNotifications(current.notifications, pageRows),
@@ -643,7 +646,8 @@ class NotificationsViewModel(
             return
         }
         val notification = ((change as? BrowsingSession.Change.Stream)?.event as? TimelineStreamEvent.NotificationReceived)?.notification
-        if (notification != null && notification.id in removedFollowRequestNotificationIds) return
+        if (notification != null &&
+            (notification.isFollowedNotification || notification.id in removedFollowRequestNotificationIds)) return
         val deleted = when (change) {
             is BrowsingSession.Change.StatusDeleted -> change.statusId
             is BrowsingSession.Change.Stream -> (change.event as? TimelineStreamEvent.StatusDeleted)?.statusId

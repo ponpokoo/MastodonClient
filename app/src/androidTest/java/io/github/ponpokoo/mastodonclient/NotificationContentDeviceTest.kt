@@ -75,15 +75,16 @@ class NotificationContentDeviceTest {
     }
 
     @Test
-    fun followApprovalRemainsVisibleWithALongHandleAndOpensTheApproverProfile() {
-        val openedAccountId = AtomicReference<String?>(null)
-        val approver = StatusAuthor("approver", "Approver", "${"longname".repeat(6)}@example.social", "")
+    fun outgoingFollowConfirmationIsHiddenWhileAnIncomingRequestRemainsVisible() {
+        val approver = StatusAuthor("approver", "Approver", "approver@example.social", "")
         val approval = TimelineNotification("approval", "followed", "2026-11-30T00:00:00Z", approver, null)
+        val applicant = StatusAuthor("applicant", "Applicant", "applicant@example.social", "")
+        val request = TimelineNotification("request", "follow_request", "2026-11-29T00:00:00Z", applicant, null)
         composeRule.setContent {
             MaterialTheme {
                 Box(Modifier.width(280.dp)) {
                     NotificationsContent(
-                        state = NotificationsUiState(notifications = listOf(approval), notificationsEndReached = true),
+                        state = NotificationsUiState(notifications = listOf(approval, request), notificationsEndReached = true),
                         padding = PaddingValues(),
                         onRefresh = {},
                         onLoadMore = {},
@@ -94,7 +95,7 @@ class NotificationContentDeviceTest {
                         onFavourite = {},
                         onBookmark = {},
                         onReact = { _, _ -> },
-                        onAccountClick = openedAccountId::set,
+                        onAccountClick = {},
                         onMediaClick = { _, _ -> },
                         preferences = AppPreferences(),
                         listStates = List(3) { rememberLazyListState() },
@@ -107,10 +108,8 @@ class NotificationContentDeviceTest {
             }
         }
 
-        composeRule.onNodeWithText(appString(R.string.notifications_action_follow_request_accepted))
-            .assertIsDisplayed()
-            .performClick()
-        composeRule.runOnIdle { assertEquals(approver.id, openedAccountId.get()) }
+        composeRule.onNodeWithText(applicant.displayName, useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(approver.displayName, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

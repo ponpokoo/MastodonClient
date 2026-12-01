@@ -13,6 +13,7 @@ class AccountModerationMenuTest {
         var lookups = 0
         val calls = mutableListOf<Pair<String, Boolean>>()
         val updates = mutableListOf<AccountRelationship>()
+        val messages = mutableListOf<UiMessage>()
         val repository = object : ScreenRepositoryFake() {
             override suspend fun getRelationship(session: AccountSession, accountId: String): Result<AccountRelationship> {
                 lookups++
@@ -23,7 +24,7 @@ class AccountModerationMenuTest {
                 return Result.success(AccountRelationship(following = following, followedBy = true))
             }
         }
-        val menu = AccountModerationMenu(repository, this, { testAccount }, { 1 }, message = {},
+        val menu = AccountModerationMenu(repository, this, { testAccount }, { 1 }, message = messages::add,
             updated = { _, relationship -> updates += relationship })
         menu.load("author"); advanceUntilIdle()
         menu.setFollowing("author", true); advanceUntilIdle()
@@ -35,6 +36,8 @@ class AccountModerationMenuTest {
         assertTrue(menu.state.value.relationship!!.followedBy)
         assertEquals(listOf("author" to true, "author" to false), calls)
         assertEquals(listOf(false, true, false), updates.map { it.following })
+        assertEquals(listOf(UiMessage.Resource(R.string.account_followed),
+            UiMessage.Resource(R.string.account_unfollowed)), messages)
         assertEquals(1, lookups)
     }
 

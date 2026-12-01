@@ -11,6 +11,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.withModeration
 import androidx.lifecycle.viewModelScope
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.feature.common.AccountModerationMenu
+import io.github.ponpokoo.mastodonclient.feature.common.followResultMessage
 import io.github.ponpokoo.mastodonclient.feature.common.StatusActionManager
 import io.github.ponpokoo.mastodonclient.feature.common.PendingStatusAction
 import io.github.ponpokoo.mastodonclient.feature.common.withStatusActionUpdate
@@ -488,8 +489,9 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
         if (profile.isOwnProfile || _uiState.value.isMutating) return
         val relation = _uiState.value.relationship ?: return
         if (relation.requested && !relation.following) return
-        mutateFollow(snapshot, profile.author.id) { session ->
-            timelineRepository.setFollowing(session, profile.author.id, !relation.following)
+        val following = !relation.following
+        mutateFollow(snapshot, profile.author.id, { followResultMessage(following, it) }) { session ->
+            timelineRepository.setFollowing(session, profile.author.id, following)
         }
     }
 
@@ -512,6 +514,7 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
     private fun mutateFollow(
         snapshot: BrowsingSession.Snapshot,
         accountId: String,
+        successMessage: (AccountRelationship) -> UiMessage? = { null },
         operation: suspend (AccountSession) -> Result<AccountRelationship>,
     ) {
         _uiState.update { it.copy(isMutating = true) }
@@ -520,7 +523,8 @@ class ProfileViewModel(private val timelineRepository: TimelineRepository, brows
                 operation(snapshot.account!!).forSession(snapshot).fold(
                     onSuccess = { updated ->
                         moderationMenu.remember(accountId, updated)
-                        _uiState.update { it.copy(relationship = updated) }
+                        val message = successMessage(updated)
+                        _uiState.update { it.copy(relationship = updated, message = message ?: it.message) }
                     },
                     onFailure = ::showActionError,
                 )

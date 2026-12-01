@@ -1,5 +1,6 @@
 package io.github.ponpokoo.mastodonclient.feature.profile
 
+import io.github.ponpokoo.mastodonclient.feature.common.followResultMessage
 import io.github.ponpokoo.mastodonclient.feature.common.messageResource
 import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
 import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
@@ -12,9 +13,12 @@ import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
 import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -39,6 +43,8 @@ class AccountListViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AccountListUiState())
     val uiState: StateFlow<AccountListUiState> = _uiState.asStateFlow()
+    private val messageChannel = Channel<UiMessage>(Channel.BUFFERED)
+    internal val messages = messageChannel.receiveAsFlow()
     private var session: AccountSession? = null
 
     init { load() }
@@ -54,13 +60,20 @@ class AccountListViewModel(
         val current = session ?: return
         val relationship = _uiState.value.relationships[accountId] ?: return
         if (relationship.requested || accountId in _uiState.value.mutatingAccountIds) return
+        val following = !relationship.following
         _uiState.update { it.copy(mutatingAccountIds = it.mutatingAccountIds + accountId, relationshipError = null) }
         viewModelScope.launch {
-            timelineRepository.setFollowing(current, accountId, !relationship.following).fold(
-                onSuccess = { updated -> _uiState.update { state -> state.copy(
-                    relationships = state.relationships + (accountId to updated),
-                    mutatingAccountIds = state.mutatingAccountIds - accountId,
-                ) } },
+            val result = timelineRepository.setFollowing(current, accountId, following)
+            ensureActive()
+            if (session != current) return@launch
+            result.fold(
+                onSuccess = { updated ->
+                    _uiState.update { state -> state.copy(
+                        relationships = state.relationships + (accountId to updated),
+                        mutatingAccountIds = state.mutatingAccountIds - accountId,
+                    ) }
+                    followResultMessage(following, updated)?.let { messageChannel.send(it) }
+                },
                 onFailure = { error -> _uiState.update { state -> state.copy(
                     mutatingAccountIds = state.mutatingAccountIds - accountId,
                     relationshipError = error.messageOrResource(messageResource(R.string.account_follow_change_failed)),

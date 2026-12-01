@@ -20,14 +20,17 @@ class NotificationCacheRestorationTest : ScreenViewModelTestBase() {
         account = StatusAuthor("actor-$index", "Actor $index", "actor-$index", ""),
     )
 
-    private class SnapshotRepository(val cached: List<TimelineNotification>) : ScreenRepositoryFake() {
+    private class SnapshotRepository(
+        val cached: List<TimelineNotification>,
+        val lastReadId: String? = null,
+    ) : ScreenRepositoryFake() {
         val firstPage = CompletableDeferred<Result<NotificationPage>>()
         val cursors = mutableListOf<String?>()
         var olderPage = NotificationPage(emptyList(), null, true)
         var saved = emptyList<TimelineNotification>()
 
         override suspend fun getCachedNotifications(session: AccountSession) =
-            Result.success(CachedNotifications(cached))
+            Result.success(CachedNotifications(cached, lastReadId))
 
         override suspend fun getNotifications(session: AccountSession, maxId: String?, limit: Int): Result<NotificationPage> {
             cursors += maxId
@@ -38,6 +41,44 @@ class NotificationCacheRestorationTest : ScreenViewModelTestBase() {
             saved = notifications
             return Result.success(Unit)
         }
+    }
+
+    @Test fun followedStaysHiddenInRestoredFetchedAndStreamedNotifications() = runTest(dispatcher) {
+        val cachedFollow = event(5).copy(type = "follow", status = null)
+        val oldMarker = event(4).copy(type = "followed", status = null)
+        val repository = SnapshotRepository(listOf(oldMarker, cachedFollow), oldMarker.id)
+        val browsing = BrowsingSession().apply { activate(testAccount) }
+        val vm = own(NotificationsViewModel(repository, browsing))
+        runCurrent()
+        assertEquals(listOf(cachedFollow.id), vm.uiState.value.notifications.map { it.id })
+
+        val directFollow = event(2).copy(type = "followed", status = null)
+        val incomingRequest = event(3).copy(type = "follow_request", status = null)
+        repository.firstPage.complete(Result.success(
+            NotificationPage(listOf(directFollow, incomingRequest, oldMarker), oldMarker.id, false),
+        ))
+        advanceUntilIdle()
+        assertEquals(listOf(incomingRequest.id), vm.uiState.value.notifications.map { it.id })
+        assertEquals(setOf(incomingRequest.id), vm.uiState.value.pendingNewNotificationIds)
+        assertEquals(oldMarker.id, vm.uiState.value.notificationsNextMaxId)
+
+        repository.olderPage = NotificationPage(listOf(cachedFollow, event(6).copy(type = "followed")), null, true)
+        vm.loadNextNotifications()
+        advanceUntilIdle()
+        assertEquals(listOf<String?>(null, oldMarker.id), repository.cursors)
+        assertEquals(listOf(incomingRequest.id, cachedFollow.id), vm.uiState.value.notifications.map { it.id })
+
+        val approval = event(0).copy(type = "followed", status = null)
+        val liveFollow = event(1).copy(type = "follow", status = null)
+        for (notification in listOf(approval, liveFollow)) {
+            browsing.publish(browsing.snapshot.value, BrowsingSession.Change.Stream(
+                TimelineStreamEvent.NotificationReceived(notification),
+            ))
+        }
+        advanceUntilIdle()
+        assertEquals(listOf(liveFollow.id, incomingRequest.id, cachedFollow.id), vm.uiState.value.notifications.map { it.id })
+        assertEquals(setOf(incomingRequest.id, liveFollow.id), vm.uiState.value.pendingNewNotificationIds)
+        assertEquals(vm.uiState.value.notifications.map { it.id }, repository.saved.map { it.id })
     }
 
     @Test fun overlappingInitialPageKeepsTwoHundredActorsAndPagesAfterTheRestoredTail() = runTest(dispatcher) {

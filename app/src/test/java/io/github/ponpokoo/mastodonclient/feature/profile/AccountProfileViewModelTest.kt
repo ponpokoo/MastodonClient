@@ -59,16 +59,50 @@ class AccountProfileViewModelTest : ScreenViewModelTestBase() {
         val viewModel = own(ProfileViewModel(repository, BrowsingSession().apply { activate(testAccount) }, auth, accountId = "author"))
         advanceUntilIdle()
         viewModel.toggleFollow(); advanceUntilIdle()
+        assertEquals(UiMessage.Resource(R.string.account_followed), viewModel.uiState.value.message)
         viewModel.loadModerationMenu(); advanceUntilIdle()
         assertTrue(viewModel.uiState.value.relationship!!.following)
         assertTrue(viewModel.moderationMenuState.value.relationship!!.following)
         viewModel.unfollowStatus(testStatus().copy(author = testStatus().author.copy(id = "author")))
         advanceUntilIdle()
+        assertEquals(UiMessage.Resource(R.string.account_unfollowed), viewModel.uiState.value.message)
         viewModel.loadModerationMenu(); advanceUntilIdle()
         assertFalse(viewModel.uiState.value.relationship!!.following)
         assertFalse(viewModel.moderationMenuState.value.relationship!!.following)
         assertEquals(listOf("author" to true, "author" to false), calls)
         assertEquals(1, lookups)
+    }
+
+    @Test fun headerFollowShowsTheServerResultAfterSuccessAndKeepsErrorsOnFailure() = runTest(dispatcher) {
+        var response = CompletableDeferred<Result<AccountRelationship>>()
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getProfileHeader(session: AccountSession, accountId: String) =
+                Result.success(testProfile().copy(author = testStatus().author.copy(id = accountId), isOwnProfile = false))
+            override suspend fun getRelationship(session: AccountSession, accountId: String) =
+                Result.success(AccountRelationship())
+            override suspend fun setFollowing(session: AccountSession, accountId: String, following: Boolean) =
+                response.await()
+        }
+        val model = own(ProfileViewModel(repository, BrowsingSession().apply { activate(testAccount) }, auth, accountId = "author"))
+        advanceUntilIdle()
+        model.clearMessage()
+        model.toggleFollow()
+        runCurrent()
+        assertNull(model.uiState.value.message)
+        response.complete(Result.failure(IllegalStateException("offline")))
+        advanceUntilIdle()
+        assertEquals(UiMessage.Raw("offline"), model.uiState.value.message)
+        assertEquals(AccountRelationship(), model.uiState.value.relationship)
+
+        response = CompletableDeferred()
+        model.clearMessage()
+        model.toggleFollow()
+        runCurrent()
+        assertNull(model.uiState.value.message)
+        response.complete(Result.success(AccountRelationship(requested = true)))
+        advanceUntilIdle()
+        assertEquals(UiMessage.Resource(R.string.account_follow_request_sent), model.uiState.value.message)
+        assertTrue(model.uiState.value.relationship!!.requested)
     }
 
     @Test fun duplicateProfileListAdditionReplacesSuccessWithAnErrorAndCanBeRetried() = runTest(dispatcher) {

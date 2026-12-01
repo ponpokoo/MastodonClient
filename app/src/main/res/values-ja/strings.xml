@@ -156,7 +156,7 @@
     <string name="welcome_open_usage">使い方を見る</string>
     <string name="update_notice_title">%1$s の更新内容</string>
     <string name="update_notice_v42_translation">翻訳に対応するサーバーでは、投稿メニューから本文を翻訳できます。</string>
-    <string name="update_notice_v42_notifications">新着バッジとフォロー通知の表示を改善しました。フォローリクエストの承認通知にも対応しました。</string>
+    <string name="update_notice_v42_notifications">新着バッジとフォロー通知の表示を改善しました。</string>
     <string name="update_notice_v42_mentions">投稿画面のメンション追加機能を改善しました。フォロー外のアカウントも検索できるようにしました。</string>
     <string name="update_notice_v42_visual_improvements">いくつかの表示の改善をしました。</string>
     <string name="settings_storage_cache_title">画像キャッシュ</string>
@@ -426,7 +426,6 @@
     <string name="notifications_action_replied">返信しました</string>
     <string name="notifications_action_followed">フォローしました</string>
     <string name="notifications_action_requested_follow">フォローをリクエストしました</string>
-    <string name="notifications_action_follow_request_accepted">フォローリクエストが承認されました</string>
     <string name="notifications_action_new_post">新しい投稿があります</string>
     <string name="notifications_action_edited">投稿を編集しました</string>
     <string name="post_menu_title">投稿メニュー</string>
