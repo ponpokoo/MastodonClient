@@ -156,10 +156,8 @@
     <string name="welcome_usage_description">View the usage Q&amp;A on the website below</string>
     <string name="welcome_open_usage">View usage guide</string>
     <string name="update_notice_title">What\'s new in %1$s</string>
-    <string name="update_notice_v42_translation">Translate post text from the post menu on supported servers.</string>
-    <string name="update_notice_v42_notifications">Improved unread badges and the display of follow notifications.</string>
-    <string name="update_notice_v42_mentions">Improved how you add mentions when writing a post. You can now search for accounts you don’t follow.</string>
-    <string name="update_notice_v42_visual_improvements">Made several visual improvements.</string>
+    <string name="update_notice_v43_emoji_picker">Wide custom emoji now appear larger in the emoji picker. You can also swipe left or right to switch categories.</string>
+    <string name="update_notice_v43_follow_feedback">Successful follows no longer appear in the Notifications tab. The app now shows an on-screen confirmation when you follow or unfollow an account.</string>
     <string name="settings_storage_cache_title">Image cache</string>
     <string name="settings_storage_cache_description">Deletes temporary cached image data. Accounts, settings, and drafts are kept. Images will be downloaded again when viewed.</string>
     <string name="settings_storage_clearing">Clearing…</string>

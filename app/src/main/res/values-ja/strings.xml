@@ -155,10 +155,8 @@
     <string name="welcome_usage_description">使い方のQ＆Aは以下のサイトで確認できます</string>
     <string name="welcome_open_usage">使い方を見る</string>
     <string name="update_notice_title">%1$s の更新内容</string>
-    <string name="update_notice_v42_translation">翻訳に対応するサーバーでは、投稿メニューから本文を翻訳できます。</string>
-    <string name="update_notice_v42_notifications">新着バッジとフォロー通知の表示を改善しました。</string>
-    <string name="update_notice_v42_mentions">投稿画面のメンション追加機能を改善しました。フォロー外のアカウントも検索できるようにしました。</string>
-    <string name="update_notice_v42_visual_improvements">いくつかの表示の改善をしました。</string>
+    <string name="update_notice_v43_emoji_picker">絵文字ピッカーで横長のカスタム絵文字を大きく表示するようにしました。また横スワイプでカテゴリを切り替えられるようにしました。</string>
+    <string name="update_notice_v43_follow_feedback">フォロー成功時の通知が通知欄に表示されていたのを変更しました。フォロー・フォロー解除の画面内通知を追加しました。</string>
     <string name="settings_storage_cache_title">画像キャッシュ</string>
     <string name="settings_storage_cache_description">読み込んだ画像の一時データを削除します。アカウント・設定・下書きは保持されます。画像は表示時に再取得します。</string>
     <string name="settings_storage_clearing">削除中…</string>
