@@ -4,11 +4,30 @@ package io.github.ponpokoo.mastodonclient.core.security
 import io.github.ponpokoo.mastodonclient.feature.common.testAccount
 import io.github.ponpokoo.mastodonclient.feature.common.secondAccount
 import io.github.ponpokoo.mastodonclient.feature.common.testStatus
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
 class AccountOrderStoreTest {
+    @Test fun activeSessionObserverTracksSwitchesAndRemovalWithoutRegistrationChanges() = runTest {
+        val store = memoryAuthStore()
+        store.saveSession(testAccount)
+        store.saveSession(secondAccount)
+        val selections = Channel<String?>()
+        backgroundScope.launch {
+            store.observeActiveSession().collect { selections.send(it?.sessionId) }
+        }
+        assertEquals(secondAccount.sessionId, selections.receive())
+        store.setActiveSession(testAccount.sessionId)
+        assertEquals(testAccount.sessionId, selections.receive())
+        store.removeSession(testAccount.sessionId)
+        assertEquals(secondAccount.sessionId, selections.receive())
+        store.removeSession(secondAccount.sessionId)
+        assertNull(selections.receive())
+    }
+
     @Test fun reorderPreservesFallbackSelectionWhenOlderStorageHasNoActiveId() = runTest {
         val data = MemoryAuthPreferences(); val store = memoryAuthStore(data)
         store.saveSession(testAccount); store.saveSession(secondAccount)

@@ -125,6 +125,8 @@ fun AppNavigation(
     notificationOpenRequest: NotificationOpenRequest? = null,
     onNotificationOpenHandled: (NotificationOpenRequest) -> Unit = {},
     onMediaVisibilityChanged: (Boolean) -> Unit = {},
+    widgetOpenRequest: WidgetOpenRequest? = null,
+    onWidgetOpenHandled: (WidgetOpenRequest) -> Unit = {},
 ) {
     val appLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val navController = rememberNavController()
@@ -365,6 +367,28 @@ fun AppNavigation(
     }
     val incomingShare by IncomingShareBus.share.collectAsStateWithLifecycle()
     val composerModels = remember { mutableMapOf<String, ComposePostViewModel>() }
+    var readyWidgetNavigation by remember { mutableStateOf<Pair<WidgetOpenRequest, String>?>(null) }
+    LaunchedEffect(widgetOpenRequest, startupRoute) {
+        readyWidgetNavigation = null
+        val request = widgetOpenRequest ?: return@LaunchedEffect
+        if (startupRoute == null) return@LaunchedEffect
+        val accountExists = io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable {
+            authRepository.getSessions().any { it.sessionId == request.sessionId }
+        }.getOrDefault(false)
+        if (!accountExists) {
+            onWidgetOpenHandled(request)
+            return@LaunchedEffect
+        }
+        val prepare: () -> Unit = {
+            navController.prepareNotificationTimeline()
+            val entryId = navController.currentBackStackEntry?.id
+            if (entryId == null) onWidgetOpenHandled(request)
+            else readyWidgetNavigation = request to entryId
+        }
+        val currentComposer = navController.currentBackStackEntry?.id?.let(composerModels::get)
+        if (currentComposer == null) prepare()
+        else if (!currentComposer.retainInputThen(prepare)) onWidgetOpenHandled(request)
+    }
     LaunchedEffect(incomingShare, startupRoute, currentBackStackEntry?.destination?.route) {
         val shared = incomingShare ?: return@LaunchedEffect
         if (startupRoute == null || authRepository.restoreSession() == null) return@LaunchedEffect
@@ -487,6 +511,16 @@ fun AppNavigation(
             }
             val mainViewModel: MainSessionViewModel = viewModel(factory = mainSessionFactory)
             val browsing = mainViewModel.browsing
+            LaunchedEffect(readyWidgetNavigation, widgetOpenRequest) {
+                val (request, entryId) = readyWidgetNavigation ?: return@LaunchedEffect
+                if (request != widgetOpenRequest || entryId != backStackEntry.id) return@LaunchedEffect
+                val opened = mainViewModel.switchAccountAndWait(request.sessionId)
+                readyWidgetNavigation = null
+                onWidgetOpenHandled(request)
+                if (opened && navController.currentBackStackEntry?.id == backStackEntry.id) {
+                    navController.navigate(request.route) { launchSingleTop = true }
+                }
+            }
             val timelineViewModel: TimelineViewModel = viewModel(
                 factory = TimelineViewModel.Factory(timelineRepository, browsing),
             )
@@ -625,6 +659,7 @@ fun AppNavigation(
                 decorFitsSystemWindows = false,
             ),
         ) { backStackEntry ->
+            val route = backStackEntry.toRoute<Route.ComposePost>()
             val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
             val darkTheme = when (appPreferences.themeMode) {
                 ThemeMode.Light -> false
@@ -641,7 +676,8 @@ fun AppNavigation(
                     }
                 }
                 dialogWindow?.setSoftInputMode(
-                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
+                    if (route.showDrafts) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                    else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
                 )
                 dialogWindow?.let { window ->
                     WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -650,7 +686,6 @@ fun AppNavigation(
                     }
                 }
             }
-            val route = backStackEntry.toRoute<Route.ComposePost>()
             val mainEntry = remember(backStackEntry) { runCatching { navController.getBackStackEntry(Route.Timeline) }.getOrNull() }
             val mainModel = mainEntry?.let { mainSessionViewModel(it, mainSessionFactory) }
             val composeViewModel: ComposePostViewModel = viewModel(
@@ -681,6 +716,7 @@ fun AppNavigation(
             ComposePostScreen(
                 viewModel = composeViewModel,
                 isEditing = route.editStatusId != null,
+                showDraftsInitially = route.showDrafts,
                 onClose = { navController.popBackStack() },
                 onPosted = {
                     val reply = composeViewModel.consumePostedReply()

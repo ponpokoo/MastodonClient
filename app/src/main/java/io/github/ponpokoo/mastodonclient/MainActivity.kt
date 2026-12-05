@@ -26,6 +26,7 @@ import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.core.preferences.ThemeMode
 import io.github.ponpokoo.mastodonclient.navigation.AppNavigation
+import io.github.ponpokoo.mastodonclient.navigation.WidgetOpenRequest
 import io.github.ponpokoo.mastodonclient.feature.login.OAuthCallbackBus
 import io.github.ponpokoo.mastodonclient.feature.compose.IncomingShareBus
 import io.github.ponpokoo.mastodonclient.notification.NotificationPollingScheduler
@@ -36,6 +37,7 @@ import io.github.ponpokoo.mastodonclient.ui.theme.MastodonClientTheme
 
 class MainActivity : ComponentActivity() {
     private var notificationOpenRequest by mutableStateOf<NotificationOpenRequest?>(null)
+    private var widgetOpenRequest by mutableStateOf<WidgetOpenRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,6 +97,16 @@ class MainActivity : ComponentActivity() {
                 AppNavigation(
                     preferences = preferencesStore,
                     notificationOpenRequest = notificationOpenRequest,
+                    widgetOpenRequest = widgetOpenRequest,
+                    onWidgetOpenHandled = { handled ->
+                        if (widgetOpenRequest == handled) {
+                            widgetOpenRequest = null
+                            if (WidgetOpenRequest.parse(intent) == handled) {
+                                intent.action = null
+                                intent.data = null
+                            }
+                        }
+                    },
                     onMediaVisibilityChanged = { mediaVisible = it },
                     onNotificationOpenHandled = { handled ->
                         if (notificationOpenRequest == handled) {
@@ -114,6 +126,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun acceptIncomingIntent(intent: Intent?) {
+        if (BuildConfig.DEBUG) WidgetOpenRequest.parse(intent)?.let {
+            widgetOpenRequest = it
+        }
         NotificationOpenIntent.parse(intent)?.let {
             NotificationOpenTrace.mark("intent_received")
             notificationOpenRequest = it
