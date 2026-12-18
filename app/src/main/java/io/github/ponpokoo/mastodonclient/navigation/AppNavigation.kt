@@ -1,23 +1,13 @@
 package io.github.ponpokoo.mastodonclient.navigation
 
-import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
-
-import io.github.ponpokoo.mastodonclient.feature.common.resolve
-import io.github.ponpokoo.mastodonclient.R
-import androidx.compose.ui.res.stringResource
-import io.github.ponpokoo.mastodonclient.feature.timeline.LocalReactionEmojiPickerConnection
-import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
-import android.content.Intent
 import android.content.ActivityNotFoundException
-import android.widget.Toast
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.view.WindowManager
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,88 +15,70 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.net.toUri
 import androidx.core.app.LocaleManagerCompat
-import androidx.core.view.WindowCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.compose.dialog
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.toRoute
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.core.graphics.drawable.toDrawable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.dialog
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.network.ApiClientFactory
-import io.github.ponpokoo.mastodonclient.data.repository.DefaultInstanceRepository
+import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
+import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
+import io.github.ponpokoo.mastodonclient.core.security.SecureAuthStore
 import io.github.ponpokoo.mastodonclient.data.repository.DefaultAuthRepository
 import io.github.ponpokoo.mastodonclient.data.repository.DefaultTimelineRepository
-import io.github.ponpokoo.mastodonclient.core.security.SecureAuthStore
-import io.github.ponpokoo.mastodonclient.feature.login.InstanceLoginScreen
-import io.github.ponpokoo.mastodonclient.feature.login.LoginViewModel
-import io.github.ponpokoo.mastodonclient.feature.timeline.HomeTimelineScreen
-import io.github.ponpokoo.mastodonclient.feature.status.LocalReactionListOpener
+import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
+import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
+import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
+import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
+import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.ScreenViewModelFactory
+import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsRequest
+import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsUiState
+import io.github.ponpokoo.mastodonclient.feature.common.StatusInteractionsViewModel
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostViewModel
+import io.github.ponpokoo.mastodonclient.feature.compose.IncomingShareBus
+import io.github.ponpokoo.mastodonclient.feature.detail.StatusAccountsDialog
+import io.github.ponpokoo.mastodonclient.feature.detail.StatusDetailSeed
+import io.github.ponpokoo.mastodonclient.feature.main.MainSessionViewModel
+import io.github.ponpokoo.mastodonclient.feature.media.MediaTransitionHost
+import io.github.ponpokoo.mastodonclient.feature.media.MediaViewerScreen
+import io.github.ponpokoo.mastodonclient.feature.media.rememberMediaTransitionState
+import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsViewModel
 import io.github.ponpokoo.mastodonclient.feature.status.LocalFavouriteListOpener
+import io.github.ponpokoo.mastodonclient.feature.status.LocalReactionListOpener
 import io.github.ponpokoo.mastodonclient.feature.status.LocalStatusTranslation
 import io.github.ponpokoo.mastodonclient.feature.status.StatusTranslationUi
 import io.github.ponpokoo.mastodonclient.feature.status.StatusTranslationViewModel
 import io.github.ponpokoo.mastodonclient.feature.status.TranslationTarget
 import io.github.ponpokoo.mastodonclient.feature.status.translationFailureMessage
-import io.github.ponpokoo.mastodonclient.feature.main.MainSessionViewModel
-import io.github.ponpokoo.mastodonclient.feature.common.ScreenViewModelFactory
-import io.github.ponpokoo.mastodonclient.feature.common.StatusInteractionsViewModel
-import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsRequest
-import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsUiState
-import io.github.ponpokoo.mastodonclient.feature.common.StatusActionsViewModel
-import io.github.ponpokoo.mastodonclient.feature.search.SearchViewModel
-import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsViewModel
-import io.github.ponpokoo.mastodonclient.feature.notifications.FollowRequestsScreen
-import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
-import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
-import io.github.ponpokoo.mastodonclient.notification.NotificationOpenTrace
-import io.github.ponpokoo.mastodonclient.feature.profile.ProfileViewModel
-import io.github.ponpokoo.mastodonclient.feature.timeline.TimelineViewModel
-import io.github.ponpokoo.mastodonclient.feature.detail.StatusDetailScreen
-import io.github.ponpokoo.mastodonclient.feature.detail.StatusDetailViewModel
-import io.github.ponpokoo.mastodonclient.feature.detail.StatusDetailSeed
-import io.github.ponpokoo.mastodonclient.feature.detail.StatusAccountsDialog
-import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostScreen
-import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostViewModel
-import io.github.ponpokoo.mastodonclient.feature.compose.IncomingShareBus
+import io.github.ponpokoo.mastodonclient.feature.timeline.LocalReactionEmojiPickerConnection
 import io.github.ponpokoo.mastodonclient.feature.web.PostLinkViewModel
 import io.github.ponpokoo.mastodonclient.feature.web.WebLinkLauncher
-import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
-import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
-import io.github.ponpokoo.mastodonclient.core.preferences.ThemeMode
-import io.github.ponpokoo.mastodonclient.feature.profile.AccountProfileScreen
-import io.github.ponpokoo.mastodonclient.feature.profile.AccountListScreen
-import io.github.ponpokoo.mastodonclient.feature.profile.AccountListViewModel
-import io.github.ponpokoo.mastodonclient.feature.profile.SavedTimelinesScreen
-import io.github.ponpokoo.mastodonclient.feature.profile.SavedTimelinesViewModel
-import io.github.ponpokoo.mastodonclient.feature.tag.HashtagTimelineScreen
-import io.github.ponpokoo.mastodonclient.feature.tag.HashtagTimelineViewModel
-import io.github.ponpokoo.mastodonclient.feature.media.MediaViewerScreen
-import io.github.ponpokoo.mastodonclient.feature.media.MediaTransitionHost
-import io.github.ponpokoo.mastodonclient.feature.media.rememberMediaTransitionState
-import io.github.ponpokoo.mastodonclient.feature.settings.SettingsScreen
-import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
-import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
-import io.github.ponpokoo.mastodonclient.domain.model.SavedTimelineKind
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenTrace
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private data class PendingNotificationNavigation(
@@ -114,10 +86,6 @@ private data class PendingNotificationNavigation(
     val target: NotificationOpenRequest,
     val backStackEntryId: String,
 )
-
-private const val POSTED_REPLY_TO_ID = "postedReplyToId"
-private const val POSTED_REPLY_GENERATION = "postedReplyGeneration"
-private const val POSTED_REPLY_SESSION_ID = "postedReplySessionId"
 
 @Composable
 fun AppNavigation(
@@ -453,64 +421,19 @@ fun AppNavigation(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) {
         animatedScreen<Route.Login> {
-            val loginViewModel: LoginViewModel = viewModel(
-                factory = LoginViewModel.Factory(
-                    DefaultInstanceRepository(apiClientFactory),
-                    authRepository,
-                    serverSuggestionsRepository = serverSuggestionsRepository,
-                ),
-            )
-            InstanceLoginScreen(loginViewModel) {
-                navController.navigate(Route.Timeline) {
-                    popUpTo(Route.Login) { inclusive = true }
-                }
-            }
+            LoginDestination(navController, apiClientFactory, authRepository, serverSuggestionsRepository)
         }
         animatedScreen<Route.AddAccount> {
-            val loginViewModel: LoginViewModel = viewModel(
-                factory = LoginViewModel.Factory(
-                    DefaultInstanceRepository(apiClientFactory),
-                    authRepository,
-                    restoreExistingSession = false,
-                    serverSuggestionsRepository = serverSuggestionsRepository,
-                ),
-            )
-            InstanceLoginScreen(loginViewModel, onBack = { navController.popBackStack() }) {
-                navController.navigate(Route.Timeline) {
-                    popUpTo(Route.Timeline) { inclusive = true }
-                }
-            }
+            AddAccountDestination(navController, apiClientFactory, authRepository, serverSuggestionsRepository)
         }
         animatedScreen<Route.Timeline> { backStackEntry ->
             val pendingNotification = readyNotificationNavigation?.takeIf {
                 it.source == notificationOpenRequest && it.backStackEntryId == backStackEntry.id
             }
-            val mainViewModel: MainSessionViewModel = viewModel(factory = mainSessionFactory)
-            val browsing = mainViewModel.browsing
-            val timelineViewModel: TimelineViewModel = viewModel(
-                factory = TimelineViewModel.Factory(timelineRepository, browsing),
-            )
-            val searchViewModel: SearchViewModel = viewModel(factory = ScreenViewModelFactory {
-                SearchViewModel(timelineRepository, browsing)
-            })
-            val notificationsViewModel: NotificationsViewModel = viewModel(
-                viewModelStoreOwner = backStackEntry, factory = notificationsFactory(browsing),
-            )
-            val profileViewModel: ProfileViewModel = viewModel(factory = ScreenViewModelFactory {
-                ProfileViewModel(timelineRepository, browsing, authRepository, profileImages,
-                    statusActionManager = mainViewModel.statusActionManager, avatarRepository = accountAvatars)
-            })
-            val actionsViewModel: StatusActionsViewModel = viewModel(factory = ScreenViewModelFactory {
-                StatusActionsViewModel(timelineRepository, browsing, mainViewModel.statusActionManager)
-            })
-            HomeTimelineScreen(
-                fabPositionStore = preferences,
-                viewModel = timelineViewModel,
-                mainViewModel = mainViewModel,
-                searchViewModel = searchViewModel,
-                notificationsViewModel = notificationsViewModel,
-                profileViewModel = profileViewModel,
-                actionsViewModel = actionsViewModel,
+            TimelineDestination(
+                backStackEntry, navController, mainSessionFactory, ::notificationsFactory,
+                timelineRepository, authRepository, profileImages, accountAvatars, preferences, resources,
+                currentBackStackEntry = currentBackStackEntry,
                 tabBackEnabled = currentBackStackEntry?.id == backStackEntry.id && !mediaMotion.active,
                 notificationOpenRequest = pendingNotification?.target,
                 preparingNotificationOpen = notificationOpenRequest != null && pendingNotification == null,
@@ -521,100 +444,21 @@ fun AppNavigation(
                         onNotificationOpenHandled(pending.source)
                     }
                 },
-                onLoggedOut = {
-                    navController.navigate(Route.Login) {
-                        popUpTo(Route.Timeline) { inclusive = true }
-                    }
-                },
-                onStatusClick = { statusId ->
-                    navController.navigate(Route.StatusDetail(statusId)) { launchSingleTop = true }
-                },
-                onTimelineStatusClick = { status ->
-                    val source = timelineViewModel.detailSource(status)
-                    navController.navigate(Route.StatusDetail(status.statusId)) { launchSingleTop = true }
-                    detailSeed = navController.currentBackStackEntry?.id?.let { entryId ->
-                        source?.let { (snapshot, confirmed) -> entryId to StatusDetailSeed(snapshot, confirmed) }
-                    }
-                },
-                onCompose = { replyToId -> navController.navigate(Route.ComposePost(replyToId)) },
-                onQuote = openQuote,
-                onOpenLink = openLink,
+                setDetailSeed = { detailSeed = it },
+                openQuote = openQuote,
+                openLink = openLink,
+                openMedia = openMedia,
                 openLinksInApp = openLinksInApp,
-                onOpenTag = { name, trend -> navController.openHashtag(name, trend) },
                 onOpenLinksInAppChange = { enabled ->
                     scope.launch { preferences.setOpenLinksInApp(enabled) }
                 },
-                onAccountClick = { accountId ->
-                    navController.navigate(Route.AccountProfile(accountId)) { launchSingleTop = true }
-                },
-                onMediaClick = openMedia,
-                onSettings = { navController.navigate(Route.Settings()) },
-                onOpenFollowRequests = { navController.navigate(Route.FollowRequests) { launchSingleTop = true } },
-                onFollowers = { accountId -> navController.navigate(Route.AccountList(accountId, followers = true)) },
-                onFollowing = { accountId -> navController.navigate(Route.AccountList(accountId, followers = false)) },
-                onEditStatus = { statusId -> navController.navigate(Route.ComposePost(editStatusId = statusId)) },
-                onOpenLists = { navController.navigate(Route.Lists) },
-                onOpenBookmarks = { navController.navigate(Route.SavedTimeline("bookmarks", title = resources.getString(R.string.post_bookmark))) },
-                onOpenFavourites = { navController.navigate(Route.SavedTimeline("favourites", title = resources.getString(R.string.post_favourite))) },
-                onOpenReactions = { navController.navigate(Route.SavedTimeline("reactions", title = resources.getString(R.string.profile_reacted_posts))) },
-            )
-            val mainState by mainViewModel.uiState.collectAsStateWithLifecycle()
-            io.github.ponpokoo.mastodonclient.feature.settings.StartupGuide(
-                store = preferences,
-                eligible = mainState.session != null && !mainState.requiresLogin &&
-                    currentBackStackEntry?.id == backStackEntry.id,
-                onSettings = { page -> navController.navigate(Route.Settings(page)) },
             )
         }
         animatedScreen<Route.StatusDetail> { backStackEntry ->
-            val route = backStackEntry.toRoute<Route.StatusDetail>()
-            val mainEntry = remember(backStackEntry) { navController.getBackStackEntry(Route.Timeline) }
-            val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
-            val detailActionOwner: StatusActionsViewModel = viewModel(viewModelStoreOwner = mainEntry, factory = ScreenViewModelFactory {
-                StatusActionsViewModel(timelineRepository, mainModel.browsing, mainModel.statusActionManager)
-            })
-            val detailViewModel: StatusDetailViewModel = viewModel(
-                key = "status-detail-${route.statusId}",
-                factory = StatusDetailViewModel.Factory(
-                    route.statusId,
-                    timelineRepository,
-                    authRepository,
-                    mainModel.statusActionManager,
-                    browsing = mainModel.browsing,
-                    conversationSourceId = route.conversationSourceId,
-                    seed = detailSeed?.takeIf { it.first == backStackEntry.id }?.second,
-                    actionOwner = detailActionOwner,
-                ),
-            )
-            LaunchedEffect(backStackEntry, detailViewModel) {
-                val handle = backStackEntry.savedStateHandle
-                handle.getStateFlow<String?>(POSTED_REPLY_TO_ID, null).collect { replyToId ->
-                    if (replyToId != null) {
-                        val snapshot = mainModel.browsing.snapshot.value
-                        if (handle.get<Long>(POSTED_REPLY_GENERATION) == snapshot.generation &&
-                            handle.get<String>(POSTED_REPLY_SESSION_ID) == snapshot.account?.sessionId &&
-                            !detailViewModel.onReplyPosted(replyToId)
-                        ) {
-                            mainModel.refreshReplyCount(snapshot, replyToId)
-                        }
-                        handle.set<String?>(POSTED_REPLY_TO_ID, null)
-                    }
-                }
-            }
-            StatusDetailScreen(
-                detailViewModel,
-                preferences = appPreferences,
-                onBack = { navController.popBackStack() },
-                onReply = { navController.navigate(Route.ComposePost(it)) },
-                onQuote = openQuote,
-                onEditStatus = { navController.navigate(Route.ComposePost(editStatusId = it)) },
-                onOpenLink = openLink,
-                onAccountClick = { navController.navigate(Route.AccountProfile(it)) },
-                onMediaClick = openMedia,
-                onStatusClick = { navController.navigate(Route.StatusDetail(it, conversationSourceId = route.statusId)) },
-                onShowBoosters = { interactions?.openBoosters(it) },
-                onShowFavourites = { interactions?.openFavourites(it) },
-                onShowReaction = { statusId, reaction -> interactions?.openReaction(statusId, reaction) },
+            StatusDetailDestination(
+                backStackEntry, navController, mainSessionFactory, timelineRepository, authRepository, appPreferences,
+                seed = detailSeed?.takeIf { it.first == backStackEntry.id }?.second,
+                openQuote = openQuote, openLink = openLink, openMedia = openMedia, interactions = interactions,
             )
         }
         dialog<Route.ComposePost>(
@@ -625,127 +469,15 @@ fun AppNavigation(
                 decorFitsSystemWindows = false,
             ),
         ) { backStackEntry ->
-            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-            val darkTheme = when (appPreferences.themeMode) {
-                ThemeMode.Light -> false
-                ThemeMode.Dark -> true
-                ThemeMode.System -> isSystemInDarkTheme()
-            }
-            SideEffect {
-                dialogWindow?.setDimAmount(0f)
-                dialogWindow?.setBackgroundDrawable(android.graphics.Color.TRANSPARENT.toDrawable())
-                dialogWindow?.let { window ->
-                    WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = false
-                        isAppearanceLightNavigationBars = false
-                    }
-                }
-                dialogWindow?.setSoftInputMode(
-                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
-                )
-                dialogWindow?.let { window ->
-                    WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = !darkTheme
-                        isAppearanceLightNavigationBars = !darkTheme
-                    }
-                }
-            }
-            val route = backStackEntry.toRoute<Route.ComposePost>()
-            val mainEntry = remember(backStackEntry) { runCatching { navController.getBackStackEntry(Route.Timeline) }.getOrNull() }
-            val mainModel = mainEntry?.let { mainSessionViewModel(it, mainSessionFactory) }
-            val composeViewModel: ComposePostViewModel = viewModel(
-                factory = ComposePostViewModel.Factory(
-                    route.replyToId,
-                    route.editStatusId,
-                    timelineRepository,
-                    authRepository,
-                    preferences,
-                    draftMediaRepository = io.github.ponpokoo.mastodonclient.data.repository.DefaultDraftMediaRepository(
-                        io.github.ponpokoo.mastodonclient.data.local.DraftMediaDataSource(context),
-                    ),
-                    deleteDraftFile = { uri ->
-                        uri.toUri().path?.let { java.io.File(it).delete() }
-                    },
-                    quoteStatusId = route.quoteStatusId,
-                    quoteStatusUrl = route.quoteStatusUrl,
-                    nativeQuote = route.nativeQuote,
-                    initialSharedText = route.sharedText,
-                    initialSharedMediaUris = (route.sharedMediaUris + listOfNotNull(route.sharedImageUri)).distinct(),
-                    browsing = mainModel?.browsing,
-                ),
-            )
-            androidx.compose.runtime.DisposableEffect(backStackEntry.id, composeViewModel) {
-                composerModels[backStackEntry.id] = composeViewModel
-                onDispose { composerModels.remove(backStackEntry.id) }
-            }
-            ComposePostScreen(
-                viewModel = composeViewModel,
-                isEditing = route.editStatusId != null,
-                onClose = { navController.popBackStack() },
-                onPosted = {
-                    val reply = composeViewModel.consumePostedReply()
-                    if (reply != null && mainModel != null && mainModel.browsing.snapshot.value == reply.snapshot) {
-                        val previous = navController.previousBackStackEntry
-                        if (previous?.destination?.hasRoute<Route.StatusDetail>() == true &&
-                            reply.account.hasSameCredentials(reply.snapshot.account)
-                        ) {
-                            previous.savedStateHandle[POSTED_REPLY_GENERATION] = reply.snapshot.generation
-                            previous.savedStateHandle[POSTED_REPLY_SESSION_ID] = reply.account.sessionId
-                            previous.savedStateHandle[POSTED_REPLY_TO_ID] = reply.statusId
-                        } else {
-                            mainModel.refreshReplyCount(reply.snapshot, reply.statusId, reply.account)
-                        }
-                    }
-                    navController.popBackStack()
-                },
+            ComposePostDestination(
+                backStackEntry, navController, mainSessionFactory, timelineRepository, authRepository,
+                preferences, appPreferences, context, composerModels,
             )
         }
         animatedScreen<Route.Settings> { backStackEntry ->
-            val settingsRoute = backStackEntry.toRoute<Route.Settings>()
-            val mainEntry = remember(backStackEntry) { navController.getBackStackEntry<Route.Timeline>() }
-            val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
-            val accountState by mainModel.uiState.collectAsStateWithLifecycle()
-            SettingsScreen(
-                initialPage = settingsRoute.initialPage,
-                licenses = viewModel<io.github.ponpokoo.mastodonclient.feature.settings.LicensesViewModel>(
-                    factory = ScreenViewModelFactory {
-                        io.github.ponpokoo.mastodonclient.feature.settings.LicensesViewModel(
-                            io.github.ponpokoo.mastodonclient.data.repository.DefaultAppLicensesRepository(
-                                io.github.ponpokoo.mastodonclient.data.local.AppLicensesLocalDataSource(context),
-                            ),
-                        )
-                    },
-                ),
-                maintenance = viewModel<io.github.ponpokoo.mastodonclient.feature.settings.SettingsMaintenanceViewModel>(
-                    factory = ScreenViewModelFactory {
-                        io.github.ponpokoo.mastodonclient.feature.settings.SettingsMaintenanceViewModel(
-                            io.github.ponpokoo.mastodonclient.data.repository.DefaultAppMaintenanceRepository(
-                                io.github.ponpokoo.mastodonclient.data.local.AppMaintenanceDataSource(context),
-                            ),
-                        )
-                    },
-                ),
-                store = preferences,
-                preferences = appPreferences,
-                activeSession = accountState.session,
-                sessions = accountState.sessions,
-                pushSettings = pushSettings,
-                posting = viewModel<io.github.ponpokoo.mastodonclient.feature.settings.PostingSettingsViewModel>(
-                    factory = ScreenViewModelFactory {
-                        io.github.ponpokoo.mastodonclient.feature.settings.PostingSettingsViewModel(timelineRepository, mainModel.browsing)
-                    },
-                ),
-                moderation = viewModel<io.github.ponpokoo.mastodonclient.feature.settings.ModerationManagementViewModel>(
-                    factory = ScreenViewModelFactory {
-                        io.github.ponpokoo.mastodonclient.feature.settings.ModerationManagementViewModel(timelineRepository, authRepository, wordRepository = wordMuteRepository)
-                    },
-                ),
-                onBack = { navController.popBackStack() },
-                onAddAccount = { navController.navigate(Route.AddAccount) },
-                onLogout = pushSettings::logout,
-                onMoveAccount = mainModel::moveAccount,
-                changingAccountOrder = accountState.changingAccountOrder,
-                accountOrderError = accountState.accountOrderError?.resolve(),
+            SettingsDestination(
+                backStackEntry, navController, mainSessionFactory, timelineRepository, authRepository,
+                wordMuteRepository, context, preferences, appPreferences, pushSettings,
             )
         }
         // Older versions may restore a WebView entry. Replace it with a browser tab once.
@@ -759,169 +491,33 @@ fun AppNavigation(
             }
         }
         animatedScreen<Route.AccountProfile> { backStackEntry ->
-            val route = backStackEntry.toRoute<Route.AccountProfile>()
-            val mainEntry = remember(backStackEntry) { navController.getBackStackEntry<Route.Timeline>() }
-            val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
-            val profileViewModel: ProfileViewModel = viewModel(factory = ScreenViewModelFactory {
-                ProfileViewModel(timelineRepository, mainModel.browsing, authRepository, profileImages,
-                    accountId = route.accountId, statusActionManager = mainModel.statusActionManager, avatarRepository = accountAvatars)
-            })
-            AccountProfileScreen(
-                viewModel = profileViewModel,
-                openEditor = route.openEditor,
-                preferences = appPreferences,
-                onBack = { navController.popBackStack() },
-                onStatusClick = { navController.navigate(Route.StatusDetail(it)) },
-                onReply = { navController.navigate(Route.ComposePost(it.statusId)) },
-                onQuote = openQuote,
-                onOpenLink = openLink,
-                onAccountClick = { navController.navigate(Route.AccountProfile(it)) },
-                onMediaClick = openMedia,
-                onFollowers = { navController.navigate(Route.AccountList(it, followers = true)) },
-                onFollowing = { navController.navigate(Route.AccountList(it, followers = false)) },
-                onOpenLists = { navController.navigate(Route.Lists) },
-                onOpenBookmarks = { navController.navigate(Route.SavedTimeline("bookmarks", title = resources.getString(R.string.post_bookmark))) },
-                onOpenFavourites = { navController.navigate(Route.SavedTimeline("favourites", title = resources.getString(R.string.post_favourite))) },
-                onOpenReactions = { navController.navigate(Route.SavedTimeline("reactions", title = resources.getString(R.string.profile_reacted_posts))) },
-                onEditStatus = { navController.navigate(Route.ComposePost(editStatusId = it)) },
+            AccountProfileDestination(
+                backStackEntry, navController, mainSessionFactory, timelineRepository, authRepository,
+                profileImages, accountAvatars, appPreferences, resources, openQuote, openLink, openMedia,
             )
         }
         animatedScreen<Route.FollowRequests> { backStackEntry ->
-            val mainEntry = remember(backStackEntry) { navController.getBackStackEntry<Route.Timeline>() }
-            val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
-            val notificationsViewModel: NotificationsViewModel = viewModel(
-                viewModelStoreOwner = mainEntry,
-                factory = notificationsFactory(mainModel.browsing),
-            )
-            FollowRequestsScreen(
-                viewModel = notificationsViewModel,
-                onBack = { navController.popBackStack() },
-                onAccountClick = { navController.navigate(Route.AccountProfile(it)) { launchSingleTop = true } },
-            )
+            FollowRequestsDestination(backStackEntry, navController, mainSessionFactory, ::notificationsFactory)
         }
         animatedScreen<Route.AccountList> { backStackEntry ->
-            val route = backStackEntry.toRoute<Route.AccountList>()
-            val accountListViewModel: AccountListViewModel = viewModel(
-                factory = AccountListViewModel.Factory(
-                    route.accountId,
-                    route.followers,
-                    timelineRepository,
-                    authRepository,
-                ),
-            )
-            AccountListScreen(
-                title = if (route.followers) stringResource(R.string.profile_stats_followers) else stringResource(R.string.account_following),
-                viewModel = accountListViewModel,
-                onBack = { navController.popBackStack() },
-                onAccountClick = { navController.navigate(Route.AccountProfile(it)) },
-            )
+            AccountListDestination(backStackEntry, navController, timelineRepository, authRepository)
         }
         animatedScreen<Route.HashtagTimeline> { backStackEntry ->
-            val route = backStackEntry.toRoute<Route.HashtagTimeline>()
-            val mainEntry = remember(backStackEntry) { navController.getBackStackEntry(Route.Timeline) }
-            val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
-            val mainState by mainModel.uiState.collectAsStateWithLifecycle()
-            val actionsViewModel: StatusActionsViewModel = viewModel(
-                viewModelStoreOwner = mainEntry,
-                factory = ScreenViewModelFactory {
-                    StatusActionsViewModel(timelineRepository, mainModel.browsing, mainModel.statusActionManager)
-                },
-            )
-            val hashtagViewModel: HashtagTimelineViewModel = viewModel(
-                factory = HashtagTimelineViewModel.Factory(
-                    route.hashtag,
-                    timelineRepository,
-                    mainModel.browsing,
-                    mainModel.statusActionManager,
-                ),
-            )
-            HashtagTimelineScreen(
-                hashtag = route.hashtag,
-                fromTrend = route.fromTrend,
-                viewModel = hashtagViewModel,
-                actionsViewModel = actionsViewModel,
-                currentAccountId = mainState.session?.accountId,
-                preferences = appPreferences,
-                onBack = { navController.popBackStack() },
-                onStatusClick = { navController.navigate(Route.StatusDetail(it)) },
-                onReply = { navController.navigate(Route.ComposePost(it)) },
-                onQuote = openQuote,
-                onOpenLink = openLink,
-                onAccountClick = { navController.navigate(Route.AccountProfile(it)) },
-                onMediaClick = openMedia,
-                onEditStatus = { navController.navigate(Route.ComposePost(editStatusId = it)) },
+            HashtagTimelineDestination(
+                backStackEntry, navController, mainSessionFactory, timelineRepository, appPreferences,
+                openQuote, openLink, openMedia,
             )
         }
         animatedScreen<Route.Lists> { backStackEntry ->
-            val mainEntry = remember(backStackEntry) { navController.getBackStackEntry(Route.Timeline) }
-            val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
-            val mainState by mainModel.uiState.collectAsStateWithLifecycle()
-            val actionsViewModel: StatusActionsViewModel = viewModel(viewModelStoreOwner = mainEntry, factory = ScreenViewModelFactory {
-                StatusActionsViewModel(timelineRepository, mainModel.browsing, mainModel.statusActionManager)
-            })
-            val savedViewModel: SavedTimelinesViewModel = viewModel(
-                factory = ScreenViewModelFactory {
-                    SavedTimelinesViewModel(null, null, timelineRepository, mainModel.browsing)
-                },
-            )
-            SavedTimelinesScreen(
-                title = stringResource(R.string.profile_lists_title),
-                viewModel = savedViewModel,
-                actionsViewModel = actionsViewModel,
-                currentAccountId = mainState.session?.accountId,
-                preferences = appPreferences,
-                showLists = true,
-                onBack = { navController.popBackStack() },
-                onListClick = { list -> navController.navigate(Route.SavedTimeline("list", list.id, list.title)) },
-                onStatusClick = { navController.navigate(Route.StatusDetail(it)) },
-                onAccountClick = { navController.navigate(Route.AccountProfile(it)) },
-                onMediaClick = openMedia,
-                onOpenLink = openLink,
-                onReply = { navController.navigate(Route.ComposePost(it)) },
-                onQuote = openQuote,
-                onEditStatus = { navController.navigate(Route.ComposePost(editStatusId = it)) },
+            ListsDestination(
+                backStackEntry, navController, mainSessionFactory, timelineRepository, appPreferences,
+                openQuote, openLink, openMedia,
             )
         }
         animatedScreen<Route.SavedTimeline> { backStackEntry ->
-            val route = backStackEntry.toRoute<Route.SavedTimeline>()
-            val kind = when (route.kind) {
-                "list" -> SavedTimelineKind.List
-                "bookmarks" -> SavedTimelineKind.Bookmarks
-                "reactions" -> SavedTimelineKind.Reactions
-                else -> SavedTimelineKind.Favourites
-            }
-            val mainEntry = remember(backStackEntry) { navController.getBackStackEntry(Route.Timeline) }
-            val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
-            val mainState by mainModel.uiState.collectAsStateWithLifecycle()
-            val actionsViewModel: StatusActionsViewModel = viewModel(viewModelStoreOwner = mainEntry, factory = ScreenViewModelFactory {
-                StatusActionsViewModel(timelineRepository, mainModel.browsing, mainModel.statusActionManager)
-            })
-            val savedViewModel: SavedTimelinesViewModel = viewModel(
-                factory = ScreenViewModelFactory {
-                    SavedTimelinesViewModel(kind, route.listId, timelineRepository, mainModel.browsing)
-                },
-            )
-            SavedTimelinesScreen(
-                title = when (route.kind) {
-                    "bookmarks" -> stringResource(R.string.post_bookmark)
-                    "favourites" -> stringResource(R.string.post_favourite)
-                    "reactions" -> stringResource(R.string.profile_reacted_posts)
-                    else -> route.title
-                },
-                viewModel = savedViewModel,
-                actionsViewModel = actionsViewModel,
-                currentAccountId = mainState.session?.accountId,
-                preferences = appPreferences,
-                showLists = false,
-                onBack = { navController.popBackStack() },
-                onListClick = {},
-                onStatusClick = { navController.navigate(Route.StatusDetail(it)) },
-                onAccountClick = { navController.navigate(Route.AccountProfile(it)) },
-                onMediaClick = openMedia,
-                onOpenLink = openLink,
-                onReply = { navController.navigate(Route.ComposePost(it)) },
-                onQuote = openQuote,
-                onEditStatus = { navController.navigate(Route.ComposePost(editStatusId = it)) },
+            SavedTimelineDestination(
+                backStackEntry, navController, mainSessionFactory, timelineRepository, appPreferences,
+                openQuote, openLink, openMedia,
             )
         }
         // Compatibility for a previously saved media dialog navigation entry.

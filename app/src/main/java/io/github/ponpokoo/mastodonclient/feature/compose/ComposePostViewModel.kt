@@ -1,115 +1,46 @@
 package io.github.ponpokoo.mastodonclient.feature.compose
 
-import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
-
-import io.github.ponpokoo.mastodonclient.domain.model.DraftMediaFailure
-import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
-import io.github.ponpokoo.mastodonclient.domain.model.PollValidationError
 import androidx.annotation.StringRes
-import io.github.ponpokoo.mastodonclient.feature.common.messageResource
-import io.github.ponpokoo.mastodonclient.feature.common.UiMessage
-import io.github.ponpokoo.mastodonclient.R
-import io.github.ponpokoo.mastodonclient.domain.model.requiresAuthentication
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerConnection
-import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerDataSource
-import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerEmojis
-import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerState
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.core.preferences.ComposeDraft
 import io.github.ponpokoo.mastodonclient.core.preferences.PostVisibility
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
-import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
-import io.github.ponpokoo.mastodonclient.domain.model.validationError
 import io.github.ponpokoo.mastodonclient.domain.model.ComposerConfiguration
 import io.github.ponpokoo.mastodonclient.domain.model.CreateStatusRequest
-import io.github.ponpokoo.mastodonclient.domain.model.CustomEmoji
-import io.github.ponpokoo.mastodonclient.domain.model.EditableStatus
-import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
-import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
-import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
-import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
 import io.github.ponpokoo.mastodonclient.domain.model.DraftAttachment
-import io.github.ponpokoo.mastodonclient.domain.model.MediaImportResult
-import io.github.ponpokoo.mastodonclient.domain.model.MediaValidator
-import io.github.ponpokoo.mastodonclient.domain.model.MediaRejectionReason
-import io.github.ponpokoo.mastodonclient.domain.model.RejectedMedia
+import io.github.ponpokoo.mastodonclient.domain.model.EditableStatus
+import io.github.ponpokoo.mastodonclient.domain.model.MediaTransferState
+import io.github.ponpokoo.mastodonclient.domain.model.PollValidationError
+import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
+import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
+import io.github.ponpokoo.mastodonclient.domain.model.requiresAuthentication
+import io.github.ponpokoo.mastodonclient.domain.model.validationError
+import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.DraftMediaRepository
+import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
+import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
+import io.github.ponpokoo.mastodonclient.feature.common.messageOrResource
+import io.github.ponpokoo.mastodonclient.feature.common.messageResource
+import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerConnection
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
-import io.github.ponpokoo.mastodonclient.domain.model.MediaTransferState
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.currentCoroutineContext
-
-data class ComposePostUiState(
-    val sessions: List<AccountSession> = emptyList(),
-    val selectedSession: AccountSession? = null,
-    val text: String = "",
-    val spoilerText: String = "",
-    val visibility: PostVisibility = PostVisibility.Public,
-    val isVisibilityInitialized: Boolean = false,
-    val sensitive: Boolean = false,
-    val language: String? = null,
-    val quotePolicy: String? = null,
-    val quotePolicySupported: Boolean = false,
-    val attachments: List<DraftAttachment> = emptyList(),
-    val pollOptions: List<String> = emptyList(),
-    val pollExpiresInSeconds: Long = 86_400,
-    val pollMultiple: Boolean = false,
-    val pollHideTotals: Boolean = false,
-    val configuration: ComposerConfiguration = ComposerConfiguration(),
-    val customEmojis: List<CustomEmoji> = emptyList(),
-    val drafts: List<ComposeDraft> = emptyList(),
-    val replyToStatus: TimelineStatus? = null,
-    val replyToId: String? = null,
-    val replyTargetFailed: Boolean = false,
-    val needsInitialReplyMentions: Boolean = false,
-    val quoteToStatus: TimelineStatus? = null,
-    val quoteStatusId: String? = null,
-    val quotingNative: Boolean = false,
-    val mentionCandidates: List<StatusAuthor> = emptyList(),
-    val isLoadingMentions: Boolean = false,
-    val mentionSearchQuery: String = "",
-    val mentionSearchResults: List<StatusAuthor> = emptyList(),
-    val isSearchingMentions: Boolean = false,
-    val preferences: AppPreferences = AppPreferences(),
-    val isLoading: Boolean = true,
-    val isPosting: Boolean = false,
-    val isSavingDraft: Boolean = false,
-    val isImportingMedia: Boolean = false,
-    val pendingSharedMediaCount: Int = 0,
-    val posted: Boolean = false,
-    val errorMessage: UiMessage? = null,
-    val altReminderVisible: Boolean = false,
-    val actionMessage: UiMessage.Resource? = null,
-) {
-    val canClose: Boolean get() = !isPosting && !isSavingDraft && !posted
-
-    internal val canSubmit: Boolean get() = selectedSession != null &&
-        !isLoading && !isPosting && !isSavingDraft && !isImportingMedia && !posted &&
-        (replyToId == null || replyToStatus != null) &&
-        text.length <= configuration.maxCharacters &&
-        (text.isNotBlank() || attachments.isNotEmpty())
-
-    internal fun acceptsTextLength(length: Int): Boolean =
-        length <= configuration.maxCharacters || length <= text.length
-}
+import kotlinx.coroutines.withContext
 
 class ComposePostViewModel(
     private val initialReplyToId: String?,
@@ -144,96 +75,28 @@ class ComposePostViewModel(
     val uiState: StateFlow<ComposePostUiState> = _uiState.asStateFlow()
     private var idempotencyKey = UUID.randomUUID().toString()
     private var submittedRequest: Pair<AccountSession, CreateStatusRequest>? = null
-    private var mentionJob: Job? = null
-    private var mentionGeneration = 0
-    private var mentionSearchJob: Job? = null
-    private var mentionSearchGeneration = 0
 
     private fun resetSubmission() {
         idempotencyKey = UUID.randomUUID().toString()
         submittedRequest = null
     }
 
-    private fun cancelMentions() {
-        mentionGeneration++
-        mentionJob?.cancel()
-        mentionJob = null
-        mentionSearchGeneration++
-        mentionSearchJob?.cancel()
-        mentionSearchJob = null
-    }
-    private var activeReplyToId: String? = initialReplyToId
-    private enum class ReferenceKind { Reply, Quote }
-    private val targetJobs = mutableMapOf<ReferenceKind, Job>()
-    private val targetGenerations = mutableMapOf<ReferenceKind, Int>()
-    private var activeQuoteStatusId: String? = initialQuoteStatusId
-    private var activeQuoteStatusUrl: String? = initialQuoteStatusUrl
-    private var activeNativeQuote: Boolean = nativeQuote
+    private val references: ComposePostReferences = ComposePostReferences(
+        _uiState, timelineRepository, viewModelScope, initialReplyToId, initialQuoteStatusId,
+        initialQuoteStatusUrl, nativeQuote,
+        removeComposeBuffer = { preferencesStore.removeComposeBuffer(draftKey(it.sessionId)) },
+    )
     private var initialShareApplied = false
-    private var pendingSharedMedia: MediaImportResult? = null
-    private val mediaTransfer = ComposeMediaTransfer(timelineRepository, viewModelScope,
-        selectedSession = { _uiState.value.selectedSession },
-        attachment = { uri -> _uiState.value.attachments.find { it.uri == uri } },
-        validationError = { uri -> attachmentValidationErrors()[uri] },
-        updateAttachment = { uri, transform -> _uiState.update { state -> state.copy(
-            attachments = state.attachments.map { if (it.uri == uri) transform(it) else it }) } },
-        posting = _uiState.map { it.isPosting }, logMediaFailure = logMediaFailure)
+    private val media = ComposePostMedia(
+        _uiState, timelineRepository, draftMediaRepository, deleteDraftFile, viewModelScope, ::change, logMediaFailure,
+    )
     private var restoredDraftKey: String? = null
     private var postingJob: Job? = null
-    private var emojiLoadJob: Job? = null
-    private var emojiLoadGeneration = 0
-    private var pickerConnection: EmojiPickerConnection? = null
+    private val suggestions = ComposePostSuggestions(
+        _uiState, timelineRepository, preferencesStore, viewModelScope, mediaGeneration = { media.generation },
+    )
 
-    private fun stopMedia() = mediaTransfer.stop()
-
-    private fun scheduleAttachments() {
-        val errors = attachmentValidationErrors()
-        _uiState.value.attachments.forEach { item ->
-            val error = errors[item.uri]
-            if (error != null) {
-                mediaTransfer.cancel(item.uri)
-                _uiState.update { state -> state.copy(attachments = state.attachments.map {
-                    if (it.uri == item.uri) it.copy(transferState = MediaTransferState.Failed,
-                        progress = null, failure = error, errorDetail = null, validationError = true) else it
-                }) }
-            } else {
-                if (item.validationError) _uiState.update { state -> state.copy(
-                    attachments = state.attachments.map {
-                        if (it.uri == item.uri) it.copy(transferState = MediaTransferState.Waiting,
-                            failure = null, errorDetail = null, validationError = false) else it
-                    },
-                ) }
-                scheduleMedia(item.uri)
-            }
-        }
-    }
-
-    private fun attachmentValidationErrors(): Map<String, DraftMediaFailure> {
-        val state = _uiState.value
-        val accepted = mutableListOf<DraftAttachment>()
-        return buildMap {
-            state.attachments.forEach { item ->
-                val result = MediaValidator.validate(listOf(item), accepted, state.configuration)
-                val error = when {
-                    state.quotingNative -> DraftMediaFailure.Conflict.Quote
-                    state.pollOptions.isNotEmpty() -> DraftMediaFailure.Conflict.Poll
-                    else -> result.rejected.firstOrNull()?.failure()
-                }
-                if (error == null) accepted += result.attachments else put(item.uri, error)
-            }
-        }
-    }
-
-    fun retryMedia(uri: String) {
-        if (_uiState.value.isSavingDraft || _uiState.value.isPosting) return
-        if (_uiState.value.configuration.supportedMimeTypes == null) {
-            retryMediaConfiguration()
-            return
-        }
-        scheduleMedia(uri, retry = true)
-    }
-
-    private fun scheduleMedia(uri: String, retry: Boolean = false) = mediaTransfer.schedule(uri, retry)
+    fun retryMedia(uri: String) = media.retryMedia(uri)
 
     init {
         viewModelScope.launch {
@@ -250,8 +113,8 @@ class ComposePostViewModel(
                     drafts = preferencesStore.drafts.first().filter { draft -> draft.sessionId == selected?.sessionId }
                         .sortedByDescending(ComposeDraft::updatedAtEpochMillis),
                     isLoading = selected != null,
-                    quotingNative = activeQuoteStatusId != null && activeNativeQuote,
-                    quoteStatusId = activeQuoteStatusId,
+                    quotingNative = references.activeQuoteStatusId != null && references.activeNativeQuote,
+                    quoteStatusId = references.activeQuoteStatusId,
                 ).withFreshDefaults(selected, preferences)
             }
             selected?.let { session ->
@@ -259,8 +122,8 @@ class ComposePostViewModel(
                 loadAccountData(session, restoreBuffer = editStatusId == null, sharedMediaUris = initialSharedMediaUris)
                 if (_uiState.value.selectedSession?.hasSameCredentials(session) != true) return@launch
                 applyInitialShare()
-                consumePendingShare()
-                loadQuoteTarget(session)
+                media.consumePendingShare()
+                references.loadQuoteTarget(session)
                 editStatusId?.let { statusId ->
                     val result = timelineRepository.getEditableStatus(session, statusId)
                     currentCoroutineContext().ensureActive()
@@ -286,13 +149,7 @@ class ComposePostViewModel(
     fun onTextChanged(text: String) {
         val state = _uiState.value
         if (state.isSavingDraft || state.isPosting || !state.acceptsTextLength(text.length)) return
-        val author = state.replyToStatus?.author
-        if (author != null && containsMention(state.text, author.accountName) && !containsMention(text, author.accountName)) {
-            clearReply()
-        }
-        activeQuoteStatusUrl?.takeIf { !activeNativeQuote }?.let { url ->
-            if (containsQuoteUrl(state.text, url) && !containsQuoteUrl(text, url)) clearQuote()
-        }
+        references.onTextChanged(state, text)
         change { it.copy(text = text) }
     }
 
@@ -302,11 +159,11 @@ class ComposePostViewModel(
                 val selected = _uiState.value.selectedSession
                 if (selected != null && sessions.none { it.hasSameCredentials(selected) }) {
                     postingJob?.cancel()
-                    cancelMentions()
-                    cancelEmojiLoad()
-                    stopMedia()
-                    clearPendingShare()
-                    ReferenceKind.entries.forEach(::cancelTargetLoad)
+                    suggestions.cancelMentions()
+                    suggestions.cancelEmojiLoad()
+                    media.stopMedia()
+                    media.clearPendingShare()
+                    references.cancelTargetLoads()
                     _uiState.update { ComposePostUiState(sessions = sessions, preferences = it.preferences,
                         isLoading = false, errorMessage = messageResource(R.string.compose_account_changed)) }
                     return@collect
@@ -321,37 +178,8 @@ class ComposePostViewModel(
         }
     }
 
-    private fun containsMention(text: String, accountName: String): Boolean =
-        Regex("(?<![\\p{L}\\p{N}_@])@${Regex.escape(accountName)}(?![\\p{L}\\p{N}_@]|\\.[\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
-            .containsMatchIn(text)
-
-    private fun containsQuoteUrl(text: String, url: String): Boolean = url.isNotBlank() &&
-        Regex("(?<![A-Za-z0-9_:/?=&%+~@.-])${Regex.escape(url)}(?![A-Za-z0-9_/?#=&%+~@-]|\\.[A-Za-z0-9])")
-            .containsMatchIn(text)
-
-    fun clearReply() = clearReference(ReferenceKind.Reply)
-
-    fun clearQuote() = clearReference(ReferenceKind.Quote)
-
-    private fun clearReference(kind: ReferenceKind) {
-        if (_uiState.value.isSavingDraft || _uiState.value.isPosting || targetId(kind) == null) return
-        _uiState.value.selectedSession?.let { preferencesStore.removeComposeBuffer(draftKey(it.sessionId)) }
-        cancelTargetLoad(kind)
-        when (kind) {
-            ReferenceKind.Reply -> {
-                activeReplyToId = null
-                _uiState.update { it.copy(replyToId = null, replyToStatus = null,
-                    replyTargetFailed = false, needsInitialReplyMentions = false,
-                    isVisibilityInitialized = it.selectedSession != null, errorMessage = null) }
-            }
-            ReferenceKind.Quote -> {
-                activeQuoteStatusId = null
-                activeQuoteStatusUrl = null
-                activeNativeQuote = false
-                _uiState.update { it.copy(quoteStatusId = null, quoteToStatus = null, quotingNative = false, errorMessage = null) }
-            }
-        }
-    }
+    fun clearReply() = references.clearReply()
+    fun clearQuote() = references.clearQuote()
 
     fun onSpoilerChanged(text: String) = change { it.copy(spoilerText = text) }
 
@@ -373,35 +201,7 @@ class ComposePostViewModel(
         change { it.copy(language = value) }
     }
 
-    fun importMedia(uris: List<String>) {
-        val state = _uiState.value
-        if (state.isSavingDraft || state.isImportingMedia || state.isPosting || state.isLoading || state.selectedSession == null) return
-        if (uris.isEmpty()) return
-        if (state.configuration.supportedMimeTypes == null) {
-            _uiState.update { it.copy(errorMessage = messageResource(R.string.compose_media_configuration_unavailable)) }
-            return
-        }
-        if (state.pollOptions.isNotEmpty() || state.quotingNative) {
-            _uiState.update { it.copy(errorMessage = if (state.quotingNative)
-                messageResource(R.string.compose_quote_media_conflict) else messageResource(R.string.compose_poll_media_conflict)) }
-            return
-        }
-        val sessionId = state.selectedSession.sessionId
-        val generation = mediaTransfer.generation
-        _uiState.update { it.copy(isImportingMedia = true, errorMessage = null) }
-        viewModelScope.launch {
-            try {
-                val imported = stageMedia(uris)
-                if (generation != mediaTransfer.generation || _uiState.value.selectedSession?.sessionId != sessionId) {
-                    imported.attachments.forEach { deleteDraftFile(it.uri) }
-                    return@launch
-                }
-                addImportedMedia(imported)
-            } finally {
-                _uiState.update { it.copy(isImportingMedia = false) }
-            }
-        }
-    }
+    fun importMedia(uris: List<String>) = media.importMedia(uris)
 
     private fun applyInitialShare() {
         if (initialShareApplied) return
@@ -418,120 +218,10 @@ class ComposePostViewModel(
         }
     }
 
-    private suspend fun stageMedia(uris: List<String>): MediaImportResult {
-        val session = _uiState.value.selectedSession ?: return MediaImportResult()
-        val result = draftMediaRepository.importMedia(session.sessionId, uris.distinct()).getOrElse { error ->
-            if (error is CancellationException) throw error
-            MediaImportResult(rejected = uris.distinct().map {
-                RejectedMedia("attachment", null, MediaRejectionReason.Unreadable)
-            })
-        }
-        try { currentCoroutineContext().ensureActive() } catch (error: CancellationException) {
-            result.attachments.forEach { deleteDraftFile(it.uri) }
-            throw error
-        }
-        return result
-    }
-
-    private fun consumePendingShare() {
-        val imported = pendingSharedMedia ?: return
-        if (_uiState.value.configuration.supportedMimeTypes == null && imported.attachments.isNotEmpty()) {
-            _uiState.update { it.copy(pendingSharedMediaCount = imported.attachments.size,
-                errorMessage = messageResource(R.string.compose_shared_files_need_configuration)) }
-            return
-        }
-        pendingSharedMedia = null
-        _uiState.update { it.copy(pendingSharedMediaCount = 0) }
-        addImportedMedia(imported)
-    }
-
-    private fun clearPendingShare() {
-        pendingSharedMedia?.attachments?.forEach { deleteDraftFile(it.uri) }
-        pendingSharedMedia = null
-        _uiState.update { it.copy(pendingSharedMediaCount = 0) }
-    }
-
-    fun discardPendingSharedMedia() {
-        if (_uiState.value.isSavingDraft || _uiState.value.isPosting || _uiState.value.isLoading || _uiState.value.isImportingMedia) return
-        clearPendingShare()
-        _uiState.update { it.copy(errorMessage = null) }
-    }
-
-    fun retryMediaConfiguration() {
-        val state = _uiState.value
-        val session = state.selectedSession ?: return
-        if (state.isSavingDraft || state.isPosting || state.isLoading || state.isImportingMedia) return
-        val generation = mediaTransfer.generation
-        _uiState.update { it.copy(isLoading = true) }
-        viewModelScope.launch {
-            val configuration = timelineRepository.getComposerConfiguration(session).getOrDefault(ComposerConfiguration())
-            currentCoroutineContext().ensureActive()
-            if (generation != mediaTransfer.generation || _uiState.value.selectedSession?.sessionId != session.sessionId) return@launch
-            _uiState.update { it.copy(configuration = configuration, isLoading = false,
-                errorMessage = if (configuration.supportedMimeTypes == null)
-                    messageResource(R.string.compose_unknown_media_not_sent) else null) }
-            consumePendingShare()
-            scheduleAttachments()
-        }
-    }
-
-    private fun waitForMediaImport(): Boolean {
-        if (!_uiState.value.isImportingMedia) return false
-        _uiState.update { it.copy(actionMessage = messageResource(R.string.compose_attachments_importing)) }
-        return true
-    }
-
-    private fun addImportedMedia(imported: MediaImportResult) {
-        val state = _uiState.value
-        if (state.pollOptions.isNotEmpty() || state.quotingNative) {
-            imported.attachments.forEach { deleteDraftFile(it.uri) }
-            _uiState.update { it.copy(errorMessage = if (state.quotingNative)
-                messageResource(R.string.compose_quote_media_conflict) else messageResource(R.string.compose_poll_media_conflict)) }
-            return
-        }
-        val result = MediaValidator.validate(imported.attachments, state.attachments, state.configuration)
-        val acceptedUris = result.attachments.map(DraftAttachment::uri).toSet()
-        imported.attachments.filterNot { it.uri in acceptedUris }.forEach { deleteDraftFile(it.uri) }
-        val rejected = imported.rejected + result.rejected
-        val message = if (rejected.isEmpty()) null else UiMessage.Lines(buildList {
-            add(messageResource(
-                R.string.compose_media_import_count,
-                imported.attachments.size + imported.rejected.size,
-                result.attachments.size,
-            ))
-            rejected.groupBy { it.failure().displayMessage() }.forEach { (reason, items) ->
-                add(messageResource(R.string.compose_media_import_rejection, items.size, reason, items.joinToString { it.fileName.take(80) }))
-            }
-        })
-        _uiState.update { it.copy(attachments = (it.attachments + result.attachments).distinctBy(DraftAttachment::uri),
-            errorMessage = message, actionMessage = if (rejected.isNotEmpty() && result.attachments.isNotEmpty()) {
-                messageResource(R.string.compose_media_import_result, result.attachments.size, rejected.size)
-            } else it.actionMessage) }
-        scheduleAttachments()
-    }
-
-    private fun RejectedMedia.failure() = DraftMediaFailure.Rejected(reason, mimeType)
-
-    fun removeAttachment(uri: String) {
-        if (_uiState.value.isSavingDraft || _uiState.value.isPosting) return
-        mediaTransfer.cancel(uri)
-        deleteDraftFile(uri)
-        change {
-            it.copy(attachments = it.attachments.filterNot { attachment -> attachment.uri == uri })
-        }
-        scheduleAttachments()
-    }
-
-    fun setAttachmentDescription(uri: String, description: String) {
-        if (_uiState.value.isSavingDraft || _uiState.value.isPosting) return
-        change { state ->
-        state.copy(attachments = state.attachments.map {
-            if (it.uri == uri) it.copy(description = description.take(state.configuration.mediaDescriptionLimit)) else it
-        })
-        }
-        val attachment = _uiState.value.attachments.find { it.uri == uri }
-        if (attachment?.transferState == MediaTransferState.Ready) scheduleMedia(uri, retry = true)
-    }
+    fun discardPendingSharedMedia() = media.discardPendingSharedMedia()
+    fun retryMediaConfiguration() = media.retryMediaConfiguration()
+    fun removeAttachment(uri: String) = media.removeAttachment(uri)
+    fun setAttachmentDescription(uri: String, description: String) = media.setAttachmentDescription(uri, description)
 
     fun enablePoll() = change { state ->
         if (state.isImportingMedia) state.copy(actionMessage = messageResource(R.string.compose_attachments_importing))
@@ -552,50 +242,15 @@ class ComposePostViewModel(
         if (state.pollOptions.size <= 2) state else state.copy(pollOptions = state.pollOptions.filterIndexed { i, _ -> i != index })
     }
 
-    internal fun emojiPickerConnection(): EmojiPickerConnection? {
-        val account = _uiState.value.selectedSession ?: return null
-        val generation = mediaTransfer.generation
-        val key = "${account.sessionId}|$generation"
-        fun isCurrent() = generation == mediaTransfer.generation &&
-            _uiState.value.selectedSession?.hasSameCredentials(account) == true
-        return pickerConnection?.takeIf { it.sessionKey == key } ?: EmojiPickerConnection(key) {
-            EmojiPickerState(viewModelScope, EmojiPickerDataSource(
-                customEmojis = _uiState.map { EmojiPickerEmojis(it.customEmojis) }.distinctUntilChanged(),
-                loadHistory = { preferencesStore.composerEmojiHistory.first()[account.sessionId].orEmpty() },
-                saveHistory = { preferencesStore.setComposerEmojiHistory(account.sessionId, it) },
-                loadFavorites = { loadEmojiFavorites(account.sessionId) },
-                updateFavorite = { name, favorite -> setEmojiFavorite(account.sessionId, name, favorite) },
-            ), checkSession = {
-                if (!isCurrent()) throw CancellationException("Posting account changed")
-            }, sessionValid = _uiState.map { isCurrent() })
-        }.also { pickerConnection = it }
-    }
+    internal fun emojiPickerConnection(): EmojiPickerConnection? = suggestions.emojiPickerConnection()
 
-    fun recordUsedEmoji(emoji: String) {
-        val sessionId = _uiState.value.selectedSession?.sessionId ?: return
-        viewModelScope.launch { preferencesStore.recordComposerEmoji(sessionId, emoji) }
-    }
+    fun recordUsedEmoji(emoji: String) = suggestions.recordUsedEmoji(emoji)
 
-    suspend fun loadEmojiFavorites(sessionId: String): List<String> = withEmojiFavoriteSession(sessionId) {
-        preferencesStore.emojiFavorites.first()[sessionId].orEmpty()
-    }
+    suspend fun loadEmojiFavorites(sessionId: String): List<String> = suggestions.loadEmojiFavorites(sessionId)
 
     suspend fun setEmojiFavorite(sessionId: String, emoji: String, favorite: Boolean): List<String> =
-        withEmojiFavoriteSession(sessionId) { preferencesStore.setEmojiFavorite(sessionId, emoji, favorite) }
+        suggestions.setEmojiFavorite(sessionId, emoji, favorite)
 
-    private suspend fun <T> withEmojiFavoriteSession(sessionId: String, action: suspend () -> T): T {
-        val generation = mediaTransfer.generation
-        fun checkSession() {
-            if (_uiState.value.selectedSession?.sessionId != sessionId || generation != mediaTransfer.generation)
-                throw CancellationException("Account changed")
-        }
-        currentCoroutineContext().ensureActive()
-        checkSession()
-        val result = action()
-        currentCoroutineContext().ensureActive()
-        checkSession()
-        return result
-    }
     fun insertMention(account: StatusAuthor) {
         val mention = "@${account.accountName}"
         val current = _uiState.value.text
@@ -604,68 +259,22 @@ class ComposePostViewModel(
         }
     }
 
-    fun loadMentionCandidates() {
-        val current = _uiState.value.selectedSession ?: return
-        if (_uiState.value.isLoadingMentions || _uiState.value.mentionCandidates.isNotEmpty()) return
-        _uiState.update { it.copy(isLoadingMentions = true) }
-        val generation = mentionGeneration
-        mentionJob = viewModelScope.launch {
-            val result = timelineRepository.getAccountList(current, current.accountId, followers = false)
-            currentCoroutineContext().ensureActive()
-            if (generation != mentionGeneration || _uiState.value.selectedSession?.hasSameCredentials(current) != true) return@launch
-            result.fold(
-                onSuccess = { accounts -> _uiState.update { it.copy(mentionCandidates = accounts, isLoadingMentions = false) } },
-                onFailure = { error -> _uiState.update { it.copy(isLoadingMentions = false, errorMessage = error.messageOrResource(messageResource(R.string.compose_mention_load_failed))) } },
-            )
-        }
-    }
-
-    fun updateMentionSearchQuery(query: String) {
-        val current = _uiState.value.selectedSession ?: return
-        mentionSearchGeneration++
-        mentionSearchJob?.cancel()
-        mentionSearchJob = null
-        val trimmed = query.trim().removePrefix("@")
-        if (trimmed.isEmpty()) {
-            _uiState.update { it.copy(mentionSearchQuery = query, mentionSearchResults = emptyList(), isSearchingMentions = false) }
-            return
-        }
-        _uiState.update { it.copy(mentionSearchQuery = query, isSearchingMentions = true) }
-        val generation = mentionSearchGeneration
-        mentionSearchJob = viewModelScope.launch {
-            delay(250)
-            val result = timelineRepository.searchAccounts(current, trimmed, limit = 20, following = false)
-            currentCoroutineContext().ensureActive()
-            if (generation != mentionSearchGeneration || _uiState.value.selectedSession?.hasSameCredentials(current) != true) return@launch
-            result.fold(
-                onSuccess = { accounts -> _uiState.update { it.copy(mentionSearchResults = accounts, isSearchingMentions = false) } },
-                onFailure = { _uiState.update { it.copy(isSearchingMentions = false) } },
-            )
-        }
-    }
-
-    fun clearMentionSearch() {
-        mentionSearchGeneration++
-        mentionSearchJob?.cancel()
-        mentionSearchJob = null
-        _uiState.update { it.copy(mentionSearchQuery = "", mentionSearchResults = emptyList(), isSearchingMentions = false) }
-    }
+    fun loadMentionCandidates() = suggestions.loadMentionCandidates()
+    fun updateMentionSearchQuery(query: String) = suggestions.updateMentionSearchQuery(query)
+    fun clearMentionSearch() = suggestions.clearMentionSearch()
 
     fun restoreDraft(draft: ComposeDraft) {
         if (_uiState.value.isSavingDraft || _uiState.value.isPosting) return
-        if (waitForMediaImport()) return
+        if (media.waitForMediaImport()) return
         val session = _uiState.value.selectedSession ?: return
         if (draft.sessionId != session.sessionId || editStatusId != null || _uiState.value.isLoading) return
         resetSubmission()
-        stopMedia()
-        ReferenceKind.entries.forEach(::cancelTargetLoad)
+        media.stopMedia()
+        references.cancelTargetLoads()
         restoredDraftKey = draft.key
-        activeReplyToId = draft.replyToId
-        activeQuoteStatusId = draft.quotedStatusId
-        activeQuoteStatusUrl = draft.quotedStatusUrl
-        activeNativeQuote = draft.nativeQuote
+        references.restore(draft)
         _uiState.update { state -> state.withDraft(draft).copy(
-            replyToId = activeReplyToId,
+            replyToId = references.activeReplyToId,
             replyToStatus = null,
             drafts = state.drafts.filterNot { it.key == draft.key },
             quoteToStatus = null,
@@ -688,14 +297,14 @@ class ComposePostViewModel(
                 ) }
             }
         }
-        loadReplyTarget(session)
-        loadQuoteTarget(session)
-        scheduleAttachments()
+        references.loadReplyTarget(session)
+        references.loadQuoteTarget(session)
+        media.scheduleAttachments()
     }
 
     fun deleteDraft(draft: ComposeDraft) {
         if (_uiState.value.isSavingDraft) return
-        if (waitForMediaImport()) return
+        if (media.waitForMediaImport()) return
         val session = _uiState.value.selectedSession ?: return
         if (draft.sessionId != session.sessionId) return
         viewModelScope.launch {
@@ -715,7 +324,7 @@ class ComposePostViewModel(
     fun consumeActionMessage() = _uiState.update { it.copy(actionMessage = null) }
 
     fun switchPostingAccount(sessionId: String) {
-        if (activeQuoteStatusId != null) {
+        if (references.activeQuoteStatusId != null) {
             _uiState.update { it.copy(actionMessage = messageResource(R.string.compose_quote_account_locked)) }
             return
         }
@@ -723,14 +332,14 @@ class ComposePostViewModel(
         val current = _uiState.value.selectedSession
         if (current?.sessionId == sessionId) return
         if (_uiState.value.sessions.none { it.sessionId == sessionId }) return
-        cancelMentions()
+        suggestions.cancelMentions()
         resetSubmission()
-        cancelEmojiLoad()
-        ReferenceKind.entries.forEach(::cancelTargetLoad)
-        val replyText = _uiState.value.text.takeIf { activeReplyToId != null }
+        suggestions.cancelEmojiLoad()
+        references.cancelTargetLoads()
+        val replyText = _uiState.value.text.takeIf { references.activeReplyToId != null }
         if (replyText != null) clearReply()
-        stopMedia()
-        clearPendingShare()
+        media.stopMedia()
+        media.clearPendingShare()
         _uiState.update { it.copy(isLoading = true, isVisibilityInitialized = false, customEmojis = emptyList()) }
         viewModelScope.launch {
             retainInput()
@@ -763,8 +372,8 @@ class ComposePostViewModel(
         val state = _uiState.value
         val session = state.selectedSession ?: return
         if (!state.canSubmit) return
-        if (attachmentValidationErrors().isNotEmpty() || pendingSharedMedia != null) {
-            scheduleAttachments()
+        if (media.attachmentValidationErrors().isNotEmpty() || media.hasPendingShare) {
+            media.scheduleAttachments()
             _uiState.update { it.copy(errorMessage = messageResource(R.string.compose_attachments_require_attention)) }
             return
         }
@@ -795,16 +404,16 @@ class ComposePostViewModel(
         val postingSnapshot = browsing?.snapshot?.value
         _uiState.update { it.copy(isPosting = true, errorMessage = null) }
         postingJob = viewModelScope.launch {
-            scheduleAttachments()
-            mediaTransfer.await(state.attachments.map { it.uri })
+            media.scheduleAttachments()
+            media.await(state.attachments.map { it.uri })
             if (_uiState.value.selectedSession?.hasSameCredentials(session) != true ||
                 authRepository.getSessions().none { it.hasSameCredentials(session) }) {
                 _uiState.update { it.copy(isPosting = false) }
                 return@launch
             }
             val attachments = _uiState.value.attachments
-            if (attachmentValidationErrors().isNotEmpty()) {
-                scheduleAttachments()
+            if (media.attachmentValidationErrors().isNotEmpty()) {
+                media.scheduleAttachments()
                 _uiState.update { it.copy(isPosting = false) }
                 return@launch
             }
@@ -815,8 +424,8 @@ class ComposePostViewModel(
             val mediaIds = attachments.mapNotNull { it.mediaId }
             val request = CreateStatusRequest(
                 text = state.text,
-                replyToId = activeReplyToId,
-                quotedStatusId = activeQuoteStatusId.takeIf { state.quotingNative },
+                replyToId = references.activeReplyToId,
+                quotedStatusId = references.activeQuoteStatusId.takeIf { state.quotingNative },
                 mediaIds = mediaIds,
                 spoilerText = state.spoilerText,
                 sensitive = state.sensitive || state.spoilerText.isNotBlank(),
@@ -876,7 +485,7 @@ class ComposePostViewModel(
     fun saveDraft() {
         val state = _uiState.value
         val session = state.selectedSession ?: return
-        if (waitForMediaImport() || state.isLoading || state.isPosting || state.isSavingDraft || state.posted) return
+        if (media.waitForMediaImport() || state.isLoading || state.isPosting || state.isSavingDraft || state.posted) return
         if (state.pendingSharedMediaCount > 0) {
             _uiState.update { it.copy(errorMessage = messageResource(R.string.compose_shared_files_before_save)) }
             return
@@ -892,13 +501,10 @@ class ComposePostViewModel(
                 val preferences = preferencesStore.preferences.first()
                 currentCoroutineContext().ensureActive()
                 if (authRepository.getSessions().none { it.hasSameCredentials(session) }) return@launch
-                stopMedia()
-                ReferenceKind.entries.forEach(::cancelTargetLoad)
+                media.stopMedia()
+                references.cancelTargetLoads()
                 preferencesStore.removeComposeBuffer(bufferKey)
-                activeReplyToId = null
-                activeQuoteStatusId = null
-                activeQuoteStatusUrl = null
-                activeNativeQuote = false
+                references.reset()
                 restoredDraftKey = null
                 resetSubmission()
                 _uiState.update { current -> ComposePostUiState(
@@ -926,15 +532,15 @@ class ComposePostViewModel(
 
     fun retainInputThen(onRetained: () -> Unit): Boolean {
         if (!_uiState.value.canClose) return false
-        stopMedia()
+        media.stopMedia()
         retainInput()
         onRetained()
         return true
     }
     fun discardDraft() {
         if (_uiState.value.isSavingDraft) return
-        if (waitForMediaImport()) return
-        stopMedia()
+        if (media.waitForMediaImport()) return
+        media.stopMedia()
         val session = _uiState.value.selectedSession ?: return
         val attachments = _uiState.value.attachments
         val key = draftKey(session.sessionId)
@@ -946,8 +552,8 @@ class ComposePostViewModel(
     }
     fun discardDraftThen(onDiscarded: () -> Unit) {
         if (_uiState.value.isSavingDraft) return
-        if (waitForMediaImport()) return
-        stopMedia()
+        if (media.waitForMediaImport()) return
+        media.stopMedia()
         val session = _uiState.value.selectedSession ?: return onDiscarded()
         val attachments = _uiState.value.attachments
         val key = draftKey(session.sessionId)
@@ -960,68 +566,38 @@ class ComposePostViewModel(
     }
 
     private suspend fun loadAccountData(session: AccountSession, restoreBuffer: Boolean, sharedMediaUris: List<String> = emptyList()) {
-        val generation = mediaTransfer.generation
+        val generation = media.generation
         val draft = if (restoreBuffer) preferencesStore.getComposeBuffer(draftKey(session.sessionId)) else null
         if (draft != null) {
-            activeReplyToId = draft.replyToId
-            _uiState.update { it.withDraft(draft).copy(replyToId = activeReplyToId) }
-        } else if (activeReplyToId == null) {
+            references.restoreReply(draft.replyToId)
+            _uiState.update { it.withDraft(draft).copy(replyToId = references.activeReplyToId) }
+        } else if (references.activeReplyToId == null) {
             _uiState.update { it.copy(isVisibilityInitialized = true) }
         }
         // Restore existing input first, then copy shared files before any network waits.
-        if (sharedMediaUris.isNotEmpty()) {
-            _uiState.update { it.copy(isImportingMedia = true) }
-            try { pendingSharedMedia = stageMedia(sharedMediaUris) }
-            finally { _uiState.update { it.copy(isImportingMedia = false) } }
-        }
-        loadReplyTarget(session)
-        loadCustomEmojis(session)
+        if (sharedMediaUris.isNotEmpty()) media.stageSharedMedia(sharedMediaUris)
+        references.loadReplyTarget(session)
+        suggestions.loadCustomEmojis(session)
         val configuration = timelineRepository.getComposerConfiguration(session).getOrDefault(ComposerConfiguration())
         currentCoroutineContext().ensureActive()
-        if (generation != mediaTransfer.generation || _uiState.value.selectedSession?.sessionId != session.sessionId) return
+        if (generation != media.generation || _uiState.value.selectedSession?.sessionId != session.sessionId) return
         _uiState.update { current ->
             if (current.selectedSession?.sessionId != session.sessionId) current else current.copy(
                 text = current.text,
                 spoilerText = draft?.spoilerText ?: current.spoilerText,
                 sensitive = draft?.sensitive ?: current.sensitive,
-                attachments = draft?.attachmentUris.orEmpty().map { uri ->
-                    DraftAttachment(
-                        uri = uri,
-                        fileName = draft?.attachmentFileNames?.get(uri)
-                            ?: uri.substringAfterLast('/').ifBlank { "attachment" },
-                        mimeType = draft?.attachmentMimeTypes?.get(uri) ?: "application/octet-stream",
-                        description = draft?.attachmentDescriptions?.get(uri).orEmpty(),
-                        mediaId = draft?.attachmentMediaIds?.get(uri),
-                    )
-                },
+                attachments = draft.toAttachments(),
                 pollOptions = draft?.pollOptions ?: current.pollOptions,
                 pollExpiresInSeconds = draft?.pollExpiresInSeconds ?: current.pollExpiresInSeconds,
                 pollMultiple = draft?.pollMultiple ?: current.pollMultiple,
                 pollHideTotals = draft?.pollHideTotals ?: current.pollHideTotals,
                 configuration = configuration,
-                errorMessage = if (configuration.supportedMimeTypes == null && (current.attachments.isNotEmpty() || pendingSharedMedia != null))
+                errorMessage = if (configuration.supportedMimeTypes == null && (current.attachments.isNotEmpty() || media.hasPendingShare))
                     messageResource(R.string.compose_required_media_configuration) else current.errorMessage,
                 isLoading = false,
             )
         }
-        scheduleAttachments()
-    }
-
-    private fun cancelEmojiLoad(): Int {
-        emojiLoadGeneration++
-        emojiLoadJob?.cancel()
-        emojiLoadJob = null
-        return emojiLoadGeneration
-    }
-
-    private fun loadCustomEmojis(session: AccountSession) {
-        val generation = cancelEmojiLoad()
-        emojiLoadJob = viewModelScope.launch {
-            val result = timelineRepository.getCustomEmojis(session)
-            currentCoroutineContext().ensureActive()
-            if (generation != emojiLoadGeneration || _uiState.value.selectedSession?.hasSameCredentials(session) != true) return@launch
-            result.onSuccess { emojis -> _uiState.update { it.copy(customEmojis = emojis) } }
-        }
+        media.scheduleAttachments()
     }
 
     private fun change(transform: (ComposePostUiState) -> ComposePostUiState) {
@@ -1042,143 +618,23 @@ class ComposePostViewModel(
         }
     }
 
-    private fun ComposePostUiState.toDraft(sessionId: String) = ComposeDraft(
-        key = draftKey(sessionId),
+    private fun ComposePostUiState.toDraft(sessionId: String) = toDraft(
         sessionId = sessionId,
-        replyToId = activeReplyToId,
-        quotedStatusId = activeQuoteStatusId,
-        quotedStatusUrl = activeQuoteStatusUrl,
-        nativeQuote = activeNativeQuote,
-        text = text,
-        spoilerText = spoilerText,
-        visibility = visibility,
-        sensitive = sensitive,
-        language = language,
-        quotePolicy = quotePolicy,
-        attachmentUris = attachments.map(DraftAttachment::uri),
-        attachmentFileNames = attachments.associate { it.uri to it.fileName },
-        attachmentMimeTypes = attachments.associate { it.uri to it.mimeType },
-        attachmentDescriptions = attachments.associate { it.uri to it.description },
-        attachmentMediaIds = attachments.mapNotNull { item -> item.mediaId?.let { item.uri to it } }.toMap(),
-        pollOptions = pollOptions,
-        pollExpiresInSeconds = pollExpiresInSeconds,
-        pollMultiple = pollMultiple,
-        pollHideTotals = pollHideTotals,
-        updatedAtEpochMillis = System.currentTimeMillis(),
-        isVisibilityInitialized = isVisibilityInitialized,
-        needsInitialReplyMentions = needsInitialReplyMentions,
+        activeReplyToId = references.activeReplyToId,
+        editStatusId = editStatusId,
+        activeQuoteStatusId = references.activeQuoteStatusId,
+        activeQuoteStatusUrl = references.activeQuoteStatusUrl,
+        activeNativeQuote = references.activeNativeQuote,
     )
 
-    private fun draftKey(sessionId: String): String {
-        val base = "$sessionId:${activeReplyToId ?: "new"}:${editStatusId.orEmpty()}"
-        return activeQuoteStatusId?.let {
-            "$base:quote-$it:${if (activeNativeQuote) "native" else "link"}"
-        } ?: base
-    }
+    private fun draftKey(sessionId: String): String = draftKey(
+        sessionId, references.activeReplyToId, editStatusId, references.activeQuoteStatusId, references.activeNativeQuote,
+    )
 
-    private fun loadQuoteTarget(session: AccountSession) {
-        if (activeQuoteStatusId == null) return
-        if (!activeNativeQuote && _uiState.value.text.isBlank()) {
-            _uiState.update { it.copy(text = activeQuoteStatusUrl.orEmpty()) }
-        }
-        loadTarget(session, ReferenceKind.Quote) { status ->
-            _uiState.update { it.copy(quoteToStatus = status) }
-        }
-    }
-
-    private fun loadReplyTarget(session: AccountSession) {
-        val originalText = _uiState.value.text
-        loadTarget(session, ReferenceKind.Reply) { status ->
-            val author = status.author.accountName
-            if (containsMention(originalText, author) && !containsMention(_uiState.value.text, author)) {
-                clearReply()
-            } else {
-                _uiState.update { state -> state.copy(
-                    replyToId = activeReplyToId,
-                    replyToStatus = status,
-                    replyTargetFailed = false,
-                    text = if (state.needsInitialReplyMentions)
-                        missingReplyMentions(status, session.accountId, state.text) + state.text else state.text,
-                    needsInitialReplyMentions = false,
-                    visibility = if (!state.isVisibilityInitialized && status.visibility == "direct")
-                        PostVisibility.Direct else state.visibility,
-                    isVisibilityInitialized = true,
-                ) }
-            }
-        }
-    }
-
-    private fun missingReplyMentions(status: TimelineStatus, ownAccountId: String, text: String): String =
-        (listOf(status.author.id to status.author.accountName) + status.mentions.map { it.accountId to it.accountName })
-            .asSequence()
-            .filter { (id, name) -> id != ownAccountId && name.isNotBlank() }
-            .distinctBy { it.first }
-            .distinctBy { it.second.lowercase() }
-            .filterNot { (_, name) -> containsMention(text, name) }
-            .joinToString("") { (_, name) -> "@$name " }
-
-    private fun cancelTargetLoad(kind: ReferenceKind): Int {
-        val generation = (targetGenerations[kind] ?: 0) + 1
-        targetGenerations[kind] = generation
-        targetJobs.remove(kind)?.cancel()
-        return generation
-    }
-
-    private fun targetId(kind: ReferenceKind): String? = when (kind) {
-        ReferenceKind.Reply -> activeReplyToId
-        ReferenceKind.Quote -> activeQuoteStatusId
-    }
-
-    private fun loadTarget(session: AccountSession, kind: ReferenceKind, apply: (TimelineStatus) -> Unit) {
-        val generation = cancelTargetLoad(kind)
-        val statusId = targetId(kind) ?: return
-        fun isCurrent() = generation == targetGenerations[kind] && targetId(kind) == statusId &&
-            _uiState.value.selectedSession?.hasSameCredentials(session) == true
-        timelineRepository.getCachedStatus(session, statusId)?.let {
-            if (isCurrent()) apply(it)
-            return
-        }
-        targetJobs[kind] = viewModelScope.launch {
-            // Both previews need only the target post, not its conversation.
-            val result = timelineRepository.getTimelineStatus(session, statusId)
-            currentCoroutineContext().ensureActive()
-            if (!isCurrent()) return@launch
-            result.onSuccess(apply).onFailure { error ->
-                if (error is CancellationException) throw error
-                _uiState.update {
-                    when (kind) {
-                        ReferenceKind.Reply -> it.copy(replyTargetFailed = true)
-                        ReferenceKind.Quote -> it.copy(errorMessage = error.messageOrResource(messageResource(R.string.compose_quote_load_failed)))
-                    }
-                }
-            }
-        }
-    }
-
-    private fun ComposePostUiState.withDraft(draft: ComposeDraft) = copy(
-        text = draft.text,
-        spoilerText = draft.spoilerText,
-        visibility = if (draft.isVisibilityInitialized || draft.replyToId == null) draft.visibility
+    private fun ComposePostUiState.withDraft(draft: ComposeDraft) = withDraft(
+        draft,
+        resolvedVisibility = if (draft.isVisibilityInitialized || draft.replyToId == null) draft.visibility
             else withFreshDefaults(selectedSession, preferences).visibility,
-        isVisibilityInitialized = draft.isVisibilityInitialized || draft.replyToId == null,
-        replyTargetFailed = false,
-        needsInitialReplyMentions = draft.replyToId != null && draft.needsInitialReplyMentions,
-        sensitive = draft.sensitive,
-        language = draft.language,
-        quotePolicy = draft.quotePolicy,
-        attachments = draft.attachmentUris.map { uri ->
-            DraftAttachment(
-                uri = uri,
-                fileName = draft.attachmentFileNames[uri] ?: uri.substringAfterLast('/').ifBlank { "attachment" },
-                mimeType = draft.attachmentMimeTypes[uri] ?: "application/octet-stream",
-                description = draft.attachmentDescriptions[uri].orEmpty(),
-                mediaId = draft.attachmentMediaIds[uri],
-            )
-        },
-        pollOptions = draft.pollOptions,
-        pollExpiresInSeconds = draft.pollExpiresInSeconds,
-        pollMultiple = draft.pollMultiple,
-        pollHideTotals = draft.pollHideTotals,
     )
 
     private fun showPostError(error: Throwable, @StringRes fallback: Int) {
@@ -1189,11 +645,11 @@ class ComposePostViewModel(
     }
 
     override fun onCleared() {
-        cancelMentions()
-        cancelEmojiLoad()
-        stopMedia()
-        clearPendingShare()
-        ReferenceKind.entries.forEach(::cancelTargetLoad)
+        suggestions.cancelMentions()
+        suggestions.cancelEmojiLoad()
+        media.stopMedia()
+        media.clearPendingShare()
+        references.cancelTargetLoads()
         retainInput()
     }
 

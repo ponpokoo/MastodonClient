@@ -1,129 +1,55 @@
 package io.github.ponpokoo.mastodonclient.feature.notifications
 
-import io.github.ponpokoo.mastodonclient.feature.common.resolve
-import io.github.ponpokoo.mastodonclient.feature.timeline.relativeTime
-import io.github.ponpokoo.mastodonclient.R
-import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import io.github.ponpokoo.mastodonclient.feature.common.TimelineNotice
-import io.github.ponpokoo.mastodonclient.feature.status.StatusCard
-import io.github.ponpokoo.mastodonclient.feature.status.StatusActions
-import io.github.ponpokoo.mastodonclient.feature.status.toStatusDisplayPreferences
-import io.github.ponpokoo.mastodonclient.feature.status.spValue
-import io.github.ponpokoo.mastodonclient.feature.status.lineHeightSp
-import io.github.ponpokoo.mastodonclient.feature.common.MessageContent
-import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
-import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
-import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
-import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsUiState
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.HowToReg
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Poll
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.key
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.runtime.mutableIntStateOf
-import io.github.ponpokoo.mastodonclient.feature.common.OverlayHeaderColumn
-import io.github.ponpokoo.mastodonclient.feature.common.CollapsingHeaderSpacer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
-import io.github.ponpokoo.mastodonclient.notification.NotificationOpenDrawTrace
-import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
-import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
-import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
-import io.github.ponpokoo.mastodonclient.domain.model.isFollowRequest
-import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
-import io.github.ponpokoo.mastodonclient.feature.common.ContentWarning
-import io.github.ponpokoo.mastodonclient.feature.common.FilterWarning
-import io.github.ponpokoo.mastodonclient.feature.common.AppPullToRefreshBox
-import io.github.ponpokoo.mastodonclient.feature.common.rememberSwipeTabs
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
-import io.github.ponpokoo.mastodonclient.core.preferences.AvatarIconShape
-import io.github.ponpokoo.mastodonclient.feature.common.toShape
+import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
+import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
+import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
+import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
+import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
+import io.github.ponpokoo.mastodonclient.feature.common.AppPullToRefreshBox
+import io.github.ponpokoo.mastodonclient.feature.common.AppTab
 import io.github.ponpokoo.mastodonclient.feature.common.AppTabRow
 import io.github.ponpokoo.mastodonclient.feature.common.AppTabText
-import io.github.ponpokoo.mastodonclient.feature.common.AppTab
-import kotlinx.coroutines.flow.distinctUntilChanged
+import io.github.ponpokoo.mastodonclient.feature.common.CollapsingHeaderSpacer
 import io.github.ponpokoo.mastodonclient.feature.common.LocalReadingSettings
+import io.github.ponpokoo.mastodonclient.feature.common.OverlayHeaderColumn
+import io.github.ponpokoo.mastodonclient.feature.common.TimelineNotice
+import io.github.ponpokoo.mastodonclient.feature.common.rememberSwipeTabs
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
-import io.github.ponpokoo.mastodonclient.feature.common.rememberEmojiInlineContent
-import io.github.ponpokoo.mastodonclient.feature.common.replaceCustomEmojiShortcodes
-import io.github.ponpokoo.mastodonclient.ui.theme.FavouriteIconColor
-
-
+import io.github.ponpokoo.mastodonclient.feature.status.StatusActions
+import io.github.ponpokoo.mastodonclient.feature.status.toStatusDisplayPreferences
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenDrawTrace
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal typealias NotificationFilter = io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 
@@ -256,15 +182,6 @@ internal fun NotificationsContent(
                     key = { NotificationFilter.entries[it] },
                 ) { page ->
                     val filter = NotificationFilter.entries[page]
-                    val pageState = state.forCategory(filter)
-                    val filteredNotifications = pageState.notifications.filter(filter::includes)
-                    val displayRows = remember(filteredNotifications, filter, allRows) {
-                        notificationRowsForCategory(filteredNotifications, filter, allRows)
-                    }
-                    val supported = state.canExplore(filter)
-                    val checkingCapabilities = !supported && state.isCheckingCapabilities
-                    val initialLoading = supported && !pageState.isInitialPageLoaded &&
-                        filteredNotifications.isEmpty() && pageState.notificationsError == null
                     val statusActions = StatusActions(
                         onReply = onReply,
                         onBoost = onBoost,
@@ -275,116 +192,29 @@ internal fun NotificationsContent(
                         onVotePoll = onVotePoll,
                     )
                     val displayPreferences = preferences.toStatusDisplayPreferences()
-                    Box(Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.fillMaxSize().testTag("notifications_list_${filter.name.lowercase()}"),
-                        state = listStates[page], contentPadding = PaddingValues(top = overlayPadding, bottom = bottomPadding)) {
-                    if (!supported && !checkingCapabilities) item(contentType = "message") {
-                        MessageContent(stringResource(R.string.notifications_type_unsupported))
-                    }
-                    else if (supported && !initialLoading && filteredNotifications.isEmpty() && pageState.notificationsError == null) item(contentType = "message") {
-                        MessageContent(when {
-                            pageState.notificationsEndReached -> stringResource(R.string.notifications_type_empty)
-                            else -> stringResource(R.string.notifications_type_page_empty)
-                        })
-                    }
-                    items(
-                        if (supported) displayRows else emptyList(),
-                        key = NotificationDisplayRow::key,
-                        contentType = { row ->
-                            when {
-                                row.latest.replyStatus() != null -> "reply_status"
-                                row.grouped -> "grouped_notification"
-                                else -> "notification"
-                            }
-                        },
-                    ) { row ->
-                        val notification = row.latest
-                        val replyStatus = notification.replyStatus()
-                        val rowTrace = if (openDrawTrace != null && filter == NotificationFilter.All) {
-                            val target = openDrawTrace.targetId in row.notificationIds
-                            Modifier.drawWithContent {
-                                drawContent()
-                                if (listStates[page].layoutInfo.visibleItemsInfo.any { it.key == row.key }) {
-                                    openDrawTrace.onRowDrawn(target, pageState.isInitialPageLoaded)
-                                }
-                            }
-                        } else Modifier
-                        Column(Modifier.fillMaxWidth().then(rowTrace).background(
-                            if (row.notificationIds.any(state.highlightedNotificationIds::contains)) highlightedBackground
-                            else MaterialTheme.colorScheme.surface,
-                        ).then(if (row.grouped) Modifier.testTag("notification_grouped_row") else Modifier)) {
-                        if (replyStatus != null) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                NotificationTypeIcon(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.action_reply), notification.type)
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.action_reply), style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            StatusCard(
-                                status = replyStatus,
-                                onStatusClick = onStatusClick,
-                                onAuthorClick = onAccountClick,
-                                onMediaClick = onMediaClick,
-                                onOpenLink = onOpenLink,
-                                actions = statusActions,
-                                onMoreClick = onMoreClick,
-                                onUnavailableAction = {},
-                                preferences = displayPreferences,
-                            )
-                        } else {
-                            if (row.grouped) GroupedNotificationHeader(row, onAccountClick, preferences.timelineDisplay.avatarIconShape)
-                            else NotificationHeader(notification, onAccountClick, preferences.timelineDisplay.avatarIconShape)
-                            if (notification.isFollowRequest && onFollowRequestDecision != null) {
-                                FollowRequestActions(
-                                    account = notification.account,
-                                    sessionGeneration = state.sessionGeneration,
-                                    processing = notification.account.id in state.followRequests.processingAccountIds,
-                                    error = state.followRequests.actionErrors[notification.account.id],
-                                    onDecision = { decision ->
-                                        onFollowRequestDecision(state.sessionGeneration, notification.account.id, decision, notification.id)
-                                    },
-                                    onOpenList = onOpenFollowRequests,
-                                    modifier = Modifier.padding(start = 58.dp, end = 16.dp, bottom = 4.dp),
-                                )
-                            }
-                            notification.status?.let {
-                                NotificationStatusQuote(
-                                    status = it,
-                                    onStatusClick = onStatusClick,
-                                    onMoreClick = onMoreClick,
-                                    preferences = preferences.timelineDisplay,
-                                )
-                            }
-                        }
-                        HorizontalDivider()
-                        }
-                    }
-                    if (supported && pageState.isLoadingMoreNotifications && !initialLoading && !isPullRefreshing) {
-                        item(contentType = "loading_more") { ListLoadingMoreIndicator() }
-                    } else if (supported && pageState.notificationsError != null) {
-                        item(contentType = "error") {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(pageState.notificationsError.resolve(), color = MaterialTheme.colorScheme.error)
-                                TextButton(onClick = if (pageState.notificationsErrorIsPagination) onLoadMore else onRefresh) {
-                                    Text(stringResource(R.string.action_retry))
-                                }
-                            }
-                        }
-                    } else if (supported && !pageState.isLoadingNotifications && !pageState.notificationsEndReached && pageState.notificationsNextMaxId != null) {
-                        item(contentType = "load_more") {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                TextButton(onClick = onLoadMore) { Text(stringResource(R.string.action_load_more)) }
-                            }
-                        }
-                    }
-                    }
-                    if ((checkingCapabilities && !isPullRefreshing) || initialLoading) {
-                        ListLoadingContent(label = if (checkingCapabilities) stringResource(R.string.notifications_capabilities_loading) else stringResource(R.string.status_loading))
-                    }
-                    }
+                    NotificationListPage(
+                        filter = filter,
+                        listState = listStates[page],
+                        state = state,
+                        preferences = preferences,
+                        allRows = allRows,
+                        overlayPadding = overlayPadding,
+                        bottomPadding = bottomPadding,
+                        highlightedBackground = highlightedBackground,
+                        openDrawTrace = openDrawTrace,
+                        isPullRefreshing = isPullRefreshing,
+                        statusActions = statusActions,
+                        displayPreferences = displayPreferences,
+                        onStatusClick = onStatusClick,
+                        onAccountClick = onAccountClick,
+                        onMediaClick = onMediaClick,
+                        onOpenLink = onOpenLink,
+                        onMoreClick = onMoreClick,
+                        onRefresh = onRefresh,
+                        onLoadMore = onLoadMore,
+                        onOpenFollowRequests = onOpenFollowRequests,
+                        onFollowRequestDecision = onFollowRequestDecision,
+                    )
                 }
                 if (noticeContent != null || newNoticeMessage != null) {
                     Box(Modifier.align(Alignment.TopCenter).offset {
@@ -397,366 +227,4 @@ internal fun NotificationsContent(
                 }
             }
         }
-}
-
-@Composable
-private fun GroupedNotificationHeader(
-    row: NotificationDisplayRow,
-    onAccountClick: (String) -> Unit,
-    avatarIconShape: AvatarIconShape,
-) {
-    val notification = row.latest
-    val representative = row.accounts.first()
-    val (icon, action) = when {
-        notification.isEmojiReaction -> Icons.Filled.AutoAwesome to stringResource(R.string.notifications_action_reacted)
-        notification.type == "reblog" -> Icons.Filled.Repeat to stringResource(R.string.notifications_action_boosted)
-        else -> Icons.Filled.Star to stringResource(R.string.notifications_action_favourited)
-    }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp)) {
-        Box(Modifier.width(34.dp).padding(top = 10.dp)) {
-            if (notification.isEmojiReaction) NotificationReactionIcon(notification)
-            else NotificationTypeIcon(icon, action, notification.type)
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    row.accounts.take(5).forEach { account ->
-                        IconButton(onClick = { onAccountClick(account.id) }, modifier = Modifier.size(40.dp)) {
-                            AsyncImage(
-                                model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(account.avatarUrl),
-                                contentDescription = stringResource(R.string.account_open_profile, account.displayName),
-                                modifier = Modifier.size(30.dp).clip(avatarIconShape.toShape())
-                                    .testTag("notification_actor_avatar"),
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
-                    }
-                }
-                Text(
-                    relativeTime(notification.createdAt, calendarDates = false),
-                    modifier = Modifier.padding(top = 10.dp).testTag("notification_group_time"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            val otherCount = row.accounts.size - 1
-            val otherAccounts = if (otherCount > 0) {
-                pluralStringResource(R.plurals.notifications_group_other_accounts, otherCount, otherCount)
-            } else ""
-            val actionDescription = stringResource(R.string.notifications_group_action, action)
-            val summary = buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(representative.displayName) }
-                append(otherAccounts)
-                append(actionDescription)
-            }
-            Text(
-                text = replaceCustomEmojiShortcodes(summary, representative.customEmojis),
-                inlineContent = rememberEmojiInlineContent(summary.text, representative.customEmojis),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.testTag("notification_group_summary"),
-            )
-        }
-    }
-}
-
-private fun TimelineNotification.replyStatus(): TimelineStatus? =
-    status?.takeIf { type.equals("mention", ignoreCase = true) || type.equals("reply", ignoreCase = true) }
-
-@Composable
-private fun NotificationHeader(
-    notification: TimelineNotification,
-    onAccountClick: (String) -> Unit,
-    avatarIconShape: AvatarIconShape,
-) {
-    if (notification.type == "follow") {
-        FollowNotificationHeader(notification, onAccountClick, avatarIconShape)
-        return
-    }
-    val (icon, action) = when (notification.type) {
-        "mention" -> Icons.AutoMirrored.Filled.Reply to stringResource(R.string.action_reply)
-        "reply" -> Icons.AutoMirrored.Filled.Reply to stringResource(R.string.notifications_action_replied)
-        "reblog" -> Icons.Filled.Repeat to stringResource(R.string.notifications_action_boosted)
-        "favourite" -> Icons.Filled.Star to stringResource(R.string.notifications_action_favourited)
-        "follow" -> Icons.Filled.PersonAdd to stringResource(R.string.notifications_action_followed)
-        "follow_request" -> Icons.Filled.HowToReg to stringResource(R.string.notifications_action_requested_follow)
-        "poll" -> Icons.Filled.Poll to stringResource(R.string.notification_title_poll)
-        "status" -> Icons.Filled.Campaign to stringResource(R.string.notifications_action_new_post)
-        "update" -> Icons.Filled.Edit to stringResource(R.string.notifications_action_edited)
-        "emoji_reaction", "pleroma:emoji_reaction", "reaction" -> Icons.Filled.AutoAwesome to stringResource(R.string.notifications_action_reacted)
-        else -> Icons.Filled.Notifications to stringResource(R.string.navigation_notifications)
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { onAccountClick(notification.account.id) }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (notification.isEmojiReaction) {
-            NotificationReactionIcon(notification)
-        } else {
-            NotificationTypeIcon(icon, action, notification.type)
-        }
-        Spacer(Modifier.width(8.dp))
-        AsyncImage(
-            model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(notification.account.avatarUrl),
-            contentDescription = null,
-            modifier = Modifier.size(34.dp).clip(avatarIconShape.toShape())
-                .testTag("notification_actor_avatar"),
-            contentScale = ContentScale.Crop,
-        )
-        Spacer(Modifier.width(8.dp))
-        Column {
-            CustomEmojiText(
-                notification.account.displayName,
-                notification.account.customEmojis,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                "@${notification.account.accountName} · $action",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-private const val FOLLOW_NAME_PLACEHOLDER = "\u0000"
-
-private fun followNotificationSummary(template: String, displayName: String) = buildAnnotatedString {
-    val index = template.indexOf(FOLLOW_NAME_PLACEHOLDER)
-    if (index < 0) {
-        append(template)
-        return@buildAnnotatedString
-    }
-    append(template.substring(0, index))
-    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(displayName) }
-    append(template.substring(index + FOLLOW_NAME_PLACEHOLDER.length))
-}
-
-@Composable
-private fun FollowNotificationHeader(
-    notification: TimelineNotification,
-    onAccountClick: (String) -> Unit,
-    avatarIconShape: AvatarIconShape,
-) {
-    val action = stringResource(R.string.notifications_action_followed)
-    val summary = followNotificationSummary(
-        template = stringResource(R.string.notification_title_follow, FOLLOW_NAME_PLACEHOLDER),
-        displayName = notification.account.displayName,
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { onAccountClick(notification.account.id) }
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NotificationTypeIcon(Icons.Filled.PersonAdd, action, notification.type)
-        Spacer(Modifier.width(8.dp))
-        AsyncImage(
-            model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(notification.account.avatarUrl),
-            contentDescription = null,
-            modifier = Modifier.size(34.dp).clip(avatarIconShape.toShape())
-                .testTag("notification_actor_avatar"),
-            contentScale = ContentScale.Crop,
-        )
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = replaceCustomEmojiShortcodes(summary, notification.account.customEmojis),
-                inlineContent = rememberEmojiInlineContent(summary.text, notification.account.customEmojis),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "@${notification.account.accountName}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun NotificationStatusQuote(
-    status: TimelineStatus,
-    onStatusClick: (String) -> Unit,
-    onMoreClick: (TimelineStatus, Boolean) -> Unit,
-    preferences: io.github.ponpokoo.mastodonclient.core.preferences.TimelineDisplayPreferences,
-) {
-    if (status.filterDisplay.hidden) return
-    var filterRevealed by androidx.compose.runtime.saveable.rememberSaveable(status.filterScope, status.statusId, status.filterDisplay.warnings) { androidx.compose.runtime.mutableStateOf(false) }
-    val reading = io.github.ponpokoo.mastodonclient.feature.common.LocalReadingSettings.current
-    var cwOverride by androidx.compose.runtime.saveable.rememberSaveable(reading.accountKey, status.filterScope, status.statusId, status.spoilerText) { androidx.compose.runtime.mutableStateOf<Boolean?>(null) }
-    val cwRevealed = cwOverride ?: reading.preferences.expandSpoilers
-    val visible = status.filterDisplay.warnings.isEmpty() || filterRevealed
-    val plainContent = remember(status.contentHtml) {
-        androidx.core.text.HtmlCompat.fromHtml(
-            status.contentHtml,
-            androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY,
-        ).toString().trim()
-    }
-    Surface(
-        onClick = { if (visible) onStatusClick(status.statusId) },
-        modifier = Modifier.fillMaxWidth().padding(start = 58.dp, end = 16.dp, bottom = 10.dp)
-            .testTag("notification_status_quote"),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(
-                    model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(status.author.avatarUrl),
-                    contentDescription = stringResource(R.string.account_profile_image, status.author.displayName),
-                    modifier = Modifier.size(28.dp).clip(preferences.avatarIconShape.toShape())
-                        .testTag("notification_status_author_avatar"),
-                    contentScale = ContentScale.Crop,
-                )
-                Spacer(Modifier.width(8.dp))
-                CustomEmojiText(
-                    text = status.author.displayName,
-                    emojis = status.author.customEmojis,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                IconButton(
-                    onClick = { onMoreClick(status, false) },
-                    modifier = Modifier.size(30.dp),
-                ) {
-                    Icon(
-                        Icons.Outlined.MoreVert,
-                        contentDescription = stringResource(R.string.post_menu_title),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            Spacer(Modifier.height(3.dp))
-            if (status.filterDisplay.warnings.isNotEmpty()) FilterWarning(
-                status.filterDisplay.warnings, filterRevealed, { filterRevealed = !filterRevealed },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = preferences.fontSize.spValue(),
-                    lineHeight = preferences.lineHeightSp().sp,
-                ),
-                nested = true,
-            )
-            if (!visible) return@Column
-            val quoteBody: @Composable () -> Unit = {
-                CustomEmojiText(
-                    text = plainContent,
-                    emojis = status.customEmojis,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = preferences.fontSize.spValue(),
-                        lineHeight = preferences.lineHeightSp().sp,
-                    ),
-                )
-                if (status.mediaAttachments.isNotEmpty()) {
-                    Surface(
-                        modifier = Modifier.padding(top = 6.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Image,
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                pluralStringResource(R.plurals.notifications_attachment_count, status.mediaAttachments.size, status.mediaAttachments.size),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-            if (status.spoilerText.isNotBlank()) {
-                ContentWarning(
-                    expanded = cwRevealed,
-                    onToggle = { cwOverride = !cwRevealed },
-                    nested = true,
-                ) {
-                    CustomEmojiText(
-                        text = status.spoilerText,
-                        emojis = status.customEmojis,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = preferences.fontSize.spValue(),
-                            lineHeight = preferences.lineHeightSp().sp,
-                        ),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                val motionScheme = MaterialTheme.motionScheme
-                AnimatedVisibility(
-                    visible = cwRevealed,
-                    enter = expandVertically(
-                        animationSpec = motionScheme.fastSpatialSpec(),
-                        expandFrom = Alignment.Top,
-                    ) + fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
-                    exit = shrinkVertically(
-                        animationSpec = motionScheme.fastSpatialSpec(),
-                        shrinkTowards = Alignment.Top,
-                    ) + fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        quoteBody()
-                    }
-                }
-            } else {
-                quoteBody()
-            }
-        }
-    }
-}
-
-@Composable
-private fun NotificationTypeIcon(icon: ImageVector, action: String, type: String) {
-    val tint = when (type) {
-        "mention", "reply" -> Color(0xFF2686C4)
-        "favourite" -> FavouriteIconColor
-        else -> MaterialTheme.colorScheme.primary
-    }
-    Icon(
-        imageVector = icon,
-        contentDescription = action,
-        modifier = Modifier.size(20.dp).testTag("notification_type_icon"),
-        tint = tint,
-    )
-}
-
-@Composable
-private fun NotificationReactionIcon(notification: TimelineNotification) {
-    val reaction = notification.matchingReaction
-    val imageUrl = reaction?.imageUrl
-    var imageLoadFailed by remember(imageUrl) { mutableStateOf(false) }
-    when {
-        reaction == null || imageLoadFailed || imageUrl == null && reaction.name.all { it.code < 128 } ->
-            NotificationTypeIcon(Icons.Filled.AutoAwesome, stringResource(R.string.post_reaction), notification.type)
-        imageUrl != null -> AsyncImage(
-            model = imageUrl,
-            contentDescription = stringResource(R.string.notifications_reaction_description, reaction.name),
-            onError = { imageLoadFailed = true },
-            modifier = Modifier.size(20.dp).testTag("notification_type_icon"),
-            contentScale = ContentScale.Fit,
-        )
-        else -> Box(
-            Modifier.size(20.dp).testTag("notification_type_icon"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(reaction.name, fontSize = 18.sp, lineHeight = 20.sp, maxLines = 1)
-        }
-    }
 }

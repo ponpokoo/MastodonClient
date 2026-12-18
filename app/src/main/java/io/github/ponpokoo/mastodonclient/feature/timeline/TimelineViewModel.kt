@@ -18,7 +18,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
-import io.github.ponpokoo.mastodonclient.domain.model.ServerAnnouncement
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineFeed
 import io.github.ponpokoo.mastodonclient.domain.model.TimelinePage
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
@@ -32,7 +31,6 @@ import io.github.ponpokoo.mastodonclient.domain.session.homeIndex
 import io.github.ponpokoo.mastodonclient.domain.session.mergeHomePage
 import io.github.ponpokoo.mastodonclient.domain.session.fillHomeGap
 import io.github.ponpokoo.mastodonclient.domain.session.applyHomeWindowChange
-import io.github.ponpokoo.mastodonclient.domain.model.HomeTimelineIndex
 import io.github.ponpokoo.mastodonclient.domain.model.HomeTimelineGap
 import io.github.ponpokoo.mastodonclient.feature.common.SessionScopedViewModel
 import kotlinx.coroutines.Job
@@ -41,44 +39,11 @@ import io.github.ponpokoo.mastodonclient.feature.common.withDisplayOverlay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class TimelineUiState(
-    val statuses: List<TimelineStatus> = emptyList(),
-    val isInitialLoading: Boolean = true,
-    val isRefreshing: Boolean = false,
-    val isLoadingMore: Boolean = false,
-    val endReached: Boolean = false,
-    val nextMaxId: String? = null,
-    val errorMessage: UiMessage? = null,
-    val announcements: List<ServerAnnouncement> = emptyList(),
-    val announcementsVisible: Boolean = false,
-    val isLoadingAnnouncements: Boolean = false,
-    val announcementsError: UiMessage? = null,
-    val refreshNewStatusCount: Int? = null,
-    val selectedFeed: TimelineFeed = TimelineFeed.Home,
-    val unseenStreamIds: Set<String> = emptySet(),
-    val unseenRefreshIds: Set<String> = emptySet(),
-    internal val newItemsNoticeResult: NewItemsNoticeResult? = null,
-    val streamAutoScrollId: Long = 0,
-    val streamAtTopCount: Int? = null,
-    val resumeAnchorId: String? = null,
-    val resumeOffset: Int = 0,
-    val isResumedWindow: Boolean = false,
-    val isHomeSyncing: Boolean = false,
-    val isShowingSavedStatuses: Boolean = false,
-    val homeIndex: HomeTimelineIndex? = null,
-    val loadingGapId: String? = null,
-    val automaticGapCheck: HomeTimelineGap? = null,
-    val gapErrors: Map<String, UiMessage> = emptyMap(),
-) {
-    val pendingNewStatusIds: Set<String> get() = unseenStreamIds + unseenRefreshIds
-    val hasUnreadAnnouncements: Boolean get() = announcements.any { it.read == false }
-}
-
 class TimelineViewModel(
     private val timelineRepository: TimelineRepository,
     browsing: BrowsingSession,
     private val savedStateHandle: SavedStateHandle,
-    private val announcementTimeMillis: () -> Long = { System.nanoTime() / 1_000_000 },
+    announcementTimeMillis: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : SessionScopedViewModel(browsing) {
     private val moderationCache = TimelineModerationCache()
     private val _uiState = MutableStateFlow(TimelineUiState())
@@ -91,9 +56,19 @@ class TimelineViewModel(
 
     private var timelineJob: Job? = null
     private var streamGapProbeJob: Job? = null
-    private var lastAnnouncementsCheck: Long? = null
-    private val readingAnnouncementIds = mutableSetOf<String>()
-    private val readAnnouncementVersions = mutableMapOf<String, String?>()
+    private val announcements = TimelineAnnouncements(
+        _uiState = _uiState,
+        requestScope = requestScope,
+        announcementTimeMillis = announcementTimeMillis,
+        currentSnapshot = ::currentSnapshot,
+        isNetworkAvailable = timelineRepository::isNetworkAvailable,
+        getAnnouncements = { snapshot ->
+            timelineRepository.getAnnouncements(snapshot.account!!).forSession(snapshot)
+        },
+        dismissAnnouncement = { snapshot, id ->
+            timelineRepository.dismissAnnouncement(snapshot.account!!, id).forSession(snapshot)
+        },
+    )
     private var followingTop = false
     private var streamSequence = 0L
     private var noticeSequence = 0L
@@ -102,7 +77,7 @@ class TimelineViewModel(
     private var blockedAutomaticCursor: String? = null
     private var keepPositionPreference: Boolean? = null
     private val keepsPosition get() = keepPositionPreference ?:
-        (_uiState.value.isResumedWindow || currentSnapshot()?.account?.let { savedViewport(it.sessionId) } != null)
+        (_uiState.value.isResumedWindow || currentSnapshot()?.account?.let { savedStateHandle.savedViewport(it.sessionId) } != null)
     private val keepsHomePosition get() = _uiState.value.selectedFeed == TimelineFeed.Home && keepsPosition
 
     fun detailSource(status: TimelineStatus): Pair<BrowsingSession.Snapshot, TimelineStatus>? {
@@ -164,24 +139,16 @@ class TimelineViewModel(
             TimelineViewModel(timelineRepository, browsing, extras.createSavedStateHandle()) as T
     }
 
-    private data class SavedViewport(
-        val feed: TimelineFeed,
-        val anchorId: String,
-        val beforeAnchorId: String?,
-        val offset: Int,
-    )
     init { observeSession() }
 
     override fun onSessionChanged(snapshot: BrowsingSession.Snapshot) {
-        lastAnnouncementsCheck = null
-        readingAnnouncementIds.clear()
-        readAnnouncementVersions.clear()
+        announcements.reset()
         moderationCache.clear()
         streamGapProbeJob?.cancel()
         blockedAutomaticCursor = null
         followingTop = false
         if (snapshot.account == null && snapshot.generation > 0) clearSavedViewport()
-        val viewport = snapshot.account?.let { savedViewport(it.sessionId) }
+        val viewport = snapshot.account?.let { savedStateHandle.savedViewport(it.sessionId) }
         resumeCursor = viewport?.beforeAnchorId ?: viewport?.anchorId
         _uiState.value = TimelineUiState(
             isInitialLoading = snapshot.generation == 0L || snapshot.account != null,
@@ -198,7 +165,7 @@ class TimelineViewModel(
         val session = snapshot.account!!
         if (_uiState.value.isRefreshing || _uiState.value.isInitialLoading || _uiState.value.isLoadingMore || _uiState.value.isHomeSyncing || _uiState.value.loadingGapId != null) return
         if (_uiState.value.isResumedWindow && !keepsPosition) {
-            val viewport = savedViewport(session.sessionId) ?: run {
+            val viewport = savedStateHandle.savedViewport(session.sessionId) ?: run {
                 goToLatest()
                 return
             }
@@ -307,7 +274,7 @@ class TimelineViewModel(
     fun retry() {
         if (_uiState.value.statuses.isEmpty() && _uiState.value.homeIndex?.ids.isNullOrEmpty()) {
             val sessionId = currentSnapshot()?.account?.sessionId ?: return
-            loadInitial(savedViewport(sessionId))
+            loadInitial(savedStateHandle.savedViewport(sessionId))
         } else loadNextPage(manual = true)
     }
 
@@ -349,77 +316,19 @@ class TimelineViewModel(
     }
 
     fun showAnnouncements() {
-        _uiState.update { it.copy(announcementsVisible = true) }
-        loadAnnouncements(manual = true)
+        announcements.showAnnouncements()
     }
 
     fun refreshAnnouncementsIfNeeded() {
-        val lastCheck = lastAnnouncementsCheck
-        if (lastCheck != null && announcementTimeMillis() - lastCheck < 30 * 60 * 1_000L) return
-        if (!timelineRepository.isNetworkAvailable()) return
-        loadAnnouncements(manual = false)
-    }
-
-    private fun loadAnnouncements(manual: Boolean) {
-        val snapshot = currentSnapshot() ?: return
-        val session = snapshot.account!!
-        if (_uiState.value.isLoadingAnnouncements) return
-        lastAnnouncementsCheck = announcementTimeMillis()
-        readAnnouncementVersions.clear()
-        _uiState.update { it.copy(isLoadingAnnouncements = true, announcementsError = null) }
-        requestScope.launch {
-            timelineRepository.getAnnouncements(session)
-                .forSession(snapshot).onSuccess { announcements ->
-                    // A read request can finish while a new list is being fetched.
-                    val merged = announcements.map { announcement ->
-                        if (readAnnouncementVersions.containsKey(announcement.id) &&
-                            readAnnouncementVersions[announcement.id] == announcement.updatedAt
-                        ) announcement.copy(read = true) else announcement
-                    }
-                    readAnnouncementVersions.keys.retainAll(announcements.map { it.id }.toSet())
-                    _uiState.update {
-                        it.copy(announcements = merged, isLoadingAnnouncements = false)
-                    }
-                }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            isLoadingAnnouncements = false,
-                            announcementsError = if (manual || it.announcementsVisible)
-                                error.messageOrResource(messageResource(R.string.timeline_announcements_load_failed)) else null,
-                        )
-                    }
-                }
-        }
+        announcements.refreshAnnouncementsIfNeeded()
     }
 
     fun onAnnouncementsShown(ids: Set<String>) {
-        val snapshot = currentSnapshot() ?: return
-        val state = _uiState.value
-        if (!state.announcementsVisible || state.isLoadingAnnouncements || state.announcementsError != null) return
-        state.announcements.filter { it.id in ids && it.read == false }.forEach { announcement ->
-            if (!readingAnnouncementIds.add(announcement.id)) return@forEach
-            requestScope.launch {
-                try {
-                    timelineRepository.dismissAnnouncement(snapshot.account!!, announcement.id)
-                        .forSession(snapshot).onSuccess {
-                            readAnnouncementVersions[announcement.id] = announcement.updatedAt
-                            _uiState.update { current ->
-                                current.copy(announcements = current.announcements.map {
-                                    if (it.id == announcement.id && it.updatedAt == announcement.updatedAt)
-                                        it.copy(read = true) else it
-                                })
-                            }
-                        }
-                } finally {
-                    if (currentSnapshot() == snapshot) readingAnnouncementIds.remove(announcement.id)
-                }
-            }
-        }
+        announcements.onAnnouncementsShown(ids)
     }
 
     fun dismissAnnouncements() {
-        _uiState.update { it.copy(announcementsVisible = false) }
+        announcements.dismissAnnouncements()
     }
 
     fun saveViewport(anchorId: String, beforeAnchorId: String?, offset: Int) {
@@ -427,29 +336,22 @@ class TimelineViewModel(
         val state = _uiState.value
         if (state.isInitialLoading || state.isRefreshing || state.resumeAnchorId != null ||
             state.statuses.none { it.timelineId == anchorId }) return
-        if (keepsHomePosition && savedStateHandle.get<String>(VIEWPORT_ANCHOR) != anchorId) {
+        if (keepsHomePosition && savedStateHandle.savedAnchorId() != anchorId) {
             val snapshot = currentSnapshot() ?: return
             requestScope.launch { timelineRepository.protectHomeViewport(session, anchorId).forSession(snapshot) }
         }
-        savedStateHandle[VIEWPORT_SESSION] = session.sessionId
-        savedStateHandle[VIEWPORT_FEED] = state.selectedFeed.name
-        savedStateHandle[VIEWPORT_ANCHOR] = anchorId
-        val index = state.homeIndex
-        val anchorPosition = index?.ids?.indexOf(anchorId) ?: -1
-        val gapBefore = index?.gaps?.any { it.beforeId == anchorId } == true
-        val resolvedBeforeId = if (gapBefore) null else if (anchorPosition > 0) index?.ids?.get(anchorPosition - 1)
-            else beforeAnchorId ?: if (state.isResumedWindow && resumeCursor != anchorId) resumeCursor else null
-        savedStateHandle[VIEWPORT_BEFORE] = resolvedBeforeId.orEmpty()
-        savedStateHandle[VIEWPORT_OFFSET] = offset
+        val resolvedBeforeId = savedStateHandle.saveViewport(session.sessionId, state.selectedFeed, anchorId, offset) {
+            val index = state.homeIndex
+            val anchorPosition = index?.ids?.indexOf(anchorId) ?: -1
+            val gapBefore = index?.gaps?.any { it.beforeId == anchorId } == true
+            if (gapBefore) null else if (anchorPosition > 0) index?.ids?.get(anchorPosition - 1)
+                else beforeAnchorId ?: if (state.isResumedWindow && resumeCursor != anchorId) resumeCursor else null
+        }
         if (state.isResumedWindow) resumeCursor = resolvedBeforeId ?: anchorId
     }
 
     fun clearSavedViewport() {
-        savedStateHandle.remove<String>(VIEWPORT_SESSION)
-        savedStateHandle.remove<String>(VIEWPORT_FEED)
-        savedStateHandle.remove<String>(VIEWPORT_ANCHOR)
-        savedStateHandle.remove<String>(VIEWPORT_BEFORE)
-        savedStateHandle.remove<Int>(VIEWPORT_OFFSET)
+        savedStateHandle.clearSavedViewport()
     }
 
     fun consumeResumeAnchor() {
@@ -662,7 +564,7 @@ class TimelineViewModel(
                         else -> previous.mergeHomePage(page, maxId)
                     }.let { window -> probe(previous, page, window) }
                         .let { window -> changes.fold(window) { value, change -> value.applyHomeWindowChange(change) } }
-                    timelineRepository.saveHomeWindow(session, merged, savedViewport(session.sessionId)?.anchorId, changes.filter(::needsHomeCacheWrite)).forSession(snapshot)
+                    timelineRepository.saveHomeWindow(session, merged, savedStateHandle.savedViewport(session.sessionId)?.anchorId, changes.filter(::needsHomeCacheWrite)).forSession(snapshot)
                     _uiState.update { it.copy(isShowingSavedStatuses = false) }
                     return Result.success(changes.fold(merged) { value, change -> value.applyHomeWindowChange(change) })
                 }
@@ -709,28 +611,6 @@ class TimelineViewModel(
                 }
             }
         }
-    }
-
-    private fun savedViewport(sessionId: String): SavedViewport? {
-        if (savedStateHandle.get<String>(VIEWPORT_SESSION) != sessionId) return null
-        val feed = TimelineFeed.entries.firstOrNull {
-            it.name == savedStateHandle.get<String>(VIEWPORT_FEED)
-        } ?: return null
-        val anchorId = savedStateHandle.get<String>(VIEWPORT_ANCHOR)?.takeIf(String::isNotBlank) ?: return null
-        return SavedViewport(
-            feed = feed,
-            anchorId = anchorId,
-            beforeAnchorId = savedStateHandle.get<String>(VIEWPORT_BEFORE)?.takeIf(String::isNotBlank),
-            offset = savedStateHandle.get<Int>(VIEWPORT_OFFSET) ?: 0,
-        )
-    }
-
-    private companion object {
-        const val VIEWPORT_SESSION = "timeline_viewport_session"
-        const val VIEWPORT_FEED = "timeline_viewport_feed"
-        const val VIEWPORT_ANCHOR = "timeline_viewport_anchor"
-        const val VIEWPORT_BEFORE = "timeline_viewport_before"
-        const val VIEWPORT_OFFSET = "timeline_viewport_offset"
     }
 
     override fun onChange(change: BrowsingSession.Change) {
