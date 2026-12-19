@@ -313,7 +313,6 @@ internal fun StatusCard(
 
     if (reactionPickerOpen && canOpenReactionPicker) {
         ReactionPickerSheet(
-            canUndo = status.reactions.any { it.reactedByMe },
             motion = reactionPickerMotion,
             onDismiss = { reactionPickerOpen = false },
             onSelected = { emoji ->

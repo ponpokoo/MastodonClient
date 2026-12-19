@@ -82,7 +82,7 @@ class ReactionPickerCategoryDeviceTest {
             val configuration = Configuration(LocalConfiguration.current).apply { screenWidthDp = 1200 }
             CompositionLocalProvider(LocalConfiguration provides configuration) {
                 MastodonClientTheme {
-                    EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = { selection = it },
+                    EmojiPickerSheet(onDismiss = {}, onSelected = { selection = it },
                         data = EmojiPickerDataState(customEmojis = emptyList()))
                 }
             }
@@ -102,7 +102,7 @@ class ReactionPickerCategoryDeviceTest {
         var dismissed = false
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = { dismissed = true }, onSelected = {},
+                EmojiPickerSheet(onDismiss = { dismissed = true }, onSelected = {},
                     data = EmojiPickerDataState(customEmojis = (0 until 160).map { emoji("custom_$it", "多数") }))
             }
         }
@@ -130,7 +130,7 @@ class ReactionPickerCategoryDeviceTest {
         val visible = mutableStateOf(true)
         composeRule.setContent {
             MastodonClientTheme {
-                if (visible.value) EmojiPickerSheet(canUndo = false, onDismiss = { visible.value = false },
+                if (visible.value) EmojiPickerSheet(onDismiss = { visible.value = false },
                     onSelected = {}, data = EmojiPickerDataState(customEmojis = emptyList()))
             }
         }
@@ -161,7 +161,7 @@ class ReactionPickerCategoryDeviceTest {
         val visible = mutableStateOf(true)
         composeRule.setContent {
             MastodonClientTheme {
-                if (visible.value) EmojiPickerSheet(canUndo = false, onDismiss = { visible.value = false },
+                if (visible.value) EmojiPickerSheet(onDismiss = { visible.value = false },
                     onSelected = {}, data = EmojiPickerDataState(customEmojis = emptyList()))
             }
         }
@@ -183,7 +183,7 @@ class ReactionPickerCategoryDeviceTest {
         var selection: String? = null
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = { dismissed = true }, onSelected = { selection = it },
+                EmojiPickerSheet(onDismiss = { dismissed = true }, onSelected = { selection = it },
                     data = EmojiPickerDataState(customEmojis = listOf(emoji("first", "選択中"), emoji("second", "選択中"), emoji("other", "別カテゴリ"))))
             }
         }
@@ -212,7 +212,7 @@ class ReactionPickerCategoryDeviceTest {
     @Test fun switchingBetweenDenseAndEmptyCategoriesKeepsSheetAndSearchInPlace() {
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {},
+                EmojiPickerSheet(onDismiss = {}, onSelected = {},
                     data = EmojiPickerDataState(customEmojis = (0 until 80).map { emoji("custom_$it", "Dense") }))
             }
         }
@@ -239,7 +239,7 @@ class ReactionPickerCategoryDeviceTest {
         var selection: String? = null
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = { selection = it },
+                EmojiPickerSheet(onDismiss = {}, onSelected = { selection = it },
                     data = EmojiPickerDataState(customEmojis = emptyList()))
             }
         }
@@ -257,7 +257,7 @@ class ReactionPickerCategoryDeviceTest {
         var selection: String? = null
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = { selection = it },
+                EmojiPickerSheet(onDismiss = {}, onSelected = { selection = it },
                     data = EmojiPickerDataState(customEmojis = listOf(emoji("shared_first", "気持ち"), emoji("shared_second", "別カテゴリ"))))
             }
         }
@@ -278,7 +278,7 @@ class ReactionPickerCategoryDeviceTest {
         var selection: String? = null
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = { selection = it },
+                EmojiPickerSheet(onDismiss = {}, onSelected = { selection = it },
                     data = EmojiPickerDataState(history = listOf("👍", "old_custom")))
             }
         }
@@ -295,7 +295,7 @@ class ReactionPickerCategoryDeviceTest {
         val emojis = mutableStateOf(listOf(emoji("uncategorized", null), emoji("blank_category", " ")))
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis.value))
+                EmojiPickerSheet(onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis.value))
             }
         }
         chooseCategory(appString(R.string.emoji_category_custom, appString(R.string.emoji_category_misc)))
@@ -311,7 +311,7 @@ class ReactionPickerCategoryDeviceTest {
         val emojis = (0 until 20).map { emoji("custom_$it", "group_$it") }
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis))
+                EmojiPickerSheet(onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis))
             }
         }
         composeRule.onNodeWithContentDescription(appString(R.string.emoji_category_description, appString(R.string.emoji_category_history))).performClick()
@@ -327,7 +327,6 @@ class ReactionPickerCategoryDeviceTest {
         composeRule.setContent {
             MastodonClientTheme {
                 EmojiPickerSheet(
-                    canUndo = false,
                     onDismiss = {},
                     onSelected = {},
                     data = EmojiPickerDataState(
@@ -385,7 +384,7 @@ class ReactionPickerCategoryDeviceTest {
         composeRule.setContent {
             MastodonClientTheme {
                 CompositionLocalProvider(LocalOverscrollFactory provides factory) {
-                    EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis))
+                    EmojiPickerSheet(onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emojis))
                 }
             }
         }
@@ -409,7 +408,7 @@ class ReactionPickerCategoryDeviceTest {
         val square = imageEmoji("square_representative", "正方形", 40, 40)
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {},
+                EmojiPickerSheet(onDismiss = {}, onSelected = {},
                     data = EmojiPickerDataState(customEmojis = listOf(wide, square)))
             }
         }
@@ -442,7 +441,7 @@ class ReactionPickerCategoryDeviceTest {
         val next = emoji("next", "次")
         composeRule.setContent {
             MastodonClientTheme {
-                EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {},
+                EmojiPickerSheet(onDismiss = {}, onSelected = {},
                     data = EmojiPickerDataState(customEmojis = listOf(wide, next)))
             }
         }
@@ -471,7 +470,6 @@ class ReactionPickerCategoryDeviceTest {
         composeRule.setContent {
             MastodonClientTheme {
                 EmojiPickerSheet(
-                    canUndo = false,
                     onDismiss = {},
                     onSelected = {},
                     data = EmojiPickerDataState(customEmojis = listOf(square, wide, extraWide)),
@@ -530,7 +528,7 @@ class ReactionPickerCategoryDeviceTest {
             var selection: String? = null
             composeRule.setContent {
                 MastodonClientTheme {
-                    EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = { selection = it },
+                    EmojiPickerSheet(onDismiss = {}, onSelected = { selection = it },
                         data = EmojiPickerDataState(customEmojis = wide, favorites = favorites))
                 }
             }

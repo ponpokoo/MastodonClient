@@ -43,7 +43,7 @@ class EmojiFavoritesDeviceTest {
                         listOf(name)
                     },
                 ), sessionKey.value)
-                EmojiPickerHost(connection, canUndo = false, onDismiss = {}, onSelected = selected::set)
+                EmojiPickerHost(connection, onDismiss = {}, onSelected = selected::set)
             }
         }
         try {
@@ -172,7 +172,7 @@ class EmojiFavoritesDeviceTest {
                         customEmojis = flowOf(EmojiPickerEmojis(customEmojis)),
                         loadFavorites = loader, updateFavorite = updater,
                     ))
-                    EmojiPickerHost(connection, canUndo = false, onDismiss = {}, onSelected = selected::set)
+                    EmojiPickerHost(connection, onDismiss = {}, onSelected = selected::set)
                 }
             }
         }

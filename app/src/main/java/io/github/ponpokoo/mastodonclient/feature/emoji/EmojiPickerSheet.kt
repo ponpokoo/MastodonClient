@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,7 +102,6 @@ internal enum class EmojiPickerSheetMotion { HeaderOnly, Standard }
 internal fun EmojiPickerSheet(
     data: EmojiPickerDataState,
     actions: EmojiPickerActions = EmojiPickerActions(),
-    canUndo: Boolean,
     onDismiss: () -> Unit,
     onSelected: (String?) -> Unit,
     title: String = stringResource(R.string.post_reaction),
@@ -263,8 +264,13 @@ internal fun EmojiPickerSheet(
         sheetState = sheetState,
         sheetGesturesEnabled = standardMotion,
         dragHandle = null,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth()
+                // The sheet's IME padding consumes any overlapping bottom inset.
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+        ) {
         var searchFocused by remember { mutableStateOf(false) }
         if (standardMotion) {
             val density = LocalDensity.current
@@ -391,11 +397,6 @@ internal fun EmojiPickerSheet(
                     onRequestDeleteHistory = { pendingDeletion = it },
                     onRequestDeleteFavorite = { pendingFavoriteDeletion = it },
                 )
-            }
-            if (canUndo) {
-                TextButton(onClick = { onSelected(null) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text(stringResource(R.string.emoji_action_cancel_reaction))
-                }
             }
             Spacer(Modifier.height(8.dp))
         }

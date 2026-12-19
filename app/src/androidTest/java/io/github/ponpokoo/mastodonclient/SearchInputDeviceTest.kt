@@ -104,7 +104,7 @@ class SearchInputDeviceTest {
     @SdkSuppress(minSdkVersion = 29)
     fun emojiClearDiscardsUnconfirmedTextAndKeepsEditing() {
         rule.setContent { MaterialTheme {
-            EmojiPickerSheet(canUndo = false, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emptyList()))
+            EmojiPickerSheet(onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emptyList()))
         } }
         rule.onNodeWithTag("reaction_search").performClick()
         var connection: InputConnection? = null
@@ -131,7 +131,7 @@ class SearchInputDeviceTest {
     @SdkSuppress(minSdkVersion = 29)
     fun emojiSheetLeavesBackgroundAboveTheKeyboardAndRestoresItsHeight() {
         rule.setContent { MaterialTheme {
-            EmojiPickerSheet(canUndo = true, onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emptyList()))
+            EmojiPickerSheet(onDismiss = {}, onSelected = {}, data = EmojiPickerDataState(customEmojis = emptyList()))
         } }
         val sheet = rule.onNodeWithTag("reaction_picker_sheet")
         sheet.assertExists()
@@ -190,7 +190,6 @@ class SearchInputDeviceTest {
         rule.setContent {
             MaterialTheme {
                 EmojiPickerSheet(
-                    canUndo = false,
                     onDismiss = {},
                     onSelected = {},
                     data = EmojiPickerDataState(customEmojis = emptyList()),

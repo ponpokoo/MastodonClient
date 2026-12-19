@@ -490,7 +490,6 @@ fun ComposePostScreen(
         viewModel.emojiPickerConnection()?.let { connection ->
             EmojiPickerHost(
                 connection = connection,
-                canUndo = false,
                 title = stringResource(R.string.compose_emoji_picker_title),
                 selectionLabel = stringResource(R.string.compose_insert_emoji),
                 onDismiss = { emojiSheetOpen = false },
