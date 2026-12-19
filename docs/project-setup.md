@@ -20,14 +20,10 @@ UI・設定・投稿・プロフィールの現行仕様は [UI・機能仕様](
 | JVMバイトコード | Java 11（Gradle実行用JDKとは別） |
 | ビルド設定 | Kotlin DSL・`gradle/libs.versions.toml` |
 
-### モジュールとUI試作
+### モジュール
 
 本体は`app`モジュールを使用し、独立した`release-tests`モジュールでR8適用済みReleaseの画面を確認する。
-UI試作の開発は`codex/ui-prototype`ブランチで行う。
-同ブランチの[UI試作アプリ](https://github.com/ponpokoo/MastodonClient/blob/codex/ui-prototype/ui-prototype/README.md)と[本体への移植手順](https://github.com/ponpokoo/MastodonClient/blob/codex/ui-prototype/ui-prototype/ui-changes.md)を参照する。
-mainのビルド対象は`app`と`release-tests`。
-
-本体への採用は変更ごとに判断する。
+ビルド対象は`app`と`release-tests`。過去の独立UI試作アプリはブランチ整理時にタグ`archive/ui-prototype-20261015`へ退避済み。
 
 ### 依存関係
 
@@ -93,7 +89,7 @@ Nagisaの画面とAndroid通知は日本語・英語に対応する。投稿に�
 Windows の開発データの既定の保存先はリポジトリ外の `%LOCALAPPDATA%\MastodonClient-dev` とする。
 
 - `scratch/<日付>-<作業名>/` に手動生成のログ、キャプチャ、試行ビルドをまとめる。成功ログは14日、失敗や回帰調査のログは解決から30日を整理の目安とする。
-- `investigations/<調査名>/` に再取得が難しいトレース、計測値、診断差分を置き、調査文書に保管先を記載する。利用者データを含み得る原本は閲覧を制限する。試作のソースはブランチで管理し、保管する検証 APK には対応コミットとビルド条件を記録する。
+- `investigations/<調査名>/` に再取得が難しいトレース、計測値、診断差分を置き、調査文書に保管先を記載する。利用者データを含み得る原本は閲覧を制限する。保管する検証 APK には対応コミットとビルド条件を記録する。
 - `release-archive/<versionName>-vc<versionCode>/` は過去版の保管先とする。移行とバックアップの手順は[内部リリースノートの保管](release-plan.md#内部リリースノートの保管)を参照する。
 - AVD は Android SDK の AVD 管理領域に置く。既存端末を移す場合は、停止状態で登録と端末データを複製し、移設先の起動とデータを確認してから切り替える。
 

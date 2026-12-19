@@ -94,11 +94,10 @@
 
 - [Android処理・パフォーマンス調査（2026-11-12）](investigations/android-performance-audit-20261112.md) — 主要8操作の静的調査、9候補の根拠・リスク・測定方法と現状維持の判断。
 
-未解決の問題、残る互換性・保持方針の確認、採用前の試作を参照する。継続対応の進捗はIssuesで管理する。
+未解決の問題と、残る互換性・保持方針の確認を参照する。継続対応の進捗はIssuesで管理する。
 
 | 文書 | 読むとき |
 | --- | --- |
-| [UI試作アプリ（試作ブランチ）](https://github.com/ponpokoo/MastodonClient/blob/codex/ui-prototype/ui-prototype/README.md) | 開発先は`codex/ui-prototype`。本体UIを取り込んだ4画面の試作、再現範囲・ビルド手順を確認する。未適用の差分と移植手順は同ブランチの[UI変更履歴と本体への移植](https://github.com/ponpokoo/MastodonClient/blob/codex/ui-prototype/ui-prototype/ui-changes.md)を参照する |
 | [サーバー保存設定の取得・反映](investigations/server-account-settings-sync.md) | 同期対象6項目と閲覧注意関連の端末設定3項目は実装済み。採用した取得・更新方針、公式フィルターと端末内ワードミュートの併用、未確認の実サーバーでの他クライアント変更・権限・API・Streaming互換性を確認する。現行仕様は[UI仕様](ui/settings-moderation.md#サーバー保存設定と公式フィルター)を参照する |
 | [下書き経由の投稿遅延](investigations/draft-post-latency-report.md) | サーバー側処理による可能性が高いものとして経過観察。公開前の必須調査から外す方針、調査時点の証拠・限界、別件の送信キー再利用との区別を確認する |
 | [多数のカスタム絵文字と往復スクロール](investigations/custom-emoji-scroll-jank.md) | 本文・リアクションの寸法保持と本文描画の修正、スクロール位置の回帰テスト、修正前後の観測を参照する。総合的な滑らかさはRelease実機での確認が必要 |
