@@ -58,6 +58,7 @@ private data class StoredSession(
 interface AuthStore {
     suspend fun moveSession(sessionId: String, beforeSessionId: String?) { throw UnsupportedOperationException() }
     fun observeSessions(): kotlinx.coroutines.flow.Flow<List<AccountSession>> = kotlinx.coroutines.flow.emptyFlow()
+    fun observeActiveSession(): kotlinx.coroutines.flow.Flow<AccountSession?> = kotlinx.coroutines.flow.flow { emit(getSession()) }
     suspend fun updateAccountDisplay(expected: AccountSession, author: StatusAuthor): AccountSession? = null
     suspend fun findApplication(instanceUrl: String): RegisteredApplication?
     suspend fun saveApplication(application: RegisteredApplication)
@@ -87,6 +88,7 @@ class SecureAuthStore internal constructor(
         this(context.applicationContext.authDataStore, cipher::encrypt, cipher::decrypt, json)
 
     override fun observeSessions() = dataStore.data.map { sessionsFrom(it) }.distinctUntilChanged().flowOn(dispatcher)
+    override fun observeActiveSession() = dataStore.data.map(::activeSessionFrom).distinctUntilChanged().flowOn(dispatcher)
 
     override suspend fun updateAccountDisplay(expected: AccountSession, author: StatusAuthor): AccountSession? {
         var updated: AccountSession? = null
@@ -158,10 +160,13 @@ class SecureAuthStore internal constructor(
     }
 
     override suspend fun getSession(): AccountSession? = withContext(dispatcher) {
-        val preferences = dataStore.data.first()
+        activeSessionFrom(dataStore.data.first())
+    }
+
+    private fun activeSessionFrom(preferences: Preferences): AccountSession? {
         val sessions = sessionsFrom(preferences)
         val activeId = preferences[ACTIVE_SESSION_ID]
-        sessions.firstOrNull { it.sessionId == activeId } ?: sessions.firstOrNull()
+        return sessions.firstOrNull { it.sessionId == activeId } ?: sessions.firstOrNull()
     }
 
     override suspend fun setActiveSession(sessionId: String): AccountSession? {

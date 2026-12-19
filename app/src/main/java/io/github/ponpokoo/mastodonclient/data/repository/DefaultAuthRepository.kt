@@ -28,6 +28,7 @@ class DefaultAuthRepository(
         authStore.moveSession(sessionId, beforeSessionId)
     }
     override fun observeSessions() = authStore.observeSessions()
+    override fun observeActiveSession() = authStore.observeActiveSession()
 
     override suspend fun refreshAccountDisplay(session: AccountSession): Result<Unit> = runCatching {
         val request = accountDisplay.begin(session)

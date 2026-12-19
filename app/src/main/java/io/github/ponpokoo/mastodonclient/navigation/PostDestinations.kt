@@ -117,6 +117,7 @@ internal fun ComposePostDestination(
     context: Context,
     composerModels: MutableMap<String, ComposePostViewModel>,
 ) {
+    val route = backStackEntry.toRoute<Route.ComposePost>()
     val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
     val darkTheme = when (appPreferences.themeMode) {
         ThemeMode.Light -> false
@@ -133,7 +134,8 @@ internal fun ComposePostDestination(
             }
         }
         dialogWindow?.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
+            if (route.showDrafts) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+            else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
         )
         dialogWindow?.let { window ->
             WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -142,7 +144,6 @@ internal fun ComposePostDestination(
             }
         }
     }
-    val route = backStackEntry.toRoute<Route.ComposePost>()
     val mainEntry = remember(backStackEntry) { runCatching { navController.getBackStackEntry(Route.Timeline) }.getOrNull() }
     val mainModel = mainEntry?.let { mainSessionViewModel(it, mainSessionFactory) }
     val composeViewModel: ComposePostViewModel = viewModel(
@@ -173,6 +174,7 @@ internal fun ComposePostDestination(
     ComposePostScreen(
         viewModel = composeViewModel,
         isEditing = route.editStatusId != null,
+        showDraftsInitially = route.showDrafts,
         onClose = { navController.popBackStack() },
         onPosted = {
             val reply = composeViewModel.consumePostedReply()

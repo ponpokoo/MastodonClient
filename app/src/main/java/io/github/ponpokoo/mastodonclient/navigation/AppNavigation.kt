@@ -93,6 +93,8 @@ fun AppNavigation(
     notificationOpenRequest: NotificationOpenRequest? = null,
     onNotificationOpenHandled: (NotificationOpenRequest) -> Unit = {},
     onMediaVisibilityChanged: (Boolean) -> Unit = {},
+    widgetOpenRequest: WidgetOpenRequest? = null,
+    onWidgetOpenHandled: (WidgetOpenRequest) -> Unit = {},
 ) {
     val appLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val navController = rememberNavController()
@@ -333,6 +335,28 @@ fun AppNavigation(
     }
     val incomingShare by IncomingShareBus.share.collectAsStateWithLifecycle()
     val composerModels = remember { mutableMapOf<String, ComposePostViewModel>() }
+    var readyWidgetNavigation by remember { mutableStateOf<Pair<WidgetOpenRequest, String>?>(null) }
+    LaunchedEffect(widgetOpenRequest, startupRoute) {
+        readyWidgetNavigation = null
+        val request = widgetOpenRequest ?: return@LaunchedEffect
+        if (startupRoute == null) return@LaunchedEffect
+        val accountExists = io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable {
+            authRepository.getSessions().any { it.sessionId == request.sessionId }
+        }.getOrDefault(false)
+        if (!accountExists) {
+            onWidgetOpenHandled(request)
+            return@LaunchedEffect
+        }
+        val prepare: () -> Unit = {
+            navController.prepareNotificationTimeline()
+            val entryId = navController.currentBackStackEntry?.id
+            if (entryId == null) onWidgetOpenHandled(request)
+            else readyWidgetNavigation = request to entryId
+        }
+        val currentComposer = navController.currentBackStackEntry?.id?.let(composerModels::get)
+        if (currentComposer == null) prepare()
+        else if (!currentComposer.retainInputThen(prepare)) onWidgetOpenHandled(request)
+    }
     LaunchedEffect(incomingShare, startupRoute, currentBackStackEntry?.destination?.route) {
         val shared = incomingShare ?: return@LaunchedEffect
         if (startupRoute == null || authRepository.restoreSession() == null) return@LaunchedEffect
@@ -429,6 +453,17 @@ fun AppNavigation(
         animatedScreen<Route.Timeline> { backStackEntry ->
             val pendingNotification = readyNotificationNavigation?.takeIf {
                 it.source == notificationOpenRequest && it.backStackEntryId == backStackEntry.id
+            }
+            val mainViewModel: MainSessionViewModel = viewModel(factory = mainSessionFactory)
+            LaunchedEffect(readyWidgetNavigation, widgetOpenRequest) {
+                val (request, entryId) = readyWidgetNavigation ?: return@LaunchedEffect
+                if (request != widgetOpenRequest || entryId != backStackEntry.id) return@LaunchedEffect
+                val opened = mainViewModel.switchAccountAndWait(request.sessionId)
+                readyWidgetNavigation = null
+                onWidgetOpenHandled(request)
+                if (opened && navController.currentBackStackEntry?.id == backStackEntry.id) {
+                    navController.navigate(request.route) { launchSingleTop = true }
+                }
             }
             TimelineDestination(
                 backStackEntry, navController, mainSessionFactory, ::notificationsFactory,

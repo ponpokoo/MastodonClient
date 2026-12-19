@@ -1,0 +1,48 @@
+<resources>
+    <dimen name="widget_radius">22dp</dimen>
+    <dimen name="widget_inner_radius">14dp</dimen>
+    <color name="widget_background">#F0F0F8</color>
+    <color name="widget_panel">#FCFCFF</color>
+    <color name="widget_ink">#20212C</color>
+    <color name="widget_muted">#606173</color>
+    <color name="widget_accent">#6364FF</color>
+    <color name="widget_accent_surface">#E5E4FF</color>
+    <color name="widget_on_accent_surface">#343467</color>
+    <color name="widget_ripple">#1F20212C</color>
+    <color name="widget_error">#BA1A1A</color>
+    <string name="widget_name">One post from a list</string>
+    <string name="widget_description">Browse recent posts from a Mastodon list.</string>
+    <string name="widget_composer_description">Open the post editor or your saved drafts.</string>
+    <string name="widget_sign_in_to_post">Sign in to post</string>
+    <string name="widget_choose_list">Choose a list</string>
+    <string name="widget_setup_hint">Choose an account and list to show up to three recent public posts.</string>
+    <string name="widget_use_demo">Use sample posts</string>
+    <string name="widget_sample_section">Preview with sample posts</string>
+    <string name="widget_current_selection">Current</string>
+    <string name="widget_demo_title">Photo walk · Sample</string>
+    <string name="widget_demo_time">18 min. ago</string>
+    <string name="widget_demo_preview_author">Street photos</string>
+    <string name="widget_demo_preview_body">After the rain, the sky reflected beautifully on the path along the river.</string>
+    <string name="widget_demo_account" translatable="false">\@nagisa@mastodon.example</string>
+    <string name="widget_sign_in">Sign in to Nagisa to choose a Mastodon list.</string>
+    <string name="widget_no_lists">This account has no lists.</string>
+    <string name="widget_loading">Loading posts…</string>
+    <string name="widget_refreshing">Refreshing…</string>
+    <string name="widget_empty">No public posts to show.</string>
+    <string name="widget_load_failed">Couldn’t load. Try again.</string>
+    <string name="widget_refresh_failed">Refresh failed</string>
+    <string name="widget_next">Next post →</string>
+    <string name="widget_refresh">Refresh posts</string>
+    <string name="widget_settings">Widget settings</string>
+    <string name="widget_position" translatable="false">%1$d / %2$d</string>
+    <string-array name="widget_demo_authors">
+        <item>@string/widget_demo_preview_author</item>
+        <item>Nemu</item>
+        <item>Aoi</item>
+    </string-array>
+    <string-array name="widget_demo_bodies">
+        <item>@string/widget_demo_preview_body</item>
+        <item>My favorite seat at the old café by the station is the one by the window.</item>
+        <item>Taking the long way home today with just one roll of film.</item>
+    </string-array>
+</resources>

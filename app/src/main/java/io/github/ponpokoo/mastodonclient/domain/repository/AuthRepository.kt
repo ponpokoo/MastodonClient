@@ -13,6 +13,7 @@ interface AuthRepository {
         return true
     }
     fun observeSessions(): kotlinx.coroutines.flow.Flow<List<AccountSession>> = kotlinx.coroutines.flow.emptyFlow()
+    fun observeActiveSession(): kotlinx.coroutines.flow.Flow<AccountSession?> = kotlinx.coroutines.flow.flow { emit(restoreSession()) }
     suspend fun refreshAccountDisplay(session: AccountSession): Result<Unit> = Result.success(Unit)
     suspend fun createAuthorizationUrl(instanceUrl: String): Result<String>
     suspend fun createPushAuthorizationUrl(sessionId: String): Result<String> = Result.failure(UnsupportedOperationException())

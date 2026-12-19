@@ -29,6 +29,7 @@ sealed interface Route {
         val sharedImageUri: String? = null,
         val sharedMediaUris: List<String> = emptyList(),
         val shareRequestId: String? = null,
+        val showDrafts: Boolean = false,
     ) : Route
 
     @Serializable

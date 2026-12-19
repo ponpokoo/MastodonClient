@@ -92,6 +92,7 @@ fun ComposePostScreen(
     isEditing: Boolean = false,
     onClose: () -> Unit,
     onPosted: () -> Unit,
+    showDraftsInitially: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isReply = state.replyToId != null
@@ -101,7 +102,7 @@ fun ComposePostScreen(
     var visibilityMenuOpen by remember { mutableStateOf(false) }
     var emojiSheetOpen by remember { mutableStateOf(false) }
     var focusAfterEmoji by remember { mutableStateOf(false) }
-    var draftSheetOpen by remember { mutableStateOf(false) }
+    var draftSheetOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(showDraftsInitially) }
     var mentionSheetOpen by remember { mutableStateOf(false) }
     var languageDialogOpen by remember { mutableStateOf(false) }
     var altEditingUri by remember { mutableStateOf<String?>(null) }
@@ -163,8 +164,10 @@ fun ComposePostScreen(
     }
     LaunchedEffect(state.posted) { if (state.posted) onPosted() }
     LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboardController?.show()
+        if (!draftSheetOpen) {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
     }
     LaunchedEffect(emojiSheetOpen, focusAfterEmoji) {
         if (!emojiSheetOpen && focusAfterEmoji) {
