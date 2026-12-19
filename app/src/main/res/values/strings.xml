@@ -351,6 +351,9 @@
     <string name="compose_media_error_details_title">Media error details</string>
     <string name="compose_attachment_audio">Audio file</string>
     <string name="compose_attachment_media">Media attachment</string>
+    <string name="compose_attachment_preview_action">View full image</string>
+    <string name="compose_attachment_move_previous">Move earlier</string>
+    <string name="compose_attachment_move_next">Move later</string>
     <string name="compose_remove_attachment">Remove attachment</string>
     <string name="compose_media_waiting">Waiting to upload</string>
     <string name="compose_media_sent_waiting">Uploaded · waiting for response…</string>

@@ -346,6 +346,9 @@
     <string name="compose_media_error_details_title">メディアのエラー詳細</string>
     <string name="compose_attachment_audio">音声ファイル</string>
     <string name="compose_attachment_media">添付メディア</string>
+    <string name="compose_attachment_preview_action">画像全体を表示</string>
+    <string name="compose_attachment_move_previous">前へ移動</string>
+    <string name="compose_attachment_move_next">後ろへ移動</string>
     <string name="compose_remove_attachment">添付を削除</string>
     <string name="compose_media_waiting">送信待ち</string>
     <string name="compose_media_sent_waiting">送信済み・応答待ち…</string>

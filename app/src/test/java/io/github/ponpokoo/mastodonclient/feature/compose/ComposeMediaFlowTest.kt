@@ -653,4 +653,124 @@ class ComposeMediaFlowTest : ScreenViewModelTestBase() {
         vm.viewModelScope.cancel(); advanceUntilIdle()
         assertEquals("existing input", preferences.getComposeBuffer(key)?.text)
     }
+
+    @Test fun reorderingAttachmentsPreservesOrderAltAndMediaIdsAcrossDraftAndPost() = runTest(dispatcher) {
+        val repository = Repository()
+        val preferences = UserPreferencesStore(MemoryPreferences())
+        val vm = model(repository, preferences)
+        runCurrent()
+        vm.onTextChanged("ordered images")
+        vm.importMedia(listOf("file:///a.jpg", "file:///b.jpg", "file:///c.jpg"))
+        advanceUntilIdle()
+        vm.setAttachmentDescription("file:///a.jpg", "ALT A")
+        vm.setAttachmentDescription("file:///b.jpg", "ALT B")
+        vm.setAttachmentDescription("file:///c.jpg", "ALT C")
+        advanceUntilIdle()
+        assertEquals(3, repository.uploads.size)
+
+        // Move C (index 2) to front -> C, A, B
+        vm.moveAttachment("file:///c.jpg", 0)
+        advanceUntilIdle()
+        assertEquals(3, repository.uploads.size)
+        assertEquals(listOf("file:///c.jpg", "file:///a.jpg", "file:///b.jpg"), vm.uiState.value.attachments.map { it.uri })
+        assertEquals(listOf("ALT C", "ALT A", "ALT B"), vm.uiState.value.attachments.map { it.description })
+        assertEquals(listOf("id-c.jpg", "id-a.jpg", "id-b.jpg"), vm.uiState.value.attachments.map { it.mediaId })
+
+        vm.saveDraft()
+        advanceUntilIdle()
+        val savedDraft = preferences.drafts.first().single()
+        assertEquals(listOf("file:///c.jpg", "file:///a.jpg", "file:///b.jpg"), savedDraft.attachmentUris)
+
+        val restored = model(repository, preferences)
+        runCurrent()
+        restored.restoreDraft(savedDraft)
+        advanceUntilIdle()
+        assertEquals(3, repository.uploads.size)
+        assertEquals(listOf("file:///c.jpg", "file:///a.jpg", "file:///b.jpg"), restored.uiState.value.attachments.map { it.uri })
+        assertEquals(listOf("ALT C", "ALT A", "ALT B"), restored.uiState.value.attachments.map { it.description })
+        assertEquals(listOf("id-c.jpg", "id-a.jpg", "id-b.jpg"), restored.uiState.value.attachments.map { it.mediaId })
+
+        restored.post(skipAltReminder = true)
+        advanceUntilIdle()
+        assertEquals(listOf("id-c.jpg", "id-a.jpg", "id-b.jpg"), repository.posts.single().mediaIds)
+        assertEquals(3, repository.uploads.size)
+    }
+
+    @Test fun reorderingDuringAndAfterPreUploadKeepsTransferStateAndDoesNotReupload() = runTest(dispatcher) {
+        val firstGate = CompletableDeferred<Unit>()
+        val repository = object : Repository() {
+            override suspend fun uploadMedia(session: AccountSession, upload: MediaUpload): Result<UploadedMedia> {
+                uploads += upload
+                if (upload.fileName == "a.jpg") firstGate.await()
+                return Result.success(UploadedMedia("id-${upload.fileName}", "image", null, upload.description, true))
+            }
+        }
+        val vm = model(repository)
+        runCurrent()
+        vm.importMedia(listOf("file:///a.jpg", "file:///b.jpg"))
+        runCurrent()
+        vm.setAttachmentDescription("file:///a.jpg", "ALT A")
+        vm.setAttachmentDescription("file:///b.jpg", "ALT B")
+        advanceTimeBy(1_000)
+        runCurrent()
+        // a.jpg is actively uploading while b.jpg is still waiting for the mutex.
+        assertEquals(MediaTransferState.Uploading, vm.uiState.value.attachments.first { it.uri == "file:///a.jpg" }.transferState)
+        assertEquals(MediaTransferState.Waiting, vm.uiState.value.attachments.first { it.uri == "file:///b.jpg" }.transferState)
+
+        vm.moveAttachment("file:///b.jpg", 0)
+        runCurrent()
+        assertEquals(listOf("file:///b.jpg", "file:///a.jpg"), vm.uiState.value.attachments.map { it.uri })
+        assertEquals(MediaTransferState.Waiting, vm.uiState.value.attachments[0].transferState)
+        assertEquals(MediaTransferState.Uploading, vm.uiState.value.attachments[1].transferState)
+
+        firstGate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, repository.uploads.size)
+        assertEquals(listOf("id-b.jpg", "id-a.jpg"), vm.uiState.value.attachments.map { it.mediaId })
+        assertEquals(listOf("ALT B", "ALT A"), vm.uiState.value.attachments.map { it.description })
+        assertTrue(vm.uiState.value.attachments.all { it.transferState == MediaTransferState.Ready })
+
+        // Reorder again after completion; must not trigger re-upload.
+        vm.moveAttachment("file:///a.jpg", 0)
+        advanceUntilIdle()
+        assertEquals(2, repository.uploads.size)
+        assertEquals(listOf("id-a.jpg", "id-b.jpg"), vm.uiState.value.attachments.map { it.mediaId })
+        assertEquals(listOf("ALT A", "ALT B"), vm.uiState.value.attachments.map { it.description })
+    }
+
+    @Test fun reorderingIsBlockedWhilePostingOrSavingDraft() = runTest(dispatcher) {
+        val postGate = CompletableDeferred<Result<TimelineStatus>>()
+        val store = MemoryPreferences()
+        val preferences = UserPreferencesStore(store)
+        val repository = object : Repository() {
+            override suspend fun createStatus(session: AccountSession, request: CreateStatusRequest, idempotencyKey: String): Result<TimelineStatus> {
+                posts += request
+                return postGate.await()
+            }
+        }
+        val vm = model(repository, preferences)
+        runCurrent()
+        vm.importMedia(listOf("file:///a.jpg", "file:///b.jpg"))
+        advanceUntilIdle()
+
+        store.writeGate = CompletableDeferred()
+        vm.saveDraft()
+        runCurrent()
+        assertTrue(vm.uiState.value.isSavingDraft)
+        vm.moveAttachment("file:///b.jpg", 0)
+        assertEquals(listOf("file:///a.jpg", "file:///b.jpg"), vm.uiState.value.attachments.map { it.uri })
+        store.failWrites = true
+        store.writeGate!!.complete(Unit)
+        advanceUntilIdle()
+        store.failWrites = false
+
+        vm.post(skipAltReminder = true)
+        runCurrent()
+        assertTrue(vm.uiState.value.isPosting)
+        vm.moveAttachment("file:///b.jpg", 0)
+        assertEquals(listOf("file:///a.jpg", "file:///b.jpg"), vm.uiState.value.attachments.map { it.uri })
+        postGate.complete(Result.success(testStatus()))
+        advanceUntilIdle()
+        assertEquals(listOf("id-a.jpg", "id-b.jpg"), repository.posts.single().mediaIds)
+    }
 }

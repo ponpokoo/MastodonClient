@@ -103,10 +103,17 @@ private class ViewerZoomState {
 // Production gesture values, integrated into the restored image transition.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun MediaViewerContent(media: List<MediaAttachment>, motion: MediaTransitionState, onBack: () -> Unit, drawBackdrop: Boolean = false) {
+internal fun MediaViewerContent(
+    media: List<MediaAttachment>,
+    motion: MediaTransitionState,
+    onBack: () -> Unit,
+    drawBackdrop: Boolean = false,
+    allowSave: Boolean = true,
+    allowOverview: Boolean = true,
+) {
     MediaTransitionAnimations(motion, onBack)
     val pager = rememberPagerState(initialPage = motion.page, pageCount = media::size)
-    val canShowOverview = media.size > 1 && media.all { it.type == "image" }
+    val canShowOverview = allowOverview && media.size > 1 && media.all { it.type == "image" }
     var overviewVisible by rememberSaveable(media) { mutableStateOf(false) }
     val zoomStates = media.map { image -> remember(image.id) { ViewerZoomState() } }
     val currentZoom = zoomStates[pager.currentPage]
@@ -359,24 +366,26 @@ internal fun MediaViewerContent(media: List<MediaAttachment>, motion: MediaTrans
                             }
                         }
                     }
-                    IconButton(onClick = {
-                            val item = media[pager.currentPage]
-                            val source = item.url ?: item.previewUrl
-                            if (source != null) {
-                                pendingSaveSource = source
-                                val path = source.toUri().lastPathSegment.orEmpty().substringBefore('?')
-                                val extension = path.substringAfterLast('.', "").lowercase()
-                                    .takeIf { it.isNotBlank() && it.length <= 5 }
-                                    ?: if (item.type == "video" || item.type == "gifv") "mp4" else "jpg"
-                                val baseName = path.substringBeforeLast('.', "media-${item.id}")
-                                    .takeIf { it.isNotBlank() } ?: "media-${item.id}"
-                                saveLauncher.launch("$baseName.$extension")
+                    if (allowSave) {
+                        IconButton(onClick = {
+                                val item = media[pager.currentPage]
+                                val source = item.url ?: item.previewUrl
+                                if (source != null) {
+                                    pendingSaveSource = source
+                                    val path = source.toUri().lastPathSegment.orEmpty().substringBefore('?')
+                                    val extension = path.substringAfterLast('.', "").lowercase()
+                                        .takeIf { it.isNotBlank() && it.length <= 5 }
+                                        ?: if (item.type == "video" || item.type == "gifv") "mp4" else "jpg"
+                                    val baseName = path.substringBeforeLast('.', "media-${item.id}")
+                                        .takeIf { it.isNotBlank() } ?: "media-${item.id}"
+                                    saveLauncher.launch("$baseName.$extension")
+                                }
+                            },
+                            enabled = interactive, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
+                                .graphicsLayer { alpha = controlsAlpha }) {
+                            Box(Modifier.size(32.dp).background(controlsBackground, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Download, stringResource(R.string.media_viewer_save), modifier = Modifier.size(20.dp), tint = Color.White)
                             }
-                        },
-                        enabled = interactive, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
-                            .graphicsLayer { alpha = controlsAlpha }) {
-                        Box(Modifier.size(32.dp).background(controlsBackground, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Download, stringResource(R.string.media_viewer_save), modifier = Modifier.size(20.dp), tint = Color.White)
                         }
                     }
                     if (media.size > 1) {

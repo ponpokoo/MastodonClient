@@ -222,6 +222,7 @@ class ComposePostViewModel(
     fun retryMediaConfiguration() = media.retryMediaConfiguration()
     fun removeAttachment(uri: String) = media.removeAttachment(uri)
     fun setAttachmentDescription(uri: String, description: String) = media.setAttachmentDescription(uri, description)
+    fun moveAttachment(uri: String, toIndex: Int) = media.moveAttachment(uri, toIndex)
 
     fun enablePoll() = change { state ->
         if (state.isImportingMedia) state.copy(actionMessage = messageResource(R.string.compose_attachments_importing))

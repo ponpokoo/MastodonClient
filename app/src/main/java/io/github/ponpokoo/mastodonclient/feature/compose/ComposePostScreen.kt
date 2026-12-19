@@ -76,11 +76,15 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.ComposerAction
+import io.github.ponpokoo.mastodonclient.domain.model.DraftAttachment
 import io.github.ponpokoo.mastodonclient.feature.common.AccountSwitchDialog
 import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import io.github.ponpokoo.mastodonclient.feature.common.resolve
 import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerHost
+import io.github.ponpokoo.mastodonclient.feature.media.MediaTransitionHost
+import io.github.ponpokoo.mastodonclient.feature.media.rememberMediaSourceGroup
+import io.github.ponpokoo.mastodonclient.feature.media.rememberMediaTransitionState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -158,9 +162,14 @@ fun ComposePostScreen(
             }
         }
     }
-    BackHandler(onBack = ::requestClose)
+    val previewMotion = rememberMediaTransitionState()
+    val previewSessionKey = state.selectedSession?.sessionId ?: "compose"
+    BackHandler(enabled = !previewMotion.active, onBack = ::requestClose)
     LaunchedEffect(state.canClose) {
-        if (!state.canClose) dismissOffset.snapTo(0f)
+        if (!state.canClose) {
+            dismissOffset.snapTo(0f)
+            previewMotion.clear()
+        }
     }
     LaunchedEffect(state.posted) { if (state.posted) onPosted() }
     LaunchedEffect(Unit) {
@@ -212,7 +221,16 @@ fun ComposePostScreen(
         viewModel.importMedia(uris.map(Uri::toString))
     }
 
-    Scaffold(
+    MediaTransitionHost(
+        motion = previewMotion,
+        sessionKey = previewSessionKey,
+        routeId = "compose",
+        sessionReady = state.selectedSession != null,
+        allowSave = false,
+        allowOverview = false,
+    ) {
+        val mediaSourceGroup = rememberMediaSourceGroup()
+        Scaffold(
         modifier = Modifier.fillMaxSize().onSizeChanged { screenHeightPx = it.height }
             .graphicsLayer { translationY = dismissOffset.value },
         topBar = {
@@ -363,6 +381,18 @@ fun ComposePostScreen(
             if (state.attachments.isNotEmpty()) {
                 ComposerAttachments(
                     state = state,
+                    mediaSourceGroup = mediaSourceGroup,
+                    onPreviewImage = { attachment ->
+                        val images = state.attachments.filter(DraftAttachment::isPreviewableImage)
+                        val index = images.indexOfFirst { it.uri == attachment.uri }
+                        if (index >= 0) {
+                            keyboardController?.hide()
+                            val mediaItems = images.map(DraftAttachment::toPreviewMediaAttachment)
+                            mediaSourceGroup.prepare(mediaItems[index])
+                            previewMotion.open(mediaItems, index, previewSessionKey, "compose")
+                        }
+                    },
+                    onMoveAttachment = viewModel::moveAttachment,
                     onRetry = viewModel::retryMedia,
                     onRemove = viewModel::removeAttachment,
                     onEditAlt = { attachment ->
@@ -394,6 +424,7 @@ fun ComposePostScreen(
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 

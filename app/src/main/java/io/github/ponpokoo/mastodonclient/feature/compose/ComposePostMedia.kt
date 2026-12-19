@@ -246,4 +246,23 @@ internal class ComposePostMedia(
         val attachment = _uiState.value.attachments.find { it.uri == uri }
         if (attachment?.transferState == MediaTransferState.Ready) scheduleMedia(uri, retry = true)
     }
+
+    fun moveAttachment(uri: String, toIndex: Int) {
+        val state = _uiState.value
+        if (state.isSavingDraft || state.isPosting || state.isLoading || state.isImportingMedia) return
+        if (toIndex !in state.attachments.indices) return
+        val fromIndex = state.attachments.indexOfFirst { it.uri == uri }
+        if (fromIndex < 0 || fromIndex == toIndex) return
+        change { current ->
+            val currentFrom = current.attachments.indexOfFirst { it.uri == uri }
+            if (currentFrom < 0 || toIndex !in current.attachments.indices || currentFrom == toIndex) {
+                current
+            } else {
+                val reordered = current.attachments.toMutableList().apply {
+                    add(toIndex, removeAt(currentFrom))
+                }
+                current.copy(attachments = reordered)
+            }
+        }
+    }
 }

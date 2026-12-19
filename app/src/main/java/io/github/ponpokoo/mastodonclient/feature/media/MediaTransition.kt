@@ -288,6 +288,8 @@ internal fun MediaTransitionHost(
     sessionKey: String? = "standalone",
     routeId: String? = "standalone",
     sessionReady: Boolean = true,
+    allowSave: Boolean = true,
+    allowOverview: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -309,7 +311,7 @@ internal fun MediaTransitionHost(
                 Box(Modifier.fillMaxSize().semantics { if (visible) hideFromAccessibility() }) { content() }
                 Box(Modifier.fillMaxSize().zIndex(if (visible) 1f else -1f)
                     .onSizeChanged { motion.viewerSize = it }) {
-                    if (visible) MediaTransitionOverlay(motion)
+                    if (visible) MediaTransitionOverlay(motion, allowSave = allowSave, allowOverview = allowOverview)
                 }
             }
         }
@@ -346,7 +348,11 @@ internal val MediaImageVisibleBounds = SemanticsPropertyKey<Rect>("MediaImageVis
 internal val MediaImageFit = SemanticsPropertyKey<Float>("MediaImageFit")
 
 @Composable
-private fun MediaTransitionOverlay(motion: MediaTransitionState) {
+private fun MediaTransitionOverlay(
+    motion: MediaTransitionState,
+    allowSave: Boolean = true,
+    allowOverview: Boolean = true,
+) {
     val drawTransition = motion.phase in listOf(MediaPhase.Opening, MediaPhase.Closing)
     val painter = if (motion.phase == MediaPhase.Opening)
         motion.openingPainter()
@@ -393,7 +399,13 @@ private fun MediaTransitionOverlay(motion: MediaTransitionState) {
                 }
             }
         }
-        MediaViewerContent(motion.media, motion, onBack = {})
+        MediaViewerContent(
+            motion.media,
+            motion,
+            onBack = {},
+            allowSave = allowSave,
+            allowOverview = allowOverview,
+        )
     }
 }
 
