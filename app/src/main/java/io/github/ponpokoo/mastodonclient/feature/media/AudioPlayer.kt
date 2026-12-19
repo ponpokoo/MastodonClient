@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -89,6 +89,17 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
             // Give the artwork and bottom controls the same actual height instead.
             val cardHeight = (maxWidth / 1.67f).coerceAtLeast(220.dp).coerceAtMost(maxHeight)
             Box(Modifier.fillMaxWidth().height(cardHeight)) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(cardHeight * 0.55f)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)),
+                            ),
+                        ),
+                )
                 val avatarSize = if (cardHeight < 200.dp) 72.dp else 96.dp
                 Row(Modifier.align(Alignment.Center).offset(y = (-16).dp).fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -102,12 +113,20 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
                             modifier = Modifier.size(avatarSize).testTag("audio_author_avatar"), contentScale = ContentScale.Crop,
                             onSuccess = { artwork = it.result.image }, onError = { artwork = null },
                         )
-                        Box(Modifier.size(avatarSize).background(Color.Black.copy(alpha = 0.25f)))
-                        IconButton(onClick = playback::togglePlayback,
+                        Box(Modifier.size(avatarSize).background(Color.Black.copy(alpha = 0.16f)))
+                        MediaPlaybackButton(
+                            playing = playback.requested,
+                            buffering = playback.buffering && playback.requested,
+                            label = stringResource(R.string.media_audio),
                             enabled = playback.url != null && playback.controlsEnabled,
-                            modifier = Modifier.size(64.dp)) {
-                            MediaPlaybackIcon(playing = playback.requested, label = stringResource(R.string.media_audio))
-                        }
+                            onClick = playback::togglePlayback,
+                            containerColor = AudioPlayContainerColor,
+                            contentColor = Color.White,
+                            buttonSize = if (cardHeight < 200.dp) 48.dp else 56.dp,
+                            iconSize = if (cardHeight < 200.dp) 26.dp else 30.dp,
+                            playingCornerRadius = 16.dp,
+                            pressedCornerRadius = 12.dp,
+                        )
                     }
                     AudioSkipButton(10, backwards = false, enabled = canSeek) { playback.skip(10_000) }
                 }
@@ -133,7 +152,12 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
                                 Text(mediaPlaybackStatus(playback, stringResource(R.string.media_audio)), style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        MediaVolumeControl(playback, background, label = stringResource(R.string.media_audio), popupTag = "audio_volume_popup")
+                        val popupBackground = Color(
+                            red = background.red * 0.84f,
+                            green = background.green * 0.84f,
+                            blue = background.blue * 0.84f,
+                        )
+                        MediaVolumeControl(playback, popupBackground, label = stringResource(R.string.media_audio), popupTag = "audio_volume_popup")
                     }
                 }
             }
@@ -142,6 +166,7 @@ internal fun AudioPlayerContent(attachment: MediaAttachment, playback: MediaPlay
 }
 
 private val AudioFallbackBackground = Color(0xFF243746)
+private val AudioPlayContainerColor = Color(0xFF1A1920).copy(alpha = 0.62f)
 
 // At most 32 x 32 samples; this runs off the UI thread on a software image.
 private fun audioArtworkBackground(image: Image): Color {

@@ -1,14 +1,12 @@
 package io.github.ponpokoo.mastodonclient.feature.media
 
-import io.github.ponpokoo.mastodonclient.R
-import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,11 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.ponpokoo.mastodonclient.R
 
 @Composable
 internal fun MediaPlaybackControls(playback: MediaPlayback, label: String, compact: Boolean = false) {
@@ -40,31 +39,68 @@ internal fun MediaPlaybackControls(playback: MediaPlayback, label: String, compa
     }
     val seekDescription = stringResource(R.string.media_playback_position)
     val seekModifier = Modifier.testTag("media_seek").semantics { contentDescription = seekDescription }
+    val isBuffering = playback.buffering && playback.requested
     Column(Modifier.fillMaxWidth()) {
         if (!compact) {
-            MediaSlider(value = seekValue, onValueChange = onSeekChange, onValueChangeFinished = onSeekFinished,
-                enabled = canSeek, trackOffset = 18.dp, modifier = Modifier.fillMaxWidth().then(seekModifier))
+            MediaSlider(
+                value = seekValue,
+                onValueChange = onSeekChange,
+                onValueChangeFinished = onSeekFinished,
+                enabled = canSeek,
+                trackThickness = 4.dp,
+                trackOffset = 4.dp,
+                pillThumb = true,
+                modifier = Modifier.fillMaxWidth().then(seekModifier),
+            )
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(enabled = playback.url != null && playback.controlsEnabled, onClick = playback::togglePlayback) {
-                MediaPlaybackIcon(playing = playback.requested, label = label)
-            }
+            MediaPlaybackButton(
+                playing = playback.requested,
+                buffering = isBuffering,
+                label = label,
+                enabled = playback.url != null && playback.controlsEnabled,
+                onClick = playback::togglePlayback,
+                containerColor = VideoPlayContainerColor,
+                contentColor = VideoPlayContentColor,
+                buttonSize = if (compact) 44.dp else 48.dp,
+                iconSize = if (compact) 24.dp else 28.dp,
+                playingCornerRadius = if (compact) 12.dp else 14.dp,
+                pressedCornerRadius = 10.dp,
+            )
             Text(
                 "${mediaTime(displayedPosition)} / ${mediaTime(duration)}",
                 style = (if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium)
                     .copy(fontFeatureSettings = "tnum"),
-                modifier = (if (compact) Modifier else Modifier.weight(1f)).padding(horizontal = 4.dp),
+                modifier = (if (compact) Modifier else Modifier.weight(1f))
+                    .padding(horizontal = if (compact) 8.dp else 12.dp),
             )
             if (compact) {
-                MediaSlider(value = seekValue, onValueChange = onSeekChange, onValueChangeFinished = onSeekFinished,
-                    enabled = canSeek, modifier = Modifier.weight(1f).then(seekModifier))
+                MediaSlider(
+                    value = seekValue,
+                    onValueChange = onSeekChange,
+                    onValueChangeFinished = onSeekFinished,
+                    enabled = canSeek,
+                    trackThickness = 4.dp,
+                    pillThumb = true,
+                    modifier = Modifier.weight(1f).then(seekModifier),
+                )
                 Spacer(Modifier.width(8.dp))
             }
-            MediaVolumeControl(playback, background = Color(0xFF243746), label = label,
-                popupTag = "video_volume_popup", muteOnRepeatedTap = true)
+            MediaVolumeControl(
+                playback = playback,
+                background = VideoVolumePopupBackground,
+                label = label,
+                popupTag = "video_volume_popup",
+                muteOnRepeatedTap = true,
+                border = BorderStroke(0.5.dp, VideoControlsBorder),
+            )
         }
         if (playback.failed || playback.url == null) {
-            Text(mediaPlaybackStatus(playback, label), style = MaterialTheme.typography.labelSmall)
+            Text(
+                mediaPlaybackStatus(playback, label),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }

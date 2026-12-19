@@ -11,7 +11,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.*
@@ -21,12 +25,15 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -101,7 +109,7 @@ private class ViewerZoomState {
 }
 
 // Production gesture values, integrated into the restored image transition.
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MediaViewerContent(
     media: List<MediaAttachment>,
@@ -332,68 +340,110 @@ internal fun MediaViewerContent(
                 }
             }
         }
-        if (controlsVisible || overviewVisible) {
-            Box(Modifier.fillMaxSize().mediaOverlay(2f) { motion.active }) {
-                // Keep the control backgrounds lighter and smaller than their touch targets.
-                val controlsBackground = Color(0xFF303030).copy(alpha = 0.35f)
-                val controlsShape = CircleShape
-                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                    .windowInsetsTopHeight(WindowInsets.statusBarsIgnoringVisibility)
-                    .background(Color(0xFF303030).copy(alpha = 0.6f * controlsAlpha)))
-                IconButton(onClick = { if (overviewVisible) overviewVisible = false else closeViewer() },
-                    enabled = motion.phase in listOf(MediaPhase.Opening, MediaPhase.Viewing),
-                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)
-                        .graphicsLayer { alpha = controlsAlpha }
-                        .testTag("media_viewer_close")) {
-                    Box(Modifier.size(32.dp).background(controlsBackground, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, if (overviewVisible) stringResource(R.string.media_viewer_back_to_image) else stringResource(R.string.action_close), modifier = Modifier.size(20.dp), tint = Color.White)
+        val motionScheme = MaterialTheme.motionScheme
+        AnimatedVisibility(
+            visible = controlsVisible || overviewVisible,
+            enter = fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
+            exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
+            modifier = Modifier.fillMaxSize().mediaOverlay(2f) { motion.active },
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .windowInsetsTopHeight(WindowInsets.statusBarsIgnoringVisibility)
+                        .background(MediaViewerStatusBarScrim.copy(alpha = 0.55f * controlsAlpha)),
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .statusBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MediaViewerControlButton(
+                        onClick = { if (overviewVisible) overviewVisible = false else closeViewer() },
+                        enabled = motion.phase in listOf(MediaPhase.Opening, MediaPhase.Viewing),
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = if (overviewVisible) stringResource(R.string.media_viewer_back_to_image) else stringResource(R.string.action_close),
+                        modifier = Modifier
+                            .graphicsLayer { alpha = controlsAlpha }
+                            .testTag("media_viewer_close"),
+                    )
+                    if (overviewVisible) {
+                        Text(
+                            stringResource(R.string.media_viewer_list_title),
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
                     }
-                }
-                if (overviewVisible) {
-                    Text(stringResource(R.string.media_viewer_list_title), color = Color.White, style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 64.dp, top = 20.dp))
-                }
-                if (!overviewVisible) {
-                    if (canShowOverview) {
-                        IconButton(onClick = {
-                            returnJob?.cancel()
-                            motion.dragOffset = 0f
-                            overviewVisible = true
-                        }, enabled = interactive && !pager.isScrollInProgress,
-                            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 8.dp, end = 64.dp)) {
-                            Box(Modifier.size(32.dp).background(controlsBackground, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.GridView, stringResource(R.string.media_viewer_open_overview), modifier = Modifier.size(20.dp), tint = Color.White)
+                    Spacer(Modifier.weight(1f))
+                    if (!overviewVisible) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (canShowOverview) {
+                                MediaViewerControlButton(
+                                    onClick = {
+                                        returnJob?.cancel()
+                                        motion.dragOffset = 0f
+                                        overviewVisible = true
+                                    },
+                                    enabled = interactive && !pager.isScrollInProgress,
+                                    icon = Icons.Rounded.GridView,
+                                    contentDescription = stringResource(R.string.media_viewer_open_overview),
+                                    modifier = Modifier.graphicsLayer { alpha = controlsAlpha },
+                                )
+                            }
+                            if (allowSave) {
+                                MediaViewerControlButton(
+                                    onClick = {
+                                        val item = media[pager.currentPage]
+                                        val source = item.url ?: item.previewUrl
+                                        if (source != null) {
+                                            pendingSaveSource = source
+                                            val path = source.toUri().lastPathSegment.orEmpty().substringBefore('?')
+                                            val extension = path.substringAfterLast('.', "").lowercase()
+                                                .takeIf { it.isNotBlank() && it.length <= 5 }
+                                                ?: if (item.type == "video" || item.type == "gifv") "mp4" else "jpg"
+                                            val baseName = path.substringBeforeLast('.', "media-${item.id}")
+                                                .takeIf { it.isNotBlank() } ?: "media-${item.id}"
+                                            saveLauncher.launch("$baseName.$extension")
+                                        }
+                                    },
+                                    enabled = interactive,
+                                    icon = Icons.Rounded.Download,
+                                    contentDescription = stringResource(R.string.media_viewer_save),
+                                    modifier = Modifier.graphicsLayer { alpha = controlsAlpha },
+                                )
                             }
                         }
                     }
-                    if (allowSave) {
-                        IconButton(onClick = {
-                                val item = media[pager.currentPage]
-                                val source = item.url ?: item.previewUrl
-                                if (source != null) {
-                                    pendingSaveSource = source
-                                    val path = source.toUri().lastPathSegment.orEmpty().substringBefore('?')
-                                    val extension = path.substringAfterLast('.', "").lowercase()
-                                        .takeIf { it.isNotBlank() && it.length <= 5 }
-                                        ?: if (item.type == "video" || item.type == "gifv") "mp4" else "jpg"
-                                    val baseName = path.substringBeforeLast('.', "media-${item.id}")
-                                        .takeIf { it.isNotBlank() } ?: "media-${item.id}"
-                                    saveLauncher.launch("$baseName.$extension")
-                                }
-                            },
-                            enabled = interactive, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
-                                .graphicsLayer { alpha = controlsAlpha }) {
-                            Box(Modifier.size(32.dp).background(controlsBackground, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Download, stringResource(R.string.media_viewer_save), modifier = Modifier.size(20.dp), tint = Color.White)
+                }
+                if (!overviewVisible && media.size > 1) {
+                    Surface(
+                        modifier = (
+                            if (itemIsPlayback(media[pager.currentPage])) {
+                                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp)
+                            } else {
+                                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
                             }
-                        }
-                    }
-                    if (media.size > 1) {
-                        Text("${pager.currentPage + 1} / ${media.size}", color = Color.White,
-                            modifier = (if (itemIsPlayback(media[pager.currentPage])) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 24.dp)
-                                else Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
-                                .graphicsLayer { alpha = controlsAlpha }
-                                .background(controlsBackground, controlsShape).padding(horizontal = 12.dp, vertical = 5.dp))
+                        ).graphicsLayer { alpha = controlsAlpha },
+                        shape = CircleShape,
+                        color = MediaViewerControlBackground,
+                        contentColor = Color.White,
+                        border = BorderStroke(0.5.dp, MediaViewerControlBorder),
+                    ) {
+                        Text(
+                            "${pager.currentPage + 1} / ${media.size}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
                 }
             }
@@ -569,6 +619,39 @@ private fun ZoomableImage(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MediaViewerControlButton(
+    onClick: () -> Unit,
+    enabled: Boolean,
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(40.dp),
+        shapes = IconButtonDefaults.shapes(
+            shape = CircleShape,
+            pressedShape = RoundedCornerShape(12.dp),
+        ),
+        colors = IconButtonDefaults.outlinedIconButtonColors(
+            containerColor = MediaViewerControlBackground,
+            contentColor = Color.White,
+            disabledContainerColor = MediaViewerControlBackground.copy(alpha = 0.45f),
+            disabledContentColor = Color.White.copy(alpha = 0.45f),
+        ),
+        border = BorderStroke(0.5.dp, MediaViewerControlBorder),
+    ) {
+        Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(22.dp))
+    }
+}
+
+private val MediaViewerControlBackground = Color(0xFF202027).copy(alpha = 0.78f)
+private val MediaViewerControlBorder = Color.White.copy(alpha = 0.14f)
+private val MediaViewerStatusBarScrim = Color(0xFF202027)
 
 private const val PAN_SPEED_MULTIPLIER = 2.25f
 private const val MAX_SCALE = 5f

@@ -7,10 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -132,9 +128,11 @@ internal fun InlineVideo(url: String, loop: Boolean, onDimensionsKnown: (Int, In
                 modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.7f)).padding(8.dp),
                 color = Color.White, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
-        Surface(modifier = Modifier.align(Alignment.BottomStart).padding(8.dp), shape = CircleShape,
-            color = Color.Black.copy(alpha = 0.6f), contentColor = Color.White) {
-            IconButton(enabled = enabled, modifier = Modifier.size(48.dp), onClick = {
+        MediaPlaybackButton(
+            playing = requested,
+            label = stringResource(R.string.media_video),
+            enabled = enabled,
+            onClick = {
                 if (requested) {
                     videoView?.pause()
                     requested = false
@@ -145,9 +143,16 @@ internal fun InlineVideo(url: String, loop: Boolean, onDimensionsKnown: (Int, In
                     requested = true
                     videoView?.start()
                 }
-            }) {
-                MediaPlaybackIcon(playing = requested, label = stringResource(R.string.media_video))
-            }
-        }
+            },
+            containerColor = InlineVideoPlayContainerColor,
+            contentColor = Color.White,
+            buttonSize = 48.dp,
+            iconSize = 26.dp,
+            playingCornerRadius = 12.dp,
+            pressedCornerRadius = 10.dp,
+            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+        )
     }
 }
+
+private val InlineVideoPlayContainerColor = Color(0xFF1A1920).copy(alpha = 0.68f)
