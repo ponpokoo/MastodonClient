@@ -3,9 +3,14 @@ package io.github.ponpokoo.mastodonclient.feature.timeline
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -53,49 +58,57 @@ internal fun AnnouncementsSheet(
             listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.toSet()
         }.distinctUntilChanged().collect { onShown(it) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            stringResource(R.string.timeline_announcements_title),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        when {
-            isLoading -> Box(
-                modifier = Modifier.fillMaxWidth().height(160.dp),
-                contentAlignment = Alignment.Center,
-            ) { io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator() }
-            errorMessage != null -> Column(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-            }
-            announcements.isEmpty() -> Text(
-                stringResource(R.string.timeline_announcements_empty),
-                modifier = Modifier.padding(20.dp, 20.dp, 20.dp, 48.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+        ) {
+            Text(
+                stringResource(R.string.timeline_announcements_title),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleLarge,
             )
-            else -> LazyColumn(Modifier.fillMaxWidth(), state = listState) {
-                items(announcements, key = ServerAnnouncement::id) { announcement ->
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-                        StatusContentText(
-                            contentHtml = announcement.contentHtml,
-                            onLinkClick = onOpenLink,
-                        )
-                        val date = announcement.updatedAt ?: announcement.publishedAt
-                        if (date != null) {
-                            Text(
-                                relativeTime(date),
-                                modifier = Modifier.padding(top = 8.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    HorizontalDivider()
+            when {
+                isLoading -> Box(
+                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                    contentAlignment = Alignment.Center,
+                ) { io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator() }
+                errorMessage != null -> Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                 }
-                item { Spacer(Modifier.height(28.dp)) }
+                announcements.isEmpty() -> Text(
+                    stringResource(R.string.timeline_announcements_empty),
+                    modifier = Modifier.padding(20.dp, 20.dp, 20.dp, 48.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> LazyColumn(Modifier.fillMaxWidth(), state = listState) {
+                    items(announcements, key = ServerAnnouncement::id) { announcement ->
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+                            StatusContentText(
+                                contentHtml = announcement.contentHtml,
+                                onLinkClick = onOpenLink,
+                            )
+                            val date = announcement.updatedAt ?: announcement.publishedAt
+                            if (date != null) {
+                                Text(
+                                    relativeTime(date),
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                    item { Spacer(Modifier.height(28.dp)) }
+                }
             }
         }
     }
