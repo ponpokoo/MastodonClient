@@ -677,7 +677,6 @@
     <string name="emoji_history_empty">No recent emoji yet</string>
     <string name="emoji_favourites_empty">No favourite emoji yet</string>
     <string name="emoji_search_empty">No matching emoji</string>
-    <string name="emoji_action_cancel_reaction">Remove reaction</string>
     <string name="emoji_category_title">Categories</string>
     <string name="emoji_favourite_active">Favourited</string>
     <string name="emoji_add_favourite">Add to favourites</string>

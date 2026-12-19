@@ -35,19 +35,15 @@ mainのビルド対象は`app`と`release-tests`。
 Compose、Navigation、Lifecycle、Retrofit、OkHttp、Serialization、Coroutines、Coil、
 DataStore、Custom Tabs、ZXing、Firebase Messaging、WorkManagerを使用する。
 FirebaseとRelayの設定は[Android接続手順](push-reception.md#ビルド設定)を参照。
+
 Roomは通知とホームの永続キャッシュに使用する。ローカル・連合は通信取得とメモリ上の状態管理を使う。
+
 Hiltはカタログに定義があるが未導入で、依存は手動で組み立てる。
 
 ### 実装レイヤーと設定アクセス
 
 ```text
 UI → ViewModel → ユースケース／ドメインRepository → data Repository → remote／local
-
-core/        通信・セキュリティ・設定・共通処理
-data/       API DTO・マッピング・Repository実装
-domain/     モデル・Repository契約・セッション共有
-feature/    画面・ViewModel
-navigation/ 型付き画面遷移
 ```
 
 テーマ・表示などの単純な設定値の購読・保存は、Composeから`UserPreferencesStore`を直接利用してよい。
@@ -59,7 +55,9 @@ Flowはライフサイクルに従って購読し、保存はStoreのsuspendメ�
 
 Nagisaの画面とAndroid通知は日本語・英語に対応する。投稿に設定する言語は投稿画面やサーバーの既定値に従い、投稿本文の翻訳先は[投稿の翻訳](ui/status-media.md#投稿の翻訳)で扱う。
 
-英語の表示文言とアプリ名は[既定の文字列リソース](../app/src/main/res/values/strings.xml)、日本語は[日本語リソース](../app/src/main/res/values-ja/strings.xml)を編集する。[ビルド設定](../app/build.gradle.kts)が既定の文字列から `values-en/strings.xml` を生成する。これにより優先言語が `ko-KR, en-US, ja-JP` の場合も英語を選べる。`localeFilters` は英語と日本語に限定し、`generateLocaleConfig = true` と [`unqualifiedResLocale=en`](../app/src/main/res/resources.properties) で対応言語と既定言語を指定する。`bundle.language.enableSplit = false` で両言語をAABに同梱する。
+英語の表示文言とアプリ名は[既定の文字列リソース](../app/src/main/res/values/strings.xml)、日本語は[日本語リソース](../app/src/main/res/values-ja/strings.xml)を編集する。
+
+[ビルド設定](../app/build.gradle.kts)が既定の文字列から `values-en/strings.xml` を生成する。これにより優先言語が `ko-KR, en-US, ja-JP` の場合も英語を選べる。`localeFilters` は英語と日本語に限定し、`generateLocaleConfig = true` と [`unqualifiedResLocale=en`](../app/src/main/res/resources.properties) で対応言語と既定言語を指定する。`bundle.language.enableSplit = false` で両言語をAABに同梱する。
 
 - **キーの命名。** 小文字の `snake_case` で、`<画面・機能>_<対象や役割>[_<状態や用途>]` を基本にする。既存の `login_title`、`login_server_domain_hint`、`login_error_invalid_domain` が例。画面をまたいで用途と意味が同じ操作は `action_back` のような共通キーを使う。同じ日本語でも、英語で意味や用途が異なる文言には個別のキーを付ける。
 - **表示時の解決。** Compose は `stringResource()` / `pluralStringResource()`、Android通知などの表示処理は `Context.getString()` / `getQuantityString()` で解決する。ViewModel が表示文言を選ぶ場合は、ログインと同じく UI 状態に `@StringRes` の ID と必要な引数を持たせる。引数が不要な文言は ID だけで扱える。
@@ -86,12 +84,13 @@ Nagisaの画面とAndroid通知は日本語・英語に対応する。投稿に�
 
 ### 確認結果の記録先
 
-通常の修正の検証結果はPR・コミットの説明に簡潔に残し、各技術文書へ履歴を追記しない。
+通常の修正では、検証結果をPR・コミットの説明に簡潔に残す。各技術文書に検証履歴は追記しない。
+
 リリース準備と公開後の確認結果は[内部リリースノート](release-plan.md#内部リリースノートの保管)、運用や移行の再現に必要な証跡は該当する記録に一度だけ残す。
 
 ### ローカルの作業データ
 
-Windows の開発データは既定でリポジトリ外の `%LOCALAPPDATA%\MastodonClient-dev` に置く。
+Windows の開発データの既定の保存先はリポジトリ外の `%LOCALAPPDATA%\MastodonClient-dev` とする。
 
 - `scratch/<日付>-<作業名>/` に手動生成のログ、キャプチャ、試行ビルドをまとめる。成功ログは14日、失敗や回帰調査のログは解決から30日を整理の目安とする。
 - `investigations/<調査名>/` に再取得が難しいトレース、計測値、診断差分を置き、調査文書に保管先を記載する。利用者データを含み得る原本は閲覧を制限する。試作のソースはブランチで管理し、保管する検証 APK には対応コミットとビルド条件を記録する。
@@ -101,16 +100,96 @@ Windows の開発データは既定でリポジトリ外の `%LOCALAPPDATA%\Mast
 Gradle が生成する出力は既定の `build/` に置く。既存の出力には調査資料、旧配布版、端末状態もあるため、整理時は個別パスの参照と再生成可否を確認する。
 過去の結果を現在の作業ツリーや配布APKの確認結果として扱わない。
 
+## コード構成
+
+実装の入口を探すための地図。仕様そのものは[UI・機能仕様](ui-guidelines.md)と本ガイド、実装の境界は[実装ルール](../AGENTS.md)を正本とし、ここではファイルの責務だけを示す。
+
+### パッケージ構成
+
+`app/src/main/java/io/github/ponpokoo/mastodonclient/` 以下。
+
+| パッケージ | 役割 |
+| --- | --- |
+| `core/` | 共通処理、画像、ネットワーク通信、設定、セキュリティ |
+| `data/` | `local`（永続化）、`remote`（API・DTO）、マッピング、`repository`（リポジトリ実装） |
+| `domain/` | `model`、`repository`（インターフェース）、`session`（セッション共有） |
+| `feature/` | 画面ごとのUIとViewModel。`common`、`compose`、`detail`、`emoji`、`login`、`main`、`media`、`notifications`、`profile`、`search`、`settings`、`status`、`tag`、`timeline`、`web` |
+| `navigation/` | 型付き画面遷移の定義と組み立て |
+| `notification/` | Android通知の表示 |
+| `ui/theme/` | テーマ |
+
+Relayは `relay/`（Workers版は `relay/workers/`）にあり、Android側とは別に扱う。
+
+### 大きなファイルの分割（2026-12-18）
+
+750行を超えていた本番ファイル12件を、振る舞いと公開APIを変えずに責務単位へ分割した。状態の所有者は元のクラスに一本化し、切り出し先へは同じ `StateFlow` やスコープを渡した。副作用（`LaunchedEffect`、Mutex、世代管理）の位置と条件は変えていない。既存テストは無変更。
+
+分割後も大きい本体は `HomeTimelineScreen.kt`（887行）と `TimelineViewModel.kt`（744行）で、配線と進行順序を担うため意図的に残している。再分割する場合は、状態の受け渡しが増える点と引き換えになる。
+
+#### data/repository
+
+| ファイル | 責務 |
+| --- | --- |
+| `DefaultTimelineRepository.kt` | 公開窓口。委譲と進行順序 |
+| `TimelineStatusCache.kt` | 投稿状態の共有キャッシュ。競合する更新の確定（版管理とロック）を集約 |
+| `TimelineFeedReader.kt` | タイムライン取得 |
+| `TimelineAccountOperations.kt` | アカウント系操作 |
+| `TimelineNotificationOperations.kt` | 通知系操作 |
+| `TimelineStatusOperations.kt` | 投稿操作 |
+| `TimelineComposerResources.kt` | 投稿画面向けの資源取得 |
+| `TimelineResponseMappers.kt` | 応答からドメインモデルへの変換 |
+
+#### feature/compose
+
+| ファイル | 責務 |
+| --- | --- |
+| `ComposePostViewModel.kt` | 状態の所有者。初期化、アカウント切替、投稿、下書き、終了の進行順序 |
+| `ComposePostUiState.kt` | UI状態の定義 |
+| `ComposePostMedia.kt` | 添付メディアの処理 |
+| `ComposePostReferences.kt` | 返信・引用などの参照 |
+| `ComposePostSuggestions.kt` | 入力候補 |
+| `ComposePostDraftMapping.kt` | 下書きとの変換 |
+| `ComposePostScreen.kt` | 画面本体。状態、副作用、ダイアログ制御 |
+| `ComposerBottomBar.kt` | 下部ツールバー（投稿ボタン含む） |
+| `ComposerPostContext.kt` | 投稿先の文脈と参照の表示 |
+| `ComposerTextFields.kt` | 本文などの入力欄 |
+| `ComposerAttachments.kt` | 添付の表示 |
+
+#### feature/timeline
+
+| ファイル | 責務 |
+| --- | --- |
+| `HomeTimelineScreen.kt` | ホーム画面の配線 |
+| `TimelineTopBar.kt` | 上部バー |
+| `AnnouncementsSheet.kt` | お知らせシート |
+| `TimelineContent.kt` | 一覧の表示 |
+| `TimelineViewModel.kt` | 状態の所有者。取得、更新、追加取得の進行順序 |
+| `TimelineUiState.kt` | UI状態の定義 |
+| `TimelineAnnouncements.kt` | お知らせの取得と既読 |
+| `TimelineSavedViewport.kt` | 閲覧位置の保持 |
+
+#### その他
+
+| 領域 | ファイル |
+| --- | --- |
+| `feature/emoji` | `EmojiPickerSheet.kt`（シート本体）、`EmojiPickerCategoryPage.kt`（カテゴリページ）、`EmojiPickerCategories.kt`（カテゴリ定義） |
+| `navigation` | `AppNavigation.kt`（組み立て）、`TimelineDestination.kt`、`PostDestinations.kt`、`AccountDestinations.kt`、`CollectionDestinations.kt`、`SessionDestinations.kt`（遷移先の定義） |
+| `feature/profile` | `ProfileHeader.kt`（組み立て）、`ProfileHeroHeader.kt`、`ProfileIdentitySection.kt`、`ProfileStatsGroup.kt`、`ProfileHeaderDetails.kt` |
+| `feature/status` | `StatusMedia.kt`、`StatusMediaGrid.kt`、`StatusLinkPreview.kt`、`StatusCard.kt`（組み立て）、`StatusCardHeader.kt`、`StatusCardActionRow.kt`、`StatusCardReactions.kt` |
+| `feature/settings` | `SettingsScreen.kt`（組み立て）、`SettingsDisplayItems.kt`、`SettingsConnectionItems.kt`、`SettingsComposerItems.kt`、`SettingsAccountItems.kt`、`SettingsRows.kt`（行の共通部品） |
+| `feature/notifications` | `NotificationsContent.kt`（組み立て）、`NotificationListPage.kt`、`NotificationHeaders.kt`、`NotificationStatusQuote.kt` |
+
 ## 通信・認証・保存の境界
 
 ### 接続確認とOAuth
 
-- インスタンス入力をHTTPSのベースURLに正規化する。認証情報・パス・クエリ・フラグメントを拒否する。
-- ログイン時の接続確認は`/api/v2/instance`で行い、この経路ではv1へフォールバックしない。
-  投稿設定と通知の能力確認はv2が404の場合にv1へフォールバックする。特定のインスタンスや均一なサーバーバージョンを前提にしない。
-- アプリ登録、PKCE（S256）、OAuth state検証、トークン交換、認証情報検証を行う。
-  現在の要求スコープは`read write`。古い権限のセッションでは必要に応じて再認証する。
-- OAuth登録名の変更は新規登録から反映される。保存済みのアプリ登録を使う既存アカウントの投稿元名は変わらない。
+1. インスタンス入力をHTTPSのベースURLに正規化する。認証情報・パス・クエリ・フラグメントを拒否する。
+2. ログイン時の接続確認は`/api/v2/instance`で行い、この経路ではv1へフォールバックしない。
+   投稿設定と通知の能力確認はv2が404の場合にv1へフォールバックする。特定のインスタンスや均一なサーバーバージョンを前提にしない。
+3. アプリ登録、PKCE（S256）、OAuth state検証、トークン交換、認証情報検証を行う。
+   現在の要求スコープは`read write`。古い権限のセッションでは必要に応じて再認証する。
+
+OAuth登録名の変更は新規登録から反映される。保存済みのアプリ登録を使う既存アカウントの投稿元名は変わらない。
 
 ### 認証情報の保存とAPIの境界
 
@@ -134,6 +213,7 @@ Gradle が生成する出力は既定の `build/` に置く。既存の出力に
 「すべて」は既存の通知テーブル、種類別は専用テーブルを使い、各タブの最新ページから取得範囲を確立する。
 最新ページ末尾の通知IDが復元一覧にもあれば、その先の古い通知を保持して末尾から追加取得する。
 一致しない履歴は接続せず、最新ページから遡る。接続済みの範囲では、最新ページの再更新で追加取得位置を巻き戻さない。
+
 閲覧済みIDは独立したテーブルに最新1,000件と「すべて」の閲覧位置を保存する。一覧の置換で既読記録を消さない。
 
 投稿・通知元は通知のJSONに内包し、画像本体・認証情報は保存しない。既読位置は別テーブルに保持する。
@@ -149,9 +229,14 @@ DBはバックアップ・端末移行から除外する。容量は件数で制
 ホームは同じDBの専用テーブルへ、セッション・インスタンス別に最大500行を保存する。ブーストはタイムライン行IDで区別し、サーバーの順序を保持する。
 初回・追加取得は20件。DBを先に表示し、通常の通信取得1回で同じページを更新する。閲覧位置の復元も保存済み範囲を優先する。
 
-位置保持がオフの取得では、保存済み範囲と取得ページの末尾が重なる場合だけ履歴を接続する。位置保持がオンの場合は既存範囲を残し、連続性未確認の境界と取得カーソルを`home_timeline_windows`へ保存する。投稿テーブルのサーバー順を維持し、フィルター・削除で表示されなくなった行IDも境界判定用に保持する。通常のキャッシュページ読み取りは境界をまたがず、位置復元では境界を含む保存済み範囲を読む。
+- 位置保持がオフの取得では、保存済み範囲と取得ページの末尾が重なる場合だけ履歴を接続する。
+- 位置保持がオンの場合は既存範囲を残し、連続性未確認の境界と取得カーソルを`home_timeline_windows`へ保存する。
 
-投稿と境界を同じトランザクションで保存する。保存上限は境界判定用IDも含めて500件とし、最新側と閲覧位置付近を優先する。途中を省く場合は取得可能な境界を残し、保存上限をサーバー履歴の末尾と扱わない。閲覧位置のID・オフセットは引き続きSavedStateHandleを使い、異なる取得範囲の投稿を復元用の直前IDとして保存しない。Homeの部分応答（HTTP 206）は再試行可能な取得失敗として扱い、空の履歴でキャッシュを置換しない。
+投稿テーブルのサーバー順を維持し、フィルター・削除で表示されなくなった行IDも境界判定用に保持する。通常のキャッシュページ読み取りは境界をまたがず、位置復元では境界を含む保存済み範囲を読む。
+
+投稿と境界を同じトランザクションで保存する。保存上限は境界判定用IDも含めて500件とし、最新側と閲覧位置付近を優先する。途中を省く場合は取得可能な境界を残し、保存上限をサーバー履歴の末尾と扱わない。閲覧位置のID・オフセットは引き続きSavedStateHandleを使い、異なる取得範囲の投稿を復元用の直前IDとして保存しない。
+
+Homeの部分応答（HTTP 206）は再試行可能な取得失敗として扱い、空の履歴でキャッシュを置換しない。
 
 通信できないことが分かる場合は自動通信を省く。保存済み表示中の自動取得失敗は静かに扱い、手動更新・保存なしの失敗は再試行可能なエラーにする。
 投稿操作・Streamingの編集、追加、削除もDBへ反映する。通信中の変更を応答へ反映し直し、古い反応状態へ戻さない。
@@ -170,8 +255,10 @@ v5ではホームの元投稿IDを既存の投稿から補完し、セッショ�
 
 ### サーバーのリアクション対応情報
 
-通知・Push・投稿操作・反応者一覧・リアクションした投稿の対応判定は、`ServerCapabilitiesRepository`のサーバーURL別キャッシュを共用する。Instance APIと必要なNodeInfoの正常な確認結果をUserPreferencesStoreへ保存し、確認から24時間再利用する。
+通知・Push・投稿操作・反応者一覧・リアクションした投稿の対応判定は、`ServerCapabilitiesRepository`のサーバーURL別キャッシュを共用する。
 公開されているサーバー機能の情報として、同じサーバーのアカウント間で共有し、ログアウト後も保持する。
+
+Instance APIと必要なNodeInfoの正常な確認結果をUserPreferencesStoreへ保存し、確認から24時間再利用する。
 既存設定に保存項目がない場合は未確認として扱う。
 
 通信失敗・タイムアウトの結果は保存せず、確認済みのAPI系統・能力と確定日時を保つ。メモリ内で5分間再試行を抑制し、正常な再確認で無効化を確認した場合だけ非対応へ変更する。
@@ -181,7 +268,9 @@ v5ではホームの元投稿IDを既存の投稿から補完し、セッショ�
 
 通知、追加・解除、反応者一覧、リアクションした投稿の能力を分ける。投稿操作・反応者一覧・履歴は実装済みのFedibird互換契約だけを有効にし、Pleroma互換の通知対応から推測しない。投稿DTOの`emoji_reactions`の有無や、旧端末キャッシュの投稿単位フラグをサーバー対応の根拠にしない。操作のAPI呼び出し前にも共通キャッシュを確認し、投稿ごとの権限・制約・サーバーの拒否は従来どおり操作結果で扱う。投稿・通知キャッシュのJSONは未知項目を無視して旧フラグを読み飛ばすため、保存形式やDBスキーマの移行は不要。
 
-翻訳は同じInstance APIの `configuration.translation.enabled` で判定する。NodeInfoの失敗時もInstance APIで確認できた値を採用する。対応言語一覧は有効なサーバーに対して別途取得し、同じサーバーURL単位でキャッシュする。言語一覧の取得はリアクションなどの状態反映を待たせない。翻訳リクエストは閲覧中のログイン先に対して実行し、アカウント切替時にキャンセルする。
+翻訳は同じInstance APIの `configuration.translation.enabled` で判定する。NodeInfoの失敗時もInstance APIで確認できた値を採用する。
+
+対応言語一覧は有効なサーバーに対して別途取得し、同じサーバーURL単位でキャッシュする。言語一覧の取得はリアクションなどの状態反映を待たせない。翻訳リクエストは閲覧中のログイン先に対して実行し、アカウント切替時にキャンセルする。
 
 ### 関連する設計判断
 
@@ -231,12 +320,13 @@ v5ではホームの元投稿IDを既存の投稿から補完し、セッショ�
 ### セッション隔離
 
 `MainSessionViewModel`が所有する`BrowsingSession`を他のViewModelへ渡す。
-投稿画面のメンション候補も投稿元の切替・登録変更で取得を取り消し、応答反映前に世代と認証情報を照合する。
-設定の管理画面は閲覧セッションを変更せず管理対象を選ぶ。専用ViewModel内で同じキャンセルと世代番号の方針を適用する。[ADR 0008](adr/0008-word-mutes-in-notification-lists.md)を参照。
 スナップショットはアカウントと世代番号を持ち、A→B→Aと切り替えても以前のAの応答を採用しない。
 `SessionScopedViewModel`は切替時にリクエストをキャンセルして状態を初期化し、
 結果反映前にキャンセル状態とスナップショットの一致を確認する。
 検索語・プロフィールタブ・再取得の変更でも不要な要求をキャンセルする。
+
+投稿画面のメンション候補も投稿元の切替・登録変更で取得を取り消し、応答反映前に世代と認証情報を照合する。
+設定の管理画面は閲覧セッションを変更せず管理対象を選ぶ。専用ViewModel内で同じキャンセルと世代番号の方針を適用する。[ADR 0008](adr/0008-word-mutes-in-notification-lists.md)を参照。
 
 キャンセルと世代番号の照合を併用する判断は、
 [ADR 0001：セッション隔離](adr/0001-session-isolation.md)を参照する。
@@ -263,8 +353,10 @@ v5ではホームの元投稿IDを既存の投稿から補完し、セッショ�
 #### 画像キャッシュの更新
 
 自分のアイコンもURLキーの共通Coilキャッシュと24時間再検証を使い、アカウント情報の取得・同期から画像取得を分離する。
+
 自プロフィールの引っ張って更新とアイコン編集の保存成功時だけ、ViewModelから`AccountAvatarRepository`を経由して強制再検証する。
 画像更新の成功通知はURLごとに共有し、同じアイコンを表示している画面へ反映する。更新中・失敗時の旧画像保持とセッションごとの表示所有者は維持する。
+
 ヘッダーの更新番号は引き続きプロフィール画面で管理し、アイコンの保存モデルからは更新番号を除く。
 旧保存データの`avatarRevision`は既存の`ignoreUnknownKeys`で読み飛ばすため、認証情報・登録順・選択状態を移行のために作り直さない。
 旧番号付き画像キーはCoilの通常のLRUで回収し、全画像キャッシュの削除は行わない。
@@ -282,6 +374,7 @@ ServerAccountSettingsRepositoryがアカウント別の設定スナップショ�
 
 アカウント・項目・認証情報・登録世代・選択世代が一致する進行中要求を共有し、切り替えでは要求をキャンセルする。
 結果反映前にキャンセル状態を確認し、保存・登録削除・認証置換はAccountDisplaySynchronizerの登録変更Mutexと登録済み認証情報の照合で隔離する。
+
 選択が変わっても成功済み操作は元アカウントの確定状態へ保存し、別アカウントのUIへ流用しない。
 
 ミュート・ブロックは全ページ成功まで旧一覧を保持する。操作で進めた項目の世代を照合し、進行中の古い一覧で新しい操作を上書きしない。HTTP失敗・未対応・欠落項目を設定なしへ変換しない。
@@ -334,6 +427,7 @@ UIは取得済み・保存成功済みの値を表示し、アカウント切り
 削除確認は対象の`AccountSession`を渡し、`DefaultAuthRepository`が選択中の認証情報と照合してから処理する。
 照合、Push解除、登録削除を既存の登録変更Mutex内で直列化し、処理中の切替・認証置換で削除対象が変わるのを防ぐ。
 Push解除に時間がかかる間も同じMutexを使う切替・認証保存・表示同期は待機する。並び替えは認証世代を変更しない。
+
 認証情報が変わった場合は削除を行わず、UIで再確認を促す。表示名・アイコンだけの更新では確認を無効にしない。
 
 #### ローカルデータの回収
@@ -362,6 +456,7 @@ Push解除に時間がかかる間も同じMutexを使う切替・認証保存�
 ドラッグ行の識別は表示情報を含むモデル全体ではなくセッションIDを使う。ボタン順はenumをキーに同じUI部品で表示する。
 設定のLazyColumnに共通の並び替え行を直接配置し、[Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable)のrememberReorderableLazyListStateで移動先と端スクロールを同期する。
 Scaffoldの余白はLazyColumnのModifierへ適用し、表示領域に上部バーを含めない。ドラッグ座標と端スクロールの範囲を同じ表示領域で扱う。
+
 ドラッグ中はローカルの表示順だけを更新し、ドロップ時に保存する。保存されたFlowの順序が追いつくまで表示順を保持し、同じLazyColumnのキーと行の状態を引き継ぐ。
 ボタン順・表示設定の保存は既存のUserPreferencesStoreへの直接アクセスを維持する。
 利用者向けの動作と追加・削除後のルールは[アカウント管理の仕様](ui/accounts-profile.md#登録済みアカウントの管理)を参照する。
@@ -389,7 +484,7 @@ SDKの場所はローカルの`local.properties`で管理する。
 
 ### 変更範囲に応じた確認
 
-変更に対応する最小限の確認を選ぶ。各編集のたびに全テストや全APKを生成しない。
+開発者はローカルで変更を確認するとき、次の表から変更範囲に合う最小限の確認を選ぶ。各編集のたびに全テストや全APKを生成しない。
 
 | 変更範囲 | 基本の確認 |
 | --- | --- |
@@ -426,7 +521,7 @@ APK生成後に関連コードが変わっていなければ再ビルドしな�
 [GitHub ActionsのCI](../.github/workflows/ci.yml)は`main`へのpush、PR、Actions画面からの手動実行で起動する。
 ローカルの編集中は上表の最小確認を選び、CIでは変更範囲に対応する共通セットを実行する。
 [選択処理](../.github/scripts/ci-changes.mjs)はPRのmerge baseからの差分、push前後のコミット差分を対象にする。
-比較元を取得できない初回push等と手動実行では全ジョブを選ぶ。移動・削除も変更前後の範囲に含める。
+移動・削除も変更前後の範囲に含める。
 
 | 変更範囲 | 自動確認 |
 | --- | --- |
@@ -439,6 +534,7 @@ APK生成後に関連コードが変わっていなければ再ビルドしな�
 | `relay/`のWorkers以外 | ローカル模擬Relayの`npm test`。外部依存のインストールは不要 |
 | CIのworkflow・スクリプト | 全ジョブ。CI自身の修正による実行漏れを確認する |
 
+比較元を取得できない初回push等と手動実行では全ジョブを選ぶ。
 Markdownのみの変更、保存済み成果物・Play素材・測定結果のみの変更では、全変更に共通する確認だけを行う。
 過去調査用のinit script付きテストは通常のCIには含めない。
 
@@ -481,9 +577,9 @@ Debug版を端末に入れ、ランチャーのウィジェット一覧で両方
 
 #### Android通知タップから一覧表示までを測る
 
-実アカウントのない Android 17 (API 37) の専用エミュレーターに Debug 版とテスト APK を入れ、通知の権限を許可する。
-ホストで `node tools/notification-open-fixture.mjs` を起動する。
-次の例は合成アカウントと保存済み通知を用意し、Androidの通知シェードから開ける通知を1件発行する。
+1. 実アカウントのない Android 17 (API 37) の専用エミュレーターに Debug 版とテスト APK を入れ、通知の権限を許可する。
+2. ホストで `node tools/notification-open-fixture.mjs` を起動する。
+3. 次のコマンドで合成アカウントと保存済み通知を用意し、Androidの通知シェードから開ける通知を1件発行する。
 
 ```powershell
 $serial = 'emulator-5554' # 専用端末のシリアルに置き換える
@@ -551,6 +647,7 @@ adb -s emulator-5554 exec-out run-as io.github.ponpokoo.mastodonclient cat files
 
 長文省略の変更時は、まず`StatusCollapseDeviceTest`と影響する既存の本文・リンク・絵文字テストを確認する。
 性能の傾向を確認する必要があるときだけ、以下の小規模診断を追加で使う。
+測定フラグを指定しなければ診断テストはスキップする。
 専用テスト端末へDebug本体・テストAPKをインストールして実行する。アカウントやサーバーは使用しない。
 
 ```powershell
@@ -567,7 +664,7 @@ CSVはFrameMetricsの総時間・レイアウト計測時間・描画時間・de
 P95等は各回の分布と合わせて比較し、コールバック欠落がある場合はその限界を記す。
 deadline超過率はアプリ側の時間超過であり、画面全体のJank率やフレーム落ちと同一視しない。
 Debugエミュレーターの小規模診断であり、Release実機の性能保証には使用しない。CPU、GC、再コンポジション全体は計測しない。
-フラグがなければ診断テストはスキップする。通常のCIに性能の合否判定や新しいビルド種別・依存関係は追加しない。
+通常のCIに性能の合否判定や新しいビルド種別・依存関係は追加しない。
 明らかな異常があるときだけ原因に応じて測定範囲を広げる。
 
 ### Release APKの署名と生成
@@ -618,12 +715,13 @@ Gradleは終了後に対象APKとテストAPKをアンインストールする�
 
 #### 基本の実行方法
 
+端末は`ANDROID_SERIAL`で限定する。AGP 9.4.1では、このタスクの`--serial`指定が端末選別処理で例外になるため使用しない。
+
 ```powershell
 $env:ANDROID_SERIAL = 'emulator-5560'
 .\gradlew.bat :release-tests:connectedReleaseAndroidTest
 ```
 
-端末は`ANDROID_SERIAL`で限定する。AGP 9.4.1では、このタスクの`--serial`指定が端末選別処理で例外になるため使用しない。
 このタスクは対象のRelease APKとテストAPKをビルド・インストールして実行する。
 `:release-tests:assembleRelease`だけではテストを実行しない。
 通常は起動、HTTP入力の拒否と修正後の再試行、プロセス再起動、未登録アカウントへの通知Intentを確認する。
@@ -681,12 +779,15 @@ Pushの試験終了と残る実運用での確認は[採用済みの方針](../r
 
 #### 準備と実行
 
-`tools/web-browser-fixture.mjs`をNode.jsで起動したまま、別のターミナルから実行する。
-以下のAPKは事前に`:app:assembleDebug :app:assembleDebugAndroidTest`で生成する。
+APKを事前に`:app:assembleDebug :app:assembleDebugAndroidTest`で生成する。
+
+次のコマンドで検証用サーバーをNode.jsで起動する。
 
 ```powershell
 node tools/web-browser-fixture.mjs
 ```
+
+サーバーを起動したまま、別のターミナルで以下を実行する。
 
 ```powershell
 adb -s emulator-5554 reverse tcp:8765 tcp:8765
@@ -713,8 +814,10 @@ adb -s emulator-5554 reverse --remove tcp:8765
 
 UIの共通ルールと機能別仕様の入口は[UI・機能仕様](ui-guidelines.md)、機能別の詳細は`docs/ui/`で管理する。状態管理と確認手順は本書を参照する。
 同じ仕様を複数の文書へ転記せず、共通ルールまたは該当機能の文書を更新し、他の文書からリンクする。
+
 文書の更新・追加基準は[AGENTS.md](../AGENTS.md#documentation-maintenance)に従う。
 Play公開後を含む通常保守では、既存の説明が実際の挙動・契約・操作手順と食い違う箇所だけ更新する。
 内部リファクタリングや通常の表示調整には、仕様の変更がなければ文書更新・調査報告・計画書への追記は不要。
+
 予定と実装済みを区別し、細かな実装値はコードとテスト、変更履歴はGit、継続課題はIssuesに置く。
 ADRは長期に影響する設計上の選択がある場合に限り、[記録基準](../AGENTS.md#architecture-decision-records)に従う。

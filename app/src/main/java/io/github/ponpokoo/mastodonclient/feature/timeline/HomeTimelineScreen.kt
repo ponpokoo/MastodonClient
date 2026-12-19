@@ -1,113 +1,42 @@
 package io.github.ponpokoo.mastodonclient.feature.timeline
 
-import io.github.ponpokoo.mastodonclient.feature.common.resolve
-import io.github.ponpokoo.mastodonclient.R
-import androidx.compose.ui.res.stringResource
-import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerSheetMotion
-import io.github.ponpokoo.mastodonclient.feature.timeline.components.DraggableComposeFab
-import io.github.ponpokoo.mastodonclient.core.preferences.FabPositionStore
-import io.github.ponpokoo.mastodonclient.feature.media.LocalMediaSourceIsHome
-import io.github.ponpokoo.mastodonclient.feature.media.mediaContentInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.runtime.CompositionLocalProvider
-
-import io.github.ponpokoo.mastodonclient.feature.common.NewItemsNoticeState
-import io.github.ponpokoo.mastodonclient.feature.common.NewItemsNoticeEffect
-import io.github.ponpokoo.mastodonclient.feature.common.NotificationNoticeEffect
-import io.github.ponpokoo.mastodonclient.feature.common.TimelineNoticeStack
-import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
-import io.github.ponpokoo.mastodonclient.feature.status.StatusCard
-import io.github.ponpokoo.mastodonclient.feature.status.StatusActions
-import io.github.ponpokoo.mastodonclient.feature.status.toStatusDisplayPreferences
-import io.github.ponpokoo.mastodonclient.feature.status.StatusMenuDialog
-import io.github.ponpokoo.mastodonclient.feature.status.ConfirmStatusActionDialog
-import io.github.ponpokoo.mastodonclient.feature.status.StatusReportDialog
-import io.github.ponpokoo.mastodonclient.feature.status.ListPickerDialog
-import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsContent
-import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationFilter
-import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationDisplaySettings
-import io.github.ponpokoo.mastodonclient.feature.notifications.rememberNotificationDisplayRows
-import io.github.ponpokoo.mastodonclient.feature.notifications.notificationRowsForCategory
-import io.github.ponpokoo.mastodonclient.feature.notifications.visibleNotificationIds
-import io.github.ponpokoo.mastodonclient.feature.common.LocalReadingSettings
-import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
-import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmation
-import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmationAction
-import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
-import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
-import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -115,63 +44,75 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.core.preferences.FabPositionStore
+import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
 import io.github.ponpokoo.mastodonclient.domain.model.ProfileStatusTab
+import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
-import io.github.ponpokoo.mastodonclient.domain.model.ServerAnnouncement
-import io.github.ponpokoo.mastodonclient.domain.model.TimelineFeed
-import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
-import io.github.ponpokoo.mastodonclient.feature.main.MainSessionViewModel
-import io.github.ponpokoo.mastodonclient.feature.common.StatusActionsViewModel
-import io.github.ponpokoo.mastodonclient.feature.search.SearchViewModel
-import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsViewModel
-import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsLifecycleEffect
-import io.github.ponpokoo.mastodonclient.feature.profile.ProfileViewModel
-import io.github.ponpokoo.mastodonclient.feature.profile.ProfileScreen
-import io.github.ponpokoo.mastodonclient.feature.common.StatusContentText
-import io.github.ponpokoo.mastodonclient.feature.common.AppPullToRefreshBox
 import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
-import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
-import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
-import io.github.ponpokoo.mastodonclient.feature.common.AccountSwitchDialog
+import io.github.ponpokoo.mastodonclient.feature.common.LocalReadingSettings
+import io.github.ponpokoo.mastodonclient.feature.common.NewItemsNoticeEffect
+import io.github.ponpokoo.mastodonclient.feature.common.NewItemsNoticeState
+import io.github.ponpokoo.mastodonclient.feature.common.NotificationNoticeEffect
+import io.github.ponpokoo.mastodonclient.feature.common.StatusActionsViewModel
+import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmation
+import io.github.ponpokoo.mastodonclient.feature.common.StatusConfirmationAction
+import io.github.ponpokoo.mastodonclient.feature.common.TimelineNoticeStack
 import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
 import io.github.ponpokoo.mastodonclient.feature.common.appTopBarContainerColor
 import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
-import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
-import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
+import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
+import io.github.ponpokoo.mastodonclient.feature.main.MainSessionViewModel
+import io.github.ponpokoo.mastodonclient.feature.media.LocalMediaSourceIsHome
+import io.github.ponpokoo.mastodonclient.feature.media.mediaContentInsets
+import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationDisplaySettings
+import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationFilter
+import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsContent
+import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsLifecycleEffect
+import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsViewModel
+import io.github.ponpokoo.mastodonclient.feature.notifications.notificationRowsForCategory
+import io.github.ponpokoo.mastodonclient.feature.notifications.rememberNotificationDisplayRows
+import io.github.ponpokoo.mastodonclient.feature.notifications.visibleNotificationIds
+import io.github.ponpokoo.mastodonclient.feature.profile.ProfileScreen
+import io.github.ponpokoo.mastodonclient.feature.profile.ProfileViewModel
+import io.github.ponpokoo.mastodonclient.feature.search.SearchViewModel
+import io.github.ponpokoo.mastodonclient.feature.status.ConfirmStatusActionDialog
+import io.github.ponpokoo.mastodonclient.feature.status.ListPickerDialog
+import io.github.ponpokoo.mastodonclient.feature.status.StatusMenuDialog
+import io.github.ponpokoo.mastodonclient.feature.status.StatusReportDialog
+import io.github.ponpokoo.mastodonclient.feature.timeline.components.DraggableComposeFab
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenDrawTrace
+import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenTrace
 import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 import io.github.ponpokoo.mastodonclient.ui.theme.glassBackdrop
-import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private val MainNavigationContentGap = 8.dp
 
@@ -943,406 +884,4 @@ fun HomeTimelineScreen(
             onShown = viewModel::onAnnouncementsShown,
         )
     }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-internal fun TimelineTopBar(
-    selectedFeed: TimelineFeed,
-    onFeedSelected: (TimelineFeed) -> Unit,
-    onAnnouncements: () -> Unit,
-    onLogout: () -> Unit,
-    activeSession: AccountSession?,
-    sessions: List<AccountSession>,
-    onAccountSelected: (String) -> Unit,
-    onSettings: () -> Unit,
-    modifier: Modifier = Modifier,
-    scrolled: Boolean = false,
-    hasUnreadAnnouncements: Boolean = false,
-    scrollBehavior: TopAppBarScrollBehavior? = null,
-    onMenuVisibilityChanged: (Boolean) -> Unit = {},
-) {
-    var feedMenuOpen by remember { mutableStateOf(false) }
-    var accountDialogOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(feedMenuOpen, accountDialogOpen) {
-        onMenuVisibilityChanged(feedMenuOpen || accountDialogOpen)
-    }
-    DisposableEffect(Unit) {
-        onDispose { onMenuVisibilityChanged(false) }
-    }
-    val motionScheme = MaterialTheme.motionScheme
-    val pillContainerColor by animateColorAsState(
-        targetValue = if (scrolled) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = motionScheme.fastEffectsSpec(),
-        label = "feed_selector_container",
-    )
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (feedMenuOpen) 180f else 0f,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "feed_selector_chevron",
-    )
-
-    TopAppBar(
-        expandedHeight = AppTopBarHeight,
-        modifier = modifier.testTag("home_top_bar"),
-        scrollBehavior = scrollBehavior,
-        colors = appTopBarColors(scrolled = scrolled),
-        windowInsets = mediaContentInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-        title = {
-            Box {
-                Button(
-                    onClick = { feedMenuOpen = true },
-                    modifier = Modifier.testTag("feed_selector"),
-                    shapes = ButtonDefaults.shapes(
-                        shape = CircleShape,
-                        pressedShape = RoundedCornerShape(10.dp),
-                    ),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = pillContainerColor,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                        focusedElevation = 0.dp,
-                        hoveredElevation = 0.dp,
-                    ),
-                    contentPadding = PaddingValues(start = 16.dp, end = 10.dp, top = 0.dp, bottom = 0.dp),
-                ) {
-                    Text(
-                        when (selectedFeed) {
-                            TimelineFeed.Home -> stringResource(R.string.navigation_home)
-                            TimelineFeed.Local -> stringResource(R.string.timeline_feed_local)
-                            TimelineFeed.Federated -> stringResource(R.string.timeline_feed_federated)
-                        },
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 18.sp,
-                            lineHeight = 20.sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                            lineHeightStyle = LineHeightStyle(
-                                alignment = LineHeightStyle.Alignment.Center,
-                                trim = LineHeightStyle.Trim.Both,
-                            ),
-                        ),
-                        maxLines = 1,
-                    )
-                    Icon(
-                        Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.timeline_switch_feed),
-                        modifier = Modifier.size(20.dp).graphicsLayer {
-                            rotationZ = chevronRotation
-                        },
-                    )
-                }
-                AppDropdownMenu(expanded = feedMenuOpen, onDismissRequest = { feedMenuOpen = false }) {
-                    TimelineFeed.entries.forEach { feed ->
-                        AppDropdownMenuItem(
-                            label = when (feed) {
-                                TimelineFeed.Home -> stringResource(R.string.navigation_home)
-                                TimelineFeed.Local -> stringResource(R.string.timeline_feed_local)
-                                TimelineFeed.Federated -> stringResource(R.string.timeline_feed_federated)
-                            },
-                            isSelected = feed == selectedFeed,
-                            onClick = {
-                                feedMenuOpen = false
-                                onFeedSelected(feed)
-                            },
-                        )
-                    }
-                }
-            }
-        },
-        actions = {
-            AppTopBarIconButton(onClick = { accountDialogOpen = true }) {
-                io.github.ponpokoo.mastodonclient.feature.common.ProfileImage(
-                    model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(activeSession),
-                    identity = listOf(activeSession?.sessionId, activeSession?.instanceUrl,
-                        activeSession?.accountId, "timeline-account-switcher"),
-                    retainPreviousImage = true,
-                    contentDescription = stringResource(R.string.account_switch_title),
-                    modifier = Modifier.size(36.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-            AppTopBarIconButton(onClick = onAnnouncements) {
-                BadgedBox(badge = {
-                    if (hasUnreadAnnouncements) Badge(Modifier.testTag("server_announcements_unread"))
-                }) {
-                    Icon(
-                        Icons.Outlined.Campaign,
-                        contentDescription = if (hasUnreadAnnouncements)
-                            stringResource(R.string.timeline_announcements_unread) else stringResource(R.string.timeline_announcements_title),
-                        modifier = Modifier.testTag("server_announcements"),
-                    )
-                }
-            }
-            AppTopBarIconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_root_title)) }
-        },
-    )
-
-    if (accountDialogOpen) {
-        AccountSwitchDialog(
-            title = stringResource(R.string.account_switch_title),
-            sessions = sessions,
-            selectedSessionId = activeSession?.sessionId,
-            onSelected = { sessionId ->
-                accountDialogOpen = false
-                onAccountSelected(sessionId)
-            },
-            onDismiss = { accountDialogOpen = false },
-        )
-    }
-}
-
-@Composable
-@OptIn(ExperimentalMaterial3Api::class)
-private fun AnnouncementsSheet(
-    announcements: List<ServerAnnouncement>,
-    isLoading: Boolean,
-    errorMessage: String?,
-    onRetry: () -> Unit,
-    onDismiss: () -> Unit,
-    onOpenLink: (String) -> Unit,
-    onShown: (Set<String>) -> Unit,
-) {
-    val listState = rememberLazyListState()
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsStateWithLifecycle(
-        minActiveState = Lifecycle.State.CREATED,
-    )
-    LaunchedEffect(listState, isLoading, errorMessage, announcements, lifecycleState) {
-        if (isLoading || errorMessage != null || !lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
-        snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.toSet()
-        }.distinctUntilChanged().collect { onShown(it) }
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            stringResource(R.string.timeline_announcements_title),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        when {
-            isLoading -> Box(
-                modifier = Modifier.fillMaxWidth().height(160.dp),
-                contentAlignment = Alignment.Center,
-            ) { io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator() }
-            errorMessage != null -> Column(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-            }
-            announcements.isEmpty() -> Text(
-                stringResource(R.string.timeline_announcements_empty),
-                modifier = Modifier.padding(20.dp, 20.dp, 20.dp, 48.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            else -> LazyColumn(Modifier.fillMaxWidth(), state = listState) {
-                items(announcements, key = ServerAnnouncement::id) { announcement ->
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-                        StatusContentText(
-                            contentHtml = announcement.contentHtml,
-                            onLinkClick = onOpenLink,
-                        )
-                        val date = announcement.updatedAt ?: announcement.publishedAt
-                        if (date != null) {
-                            Text(
-                                relativeTime(date),
-                                modifier = Modifier.padding(top = 8.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    HorizontalDivider()
-                }
-                item { Spacer(Modifier.height(28.dp)) }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TimelineContent(
-    state: TimelineUiState,
-    padding: PaddingValues,
-    listState: LazyListState,
-    onRefresh: () -> Unit,
-    onRetry: () -> Unit,
-    onLoadMore: () -> Unit,
-    onStatusClick: (String) -> Unit,
-    onAccountClick: (String) -> Unit,
-    onMediaClick: (List<MediaAttachment>, Int) -> Unit,
-    onOpenLink: (String) -> Unit,
-    onReply: (TimelineStatus) -> Unit,
-    onBoost: (TimelineStatus) -> Unit,
-    onQuote: (TimelineStatus, QuoteMode) -> Unit,
-    onFavourite: (TimelineStatus) -> Unit,
-    onBookmark: (TimelineStatus) -> Unit,
-    onReact: (TimelineStatus, String?) -> Unit,
-    onVotePoll: (TimelineStatus, Set<Int>) -> Unit,
-    onMoreClick: (TimelineStatus, Boolean) -> Unit,
-    onUnavailableAction: (String) -> Unit,
-    preferences: AppPreferences,
-    modifier: Modifier = Modifier,
-    onLoadGap: (String) -> Unit = {},
-    drawBehindBottomBar: Boolean = false,
-    topContentPadding: Dp = 0.dp,
-    headerCollapseOffset: () -> Int = { 0 },
-    onTimelineStatusClick: ((TimelineStatus) -> Unit)? = null,
-) {
-    val viewportPadding = if (drawBehindBottomBar) padding.withoutBottomPadding() else padding
-    val contentDensity = LocalDensity.current
-    val rows = remember(state.statuses, state.homeIndex, state.automaticGapCheck) { state.displayRows() }
-    val rowKeys = remember(rows) { rows.map { it.key } }
-    var previousKeys by remember(listState) { mutableStateOf<List<Any>>(emptyList()) }
-    var previousStreamAutoScrollId by remember(listState) { mutableLongStateOf(state.streamAutoScrollId) }
-    // Explicitly preserve the visible post, including index zero. Capture the viewport
-    // at application time, not request time, so scrolling during HTTP is respected.
-    SideEffect {
-        val streamArrivalAtTop = state.streamAutoScrollId > 0L &&
-            state.streamAutoScrollId != previousStreamAutoScrollId
-        previousStreamAutoScrollId = state.streamAutoScrollId
-        if (previousKeys != rowKeys) {
-            val anchor = if ((preferences.keepPositionOnPullRefresh || streamArrivalAtTop) &&
-                state.resumeAnchorId == null &&
-                previousKeys.isNotEmpty() && !listState.isScrollInProgress) {
-                listState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-                    item.key is String && item.key in previousKeys && item.key in rowKeys
-                }?.let { rowKeys.indexOf(it.key) to -it.offset }
-            } else null
-            if (anchor != null && !listState.isScrollInProgress) listState.requestScrollToItem(anchor.first, anchor.second)
-            previousKeys = rowKeys
-        }
-    }
-    LaunchedEffect(listState, rows.size, state.nextMaxId, state.resumeAnchorId, state.isHomeSyncing) {
-        if (state.resumeAnchorId != null) return@LaunchedEffect
-        if (state.isHomeSyncing) return@LaunchedEffect
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
-            .distinctUntilChanged()
-            .collect { lastVisibleIndex ->
-                val remaining = if (state.selectedFeed == TimelineFeed.Home) 5 else 3
-                if (lastVisibleIndex != null && lastVisibleIndex >= rows.lastIndex - remaining) {
-                    onLoadMore()
-                }
-            }
-    }
-    when {
-        state.isInitialLoading -> ListLoadingContent(Modifier.padding(padding))
-        rows.isEmpty() && state.errorMessage != null -> CenteredMessage(padding) {
-            Text(state.errorMessage.resolve(), color = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.height(12.dp))
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-        }
-        rows.isEmpty() -> CenteredMessage(padding) {
-            Text(stringResource(R.string.timeline_home_empty))
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_reload)) }
-        }
-        else -> AppPullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = onRefresh,
-            modifier = modifier.fillMaxSize().padding(viewportPadding),
-            indicatorModifier = Modifier.offset {
-                IntOffset(0, (with(contentDensity) { topContentPadding.roundToPx() } + headerCollapseOffset()).coerceAtLeast(0))
-            },
-        ) {
-            val statusActions = StatusActions(
-                onReply = onReply,
-                onBoost = onBoost,
-                onQuote = onQuote,
-                onFavourite = onFavourite,
-                onBookmark = onBookmark,
-                onReact = onReact,
-                onVotePoll = onVotePoll,
-            )
-            val displayPreferences = preferences.toStatusDisplayPreferences()
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize().testTag("timeline_list"),
-                contentPadding = PaddingValues(top = topContentPadding,
-                    bottom = if (drawBehindBottomBar) padding.calculateBottomPadding() else 0.dp),
-            ) {
-                items(
-                    items = rows,
-                    key = { it.key },
-                    contentType = { if (it is TimelineRow.Gap) "gap" else "post" },
-                ) { row ->
-                    if (row is TimelineRow.Gap) {
-                        TimelineGapRow(
-                            loading = state.loadingGapId == row.gap.beforeId,
-                            unavailable = row.gap.unavailable,
-                            error = state.gapErrors[row.gap.beforeId]?.resolve(),
-                            enabled = !state.isRefreshing && !state.isHomeSyncing && state.loadingGapId == null,
-                            onClick = { onLoadGap(row.gap.beforeId) },
-                        )
-                        HorizontalDivider()
-                        return@items
-                    }
-                    val status = (row as TimelineRow.Post).status
-                    StatusCard(
-                        status = status,
-                        onStatusClick = { id ->
-                            if (id == status.statusId && onTimelineStatusClick != null) onTimelineStatusClick(status)
-                            else onStatusClick(id)
-                        },
-                        onAuthorClick = onAccountClick,
-                        onMediaClick = onMediaClick,
-                        onOpenLink = onOpenLink,
-                        actions = statusActions,
-                        onMoreClick = onMoreClick,
-                        onUnavailableAction = onUnavailableAction,
-                        preferences = displayPreferences,
-                        useTimelineImagePreviews = true,
-                        reactionPickerMotion = EmojiPickerSheetMotion.Standard,
-                    )
-                    HorizontalDivider()
-                }
-                if (state.isLoadingMore) {
-                    item(contentType = "loading_more") {
-                        io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator()
-                    }
-                } else if (state.errorMessage != null) {
-                    item(contentType = "retry") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TextButton(onClick = onRetry) { Text(stringResource(R.string.timeline_retry_pagination)) }
-                        }
-                    }
-                }
-                if (state.isShowingSavedStatuses) {
-                    item(key = "home_cache_notice", contentType = "cache_notice") {
-                        Text(stringResource(R.string.timeline_showing_saved_feed),
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CenteredMessage(
-    padding: PaddingValues,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        content = content,
-    )
 }

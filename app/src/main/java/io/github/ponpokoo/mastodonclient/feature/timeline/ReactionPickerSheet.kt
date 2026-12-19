@@ -11,11 +11,10 @@ internal val LocalReactionEmojiPickerConnection = staticCompositionLocalOf<Emoji
 
 @Composable
 internal fun ReactionPickerSheet(
-    canUndo: Boolean,
     onDismiss: () -> Unit,
     onSelected: (String?) -> Unit,
     motion: EmojiPickerSheetMotion = EmojiPickerSheetMotion.HeaderOnly,
 ) {
     val connection = LocalReactionEmojiPickerConnection.current ?: return
-    EmojiPickerHost(connection, canUndo, onDismiss, onSelected, motion = motion)
+    EmojiPickerHost(connection, onDismiss, onSelected, motion = motion)
 }

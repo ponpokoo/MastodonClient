@@ -655,7 +655,6 @@
     <string name="emoji_history_empty">履歴はまだありません</string>
     <string name="emoji_favourites_empty">お気に入りはまだありません</string>
     <string name="emoji_search_empty">該当する絵文字がありません</string>
-    <string name="emoji_action_cancel_reaction">リアクションを取り消す</string>
     <string name="emoji_category_title">カテゴリ</string>
     <string name="emoji_favourite_active">お気に入り登録済み</string>
     <string name="emoji_add_favourite">お気に入りに追加</string>

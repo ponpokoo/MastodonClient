@@ -15,7 +15,6 @@ internal class EmojiPickerConnection(val sessionKey: String, val createState: ()
 @Composable
 internal fun EmojiPickerHost(
     connection: EmojiPickerConnection,
-    canUndo: Boolean,
     onDismiss: () -> Unit,
     onSelected: (String?) -> Unit,
     title: String = stringResource(R.string.post_reaction),
@@ -29,6 +28,6 @@ internal fun EmojiPickerHost(
             onDispose { controller.close() }
         }
         val data by controller.state.collectAsStateWithLifecycle()
-        EmojiPickerSheet(data, controller.actions, canUndo, onDismiss, onSelected, title, selectionLabel, motion)
+        EmojiPickerSheet(data, controller.actions, onDismiss, onSelected, title, selectionLabel, motion)
     }
 }
