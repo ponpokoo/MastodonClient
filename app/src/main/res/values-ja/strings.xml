@@ -155,8 +155,9 @@
     <string name="welcome_usage_description">使い方のQ＆Aは以下のサイトで確認できます</string>
     <string name="welcome_open_usage">使い方を見る</string>
     <string name="update_notice_title">%1$s の更新内容</string>
-    <string name="update_notice_v43_emoji_picker">絵文字ピッカーで横長のカスタム絵文字を大きく表示するようにしました。また横スワイプでカテゴリを切り替えられるようにしました。</string>
-    <string name="update_notice_v43_follow_feedback">フォロー成功時の通知が通知欄に表示されていたのを変更しました。フォロー・フォロー解除の画面内通知を追加しました。</string>
+    <string name="update_notice_v44_compose_attachments">投稿画面で添付画像をタップして全体を確認できるようにしました。2枚以上あるときはサムネイルを長押ししてドラッグで並べ替えられます。</string>
+    <string name="update_notice_v44_media_player">音声・動画プレイヤーとメディアビューアの操作ボタンやシークバーのデザインを刷新しました。縦画面の動画操作も2段表示で見やすくしました。</string>
+    <string name="update_notice_v44_sheets_and_glass">絵文字ピッカーとお知らせシートの表示を画面端まで広げました。Liquid Glassの描画品質をAndroidのバッテリーセーバーに連動するようにしました。</string>
     <string name="settings_storage_cache_title">画像キャッシュ</string>
     <string name="settings_storage_cache_description">読み込んだ画像の一時データを削除します。アカウント・設定・下書きは保持されます。画像は表示時に再取得します。</string>
     <string name="settings_storage_clearing">削除中…</string>

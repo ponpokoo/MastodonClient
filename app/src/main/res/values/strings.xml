@@ -156,8 +156,9 @@
     <string name="welcome_usage_description">View the usage Q&amp;A on the website below</string>
     <string name="welcome_open_usage">View usage guide</string>
     <string name="update_notice_title">What\'s new in %1$s</string>
-    <string name="update_notice_v43_emoji_picker">Wide custom emoji now appear larger in the emoji picker. You can also swipe left or right to switch categories.</string>
-    <string name="update_notice_v43_follow_feedback">Successful follows no longer appear in the Notifications tab. The app now shows an on-screen confirmation when you follow or unfollow an account.</string>
+    <string name="update_notice_v44_compose_attachments">Tap attached images in the composer to view them in full. When you have two or more images, press and hold a thumbnail to drag and reorder them.</string>
+    <string name="update_notice_v44_media_player">Refreshed the controls and seek bar in the audio and video players and media viewer. Portrait video controls now use a two-row layout for easier scrubbing.</string>
+    <string name="update_notice_v44_sheets_and_glass">Emoji picker and announcements sheets now extend edge to edge. Liquid Glass rendering quality now adapts automatically to Android Battery Saver.</string>
     <string name="settings_storage_cache_title">Image cache</string>
     <string name="settings_storage_cache_description">Deletes temporary cached image data. Accounts, settings, and drafts are kept. Images will be downloaded again when viewed.</string>
     <string name="settings_storage_clearing">Clearing…</string>
