@@ -10,14 +10,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -55,7 +58,7 @@ internal val VideoVolumePopupBackground = Color(0xFF25252D).copy(alpha = 0.96f)
 internal val VideoPlayContainerColor = Color(0xFFB5C9E2)
 internal val VideoPlayContentColor = Color(0xFF203247)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun VideoPlayer(
     url: String?,
@@ -73,7 +76,6 @@ internal fun VideoPlayer(
         else if (playback.videoFrameRendered) failed = false
     }
     val playbackDescription = mediaPlaybackStatus(playback, stringResource(R.string.media_video))
-    val motionScheme = MaterialTheme.motionScheme
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -140,13 +142,17 @@ internal fun VideoPlayer(
         }
         AnimatedVisibility(
             visible = controlsVisible,
-            enter = fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
-            exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
+            enter = fadeIn(animationSpec = MediaViewerControlsFadeInSpec),
+            exit = fadeOut(animationSpec = MediaViewerControlsFadeOutSpec),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 // Keep both the fixed buttons and their upward popups inside camera/cutout insets.
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .navigationBarsPadding()
+                .windowInsetsPadding(
+                    WindowInsets.displayCutout
+                        .union(WindowInsets.systemBarsIgnoringVisibility)
+                        .only(WindowInsetsSides.Horizontal),
+                )
+                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                 .padding(horizontal = if (landscape) 12.dp else 16.dp)
                 .padding(bottom = bottomPadding),
         ) {

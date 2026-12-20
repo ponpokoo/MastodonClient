@@ -12,7 +12,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -71,7 +73,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -95,11 +96,8 @@ internal val MediaViewerScale = SemanticsPropertyKey<Float>("MediaViewerScale")
 internal val MediaViewerOffset = SemanticsPropertyKey<Offset>("MediaViewerOffset")
 internal val MediaViewerDismissOffset = SemanticsPropertyKey<Float>("MediaViewerDismissOffset")
 
-private data class PendingSystemBarsChange(
-    val controller: WindowInsetsAnimationControllerCompat,
-    val visible: Boolean,
-    val uncontrolledTypes: Int,
-)
+internal val MediaViewerControlsFadeInSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
+internal val MediaViewerControlsFadeOutSpec = tween<Float>(durationMillis = 260, easing = FastOutSlowInEasing)
 
 @Stable
 private class ViewerZoomState {
@@ -135,58 +133,117 @@ internal fun MediaViewerContent(
     } }
     val active = remember(window) { AtomicBoolean(true) }
     var controlsVisible by remember { mutableStateOf(true) }
-    var barsPending by remember { mutableStateOf(false) }
-    var barsChange by remember { mutableStateOf<PendingSystemBarsChange?>(null) }
+    var desiredVisible by remember { mutableStateOf(true) }
+    var insetsAlpha by remember { mutableFloatStateOf(1f) }
+    var barsRequestPending by remember { mutableStateOf(false) }
+    var activeInsetsController by remember { mutableStateOf<WindowInsetsAnimationControllerCompat?>(null) }
+    var activeUncontrolledTypes by remember { mutableIntStateOf(0) }
+    var insetsAnimJob by remember { mutableStateOf<Job?>(null) }
     var barsCancellation by remember { mutableStateOf<CancellationSignal?>(null) }
     val barTypes = WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
+    fun animateSystemBars(animController: WindowInsetsAnimationControllerCompat, targetVisible: Boolean) {
+        insetsAnimJob?.cancel()
+        val startAlpha = insetsAlpha
+        val targetAlpha = if (targetVisible) 1f else 0f
+        val spec = if (targetVisible) MediaViewerControlsFadeInSpec else MediaViewerControlsFadeOutSpec
+        insetsAnimJob = scope.launch {
+            if (startAlpha == targetAlpha) {
+                if (animController.isReady) {
+                    animController.setInsetsAndAlpha(animController.shownStateInsets, targetAlpha, 1f)
+                    animController.finish(targetVisible)
+                }
+            } else {
+                animate(
+                    initialValue = startAlpha,
+                    targetValue = targetAlpha,
+                    animationSpec = spec,
+                ) { value, _ ->
+                    insetsAlpha = value
+                    if (animController.isReady) {
+                        val fraction = ((value - startAlpha) / (targetAlpha - startAlpha)).coerceIn(0f, 1f)
+                        animController.setInsetsAndAlpha(animController.shownStateInsets, value, fraction)
+                    }
+                }
+                if (animController.isReady) {
+                    animController.finish(targetVisible)
+                }
+            }
+            if (activeUncontrolledTypes != 0 && window != null) {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                if (targetVisible) controller.show(activeUncontrolledTypes) else controller.hide(activeUncontrolledTypes)
+            }
+        }
+    }
     fun setControlsVisible(visible: Boolean) {
-        if (controlsVisible == visible || barsPending) return
-        if (window == null) { controlsVisible = visible; return }
+        if (desiredVisible == visible) return
+        desiredVisible = visible
+        if (window == null) {
+            controlsVisible = visible
+            insetsAlpha = if (visible) 1f else 0f
+            return
+        }
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (Build.VERSION.SDK_INT < 30) {
             controlsVisible = visible
+            insetsAlpha = if (visible) 1f else 0f
             if (visible) controller.show(barTypes) else controller.hide(barTypes)
             return
         }
-        barsPending = true
-        barsCancellation = CancellationSignal()
-        controller.controlWindowInsetsAnimation(barTypes, 0L, null, barsCancellation,
+        val currentInsetsController = activeInsetsController
+        if (currentInsetsController != null && currentInsetsController.isReady) {
+            controlsVisible = visible
+            animateSystemBars(currentInsetsController, visible)
+            return
+        }
+        if (barsRequestPending) return
+        barsRequestPending = true
+        val cancellation = CancellationSignal()
+        barsCancellation = cancellation
+        controller.controlWindowInsetsAnimation(
+            barTypes,
+            -1L,
+            null,
+            cancellation,
             object : WindowInsetsAnimationControlListenerCompat {
                 override fun onReady(animationController: WindowInsetsAnimationControllerCompat, types: Int) {
-                    if (!active.get()) { animationController.finish(true); return }
-                    controlsVisible = visible
-                    barsChange = PendingSystemBarsChange(animationController, visible, barTypes and types.inv())
+                    barsRequestPending = false
+                    if (!active.get()) {
+                        animationController.finish(true)
+                        return
+                    }
+                    activeInsetsController = animationController
+                    activeUncontrolledTypes = barTypes and types.inv()
+                    val target = desiredVisible
+                    controlsVisible = target
+                    animateSystemBars(animationController, target)
                 }
                 override fun onFinished(animationController: WindowInsetsAnimationControllerCompat) {
-                    barsPending = false
+                    if (activeInsetsController === animationController) activeInsetsController = null
+                    barsRequestPending = false
                     barsCancellation = null
+                    insetsAlpha = if (controlsVisible) 1f else 0f
+                    if (active.get() && desiredVisible != controlsVisible) {
+                        val pending = desiredVisible
+                        desiredVisible = controlsVisible
+                        setControlsVisible(pending)
+                    }
                 }
                 override fun onCancelled(animationController: WindowInsetsAnimationControllerCompat?) {
-                    barsPending = false
+                    insetsAnimJob?.cancel()
+                    if (activeInsetsController === animationController) activeInsetsController = null
+                    barsRequestPending = false
                     barsCancellation = null
-                    barsChange = null
                     if (!active.get()) return
-                    controlsVisible = visible
-                    if (visible) controller.show(barTypes) else controller.hide(barTypes)
+                    controlsVisible = desiredVisible
+                    insetsAlpha = if (desiredVisible) 1f else 0f
+                    if (desiredVisible) controller.show(barTypes) else controller.hide(barTypes)
                 }
             },
         )
     }
     LaunchedEffect(pager.currentPage) {
         if (media[pager.currentPage].type in setOf("video", "gifv")) {
-            // Reset on page entry, not when a hide/show system-bar request finishes.
-            snapshotFlow { barsPending }.first { !it }
             setControlsVisible(true)
-        }
-    }
-    SideEffect {
-        barsChange?.let { change ->
-            change.controller.finish(change.visible)
-            if (change.uncontrolledTypes != 0 && window != null) {
-                val controller = WindowCompat.getInsetsController(window, window.decorView)
-                if (change.visible) controller.show(change.uncontrolledTypes) else controller.hide(change.uncontrolledTypes)
-            }
-            barsChange = null
         }
     }
     DisposableEffect(window) {
@@ -196,7 +253,10 @@ internal fun MediaViewerContent(
         } }
         onDispose {
             active.set(false)
+            insetsAnimJob?.cancel()
             barsCancellation?.cancel()
+            activeInsetsController?.takeIf { it.isReady }?.finish(true)
+            activeInsetsController = null
             window?.let {
                 WindowCompat.getInsetsController(it, it.decorView).apply {
                     show(barTypes)
@@ -322,12 +382,12 @@ internal fun MediaViewerContent(
                 "video", "gifv" -> VideoPlayer(item.url, loop = item.type == "gifv",
                     active = page == pager.currentPage && motion.phase != MediaPhase.Closing,
                     controlsVisible = controlsVisible && page == pager.currentPage && interactive,
-                    onTap = { setControlsVisible(!controlsVisible) },
+                    onTap = { setControlsVisible(!desiredVisible) },
                     fallbackPainter = motion.fallbackPainter(item), previewUrl = item.previewUrl)
                 else -> ZoomableImage(item.url ?: item.previewUrl.orEmpty(), item.previewUrl, item.description,
                     item.cacheRevision, item.isAccountAvatar, zoomStates[page], enabled = interactive, fallbackPainter = motion.fallbackPainter(item),
                     onDisplayed = { painter -> motion.reportImageReady(item.id, painter) },
-                    onTap = { setControlsVisible(!controlsVisible) })
+                    onTap = { setControlsVisible(!desiredVisible) })
             }
         }
         if (overviewVisible) {
@@ -340,11 +400,10 @@ internal fun MediaViewerContent(
                 }
             }
         }
-        val motionScheme = MaterialTheme.motionScheme
         AnimatedVisibility(
             visible = controlsVisible || overviewVisible,
-            enter = fadeIn(animationSpec = motionScheme.fastEffectsSpec()),
-            exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()),
+            enter = fadeIn(animationSpec = MediaViewerControlsFadeInSpec),
+            exit = fadeOut(animationSpec = MediaViewerControlsFadeOutSpec),
             modifier = Modifier.fillMaxSize().mediaOverlay(2f) { motion.active },
         ) {
             Box(Modifier.fillMaxSize()) {
@@ -359,8 +418,12 @@ internal fun MediaViewerContent(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                        .statusBarsPadding()
+                        .windowInsetsPadding(
+                            WindowInsets.displayCutout
+                                .union(WindowInsets.systemBarsIgnoringVisibility)
+                                .only(WindowInsetsSides.Horizontal),
+                        )
+                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -429,9 +492,13 @@ internal fun MediaViewerContent(
                     Surface(
                         modifier = (
                             if (itemIsPlayback(media[pager.currentPage])) {
-                                Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 18.dp)
+                                Modifier.align(Alignment.TopCenter)
+                                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                                    .padding(top = 18.dp)
                             } else {
-                                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
+                                Modifier.align(Alignment.BottomCenter)
+                                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                                    .padding(bottom = 24.dp)
                             }
                         ).graphicsLayer { alpha = controlsAlpha },
                         shape = CircleShape,

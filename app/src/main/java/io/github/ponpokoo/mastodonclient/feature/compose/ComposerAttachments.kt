@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -81,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.DraftAttachment
 import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
@@ -93,6 +97,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+internal fun DraftAttachment.isVideoAttachment(): Boolean =
+    mimeType.startsWith("video/") || serverType in setOf("video", "gifv")
 
 internal fun DraftAttachment.isPreviewableImage(): Boolean =
     mimeType.startsWith("image/") && serverType !in setOf("video", "audio")
@@ -488,6 +495,7 @@ private fun ComposerAttachmentTile(
     val context = LocalContext.current
     val density = LocalDensity.current
     val bytes = remember(attachment.uri) { attachment.uri.toUri().path?.let(::File)?.length() ?: 0L }
+    val isVideo = attachment.isVideoAttachment()
     val isPreviewableImage = attachment.isPreviewableImage()
     val previewMedia = remember(attachment.uri, attachment.description, isPreviewableImage) {
         if (isPreviewableImage) attachment.toPreviewMediaAttachment() else null
@@ -629,15 +637,67 @@ private fun ComposerAttachmentTile(
                                 }
                             }
                         }
-                    AsyncImage(
-                        model = attachment.uri,
-                        contentDescription = attachment.description.ifBlank { stringResource(R.string.compose_attachment_media) },
-                        modifier = thumbModifier,
-                        contentScale = ContentScale.Crop,
-                        onSuccess = { result ->
-                            if (previewMedia != null) mediaSourceGroup.displayed(previewMedia, result.painter)
-                        },
-                    )
+                    var videoThumbnailLoaded by remember(attachment.uri) { mutableStateOf(false) }
+                    var videoThumbnailFailed by remember(attachment.uri) { mutableStateOf(false) }
+                    val imageModel = remember(context, attachment.uri, isVideo) {
+                        if (isVideo) {
+                            ImageRequest.Builder(context)
+                                .data(attachment.uri)
+                                .localVideoFrame()
+                                .build()
+                        } else {
+                            attachment.uri
+                        }
+                    }
+                    Box(
+                        modifier = thumbModifier.background(MaterialTheme.colorScheme.surfaceContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AsyncImage(
+                            model = imageModel,
+                            contentDescription = attachment.description.ifBlank {
+                                stringResource(if (isVideo) R.string.media_video else R.string.compose_attachment_media)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                            onSuccess = { result ->
+                                videoThumbnailLoaded = true
+                                videoThumbnailFailed = false
+                                if (previewMedia != null) mediaSourceGroup.displayed(previewMedia, result.painter)
+                            },
+                            onError = {
+                                if (isVideo) {
+                                    videoThumbnailLoaded = false
+                                    videoThumbnailFailed = true
+                                }
+                            },
+                        )
+                        if (isVideo && videoThumbnailFailed) {
+                            Icon(
+                                Icons.Rounded.Videocam,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("compose_attachment_video_fallback_$index"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else if (isVideo && videoThumbnailLoaded) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                                    .testTag("compose_attachment_video_badge_$index"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                    tint = Color.White,
+                                )
+                            }
+                        }
+                    }
                 }
                 IconButton(
                     onClick = onRemove,

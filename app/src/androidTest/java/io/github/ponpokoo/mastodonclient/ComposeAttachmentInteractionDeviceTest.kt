@@ -1,8 +1,13 @@
 package io.github.ponpokoo.mastodonclient
 
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +20,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.viewModelScope
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
 import io.github.ponpokoo.mastodonclient.domain.model.ComposerConfiguration
@@ -28,6 +34,7 @@ import io.github.ponpokoo.mastodonclient.domain.repository.DraftMediaRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
 import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostScreen
 import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostViewModel
+import java.io.File
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -183,8 +190,89 @@ class ComposeAttachmentInteractionDeviceTest {
             rule.onNodeWithTag("compose_attachment_thumb_0").performScrollTo().performClick()
             rule.waitForIdle()
             rule.onNodeWithTag("media_viewer").assertDoesNotExist()
+            rule.waitUntil(5_000) {
+                rule.onAllNodes(hasTestTag("compose_attachment_video_fallback_0")).fetchSemanticsNodes().isNotEmpty()
+            }
         } finally {
             rule.runOnIdle { model.viewModelScope.cancel() }
+        }
+    }
+
+    @Test fun localExtensionlessVideoRendersThumbnailFrame() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "compose-video-fixture-${System.nanoTime()}")
+        encodeTinyMp4(file)
+        lateinit var model: ComposePostViewModel
+        rule.runOnIdle {
+            model = createModel(listOf(DraftAttachment(file.toURI().toString(), "clip.mp4", "video/mp4")))
+        }
+        try {
+            rule.setContent { MaterialTheme { ComposePostScreen(model, onClose = {}, onPosted = {}) } }
+            rule.waitUntil(5_000) { !model.uiState.value.isLoading && model.uiState.value.attachments.size == 1 }
+            rule.onNodeWithTag("compose_attachment_thumb_0").performScrollTo().assertIsDisplayed()
+            rule.waitUntil(5_000) {
+                rule.onAllNodes(hasTestTag("compose_attachment_video_badge_0")).fetchSemanticsNodes().isNotEmpty()
+            }
+            rule.waitForIdle()
+            rule.onNodeWithTag("compose_attachment_video_fallback_0").assertDoesNotExist()
+        } finally {
+            rule.runOnIdle { model.viewModelScope.cancel() }
+            file.delete()
+        }
+    }
+
+    private fun encodeTinyMp4(file: File) {
+        val codec = MediaCodec.createEncoderByType("video/avc")
+        val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var started = false
+        try {
+            val format = MediaFormat.createVideoFormat("video/avc", 64, 64).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+                setInteger(MediaFormat.KEY_BIT_RATE, 64_000)
+                setInteger(MediaFormat.KEY_FRAME_RATE, 30)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            }
+            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            var frame = 0
+            var track = -1
+            var done = false
+            val info = MediaCodec.BufferInfo()
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!done && System.currentTimeMillis() < deadline) {
+                if (frame <= 15) {
+                    val input = codec.dequeueInputBuffer(10_000)
+                    if (input >= 0) {
+                        val end = frame == 15
+                        if (!end) codec.getInputBuffer(input)!!.put(ByteArray(64 * 64 * 3 / 2) { 128.toByte() })
+                        codec.queueInputBuffer(
+                            input,
+                            0,
+                            if (end) 0 else 64 * 64 * 3 / 2,
+                            frame * 1_000_000L / 30,
+                            if (end) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0,
+                        )
+                        frame++
+                    }
+                }
+                val output = codec.dequeueOutputBuffer(info, 10_000)
+                if (output == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    track = muxer.addTrack(codec.outputFormat)
+                    muxer.start()
+                    started = true
+                } else if (output >= 0) {
+                    if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                        muxer.writeSampleData(track, codec.getOutputBuffer(output)!!, info)
+                    }
+                    done = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    codec.releaseOutputBuffer(output, false)
+                }
+            }
+            check(done) { "Video fixture encoding timed out" }
+        } finally {
+            codec.release()
+            if (started) muxer.stop()
+            muxer.release()
         }
     }
 }
