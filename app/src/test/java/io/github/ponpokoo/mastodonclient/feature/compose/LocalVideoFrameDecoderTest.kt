@@ -39,6 +39,20 @@ class LocalVideoFrameDecoderTest {
     }
 
     @Test
+    fun computeVideoThumbnailSizeFitsWithinBounds() {
+        assertEquals(
+            VideoThumbnailSize(width = 400, height = 225, sampled = true),
+            computeVideoThumbnailSize(
+                srcWidth = 1920,
+                srcHeight = 1080,
+                dstWidth = 400,
+                dstHeight = 300,
+                fill = false,
+            ),
+        )
+    }
+
+    @Test
     fun computeVideoThumbnailSizeRejectsInvalidDimensions() {
         assertNull(computeVideoThumbnailSize(0, 1080, 400, 300, fill = true))
         assertNull(computeVideoThumbnailSize(1920, -1, 400, 300, fill = true))
