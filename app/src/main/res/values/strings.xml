@@ -1040,4 +1040,26 @@
     <string name="post_translation_unavailable">This post could not be translated into the selected language.</string>
     <string name="post_translation_rate_limited">Too many translation requests. Try again later.</string>
     <string name="post_translation_failed">Could not translate this post. Try again.</string>
+    <string name="widget_name">List</string>
+    <string name="widget_description">Scroll recent posts from a Mastodon list.</string>
+    <string name="widget_composer_description">Open the post editor. Widen for drafts and notifications.</string>
+    <string name="widget_sign_in_to_post">Sign in to post</string>
+    <string name="widget_choose_list">Choose a list</string>
+    <string name="widget_setup_hint">Choose an account and list to show recent public posts.</string>
+    <string name="widget_demo_title">Photo walk</string>
+    <string name="widget_demo_time" translatable="false">12:30</string>
+    <string name="widget_demo_time_second" translatable="false">12:15</string>
+    <string name="widget_demo_preview_author">Street photos</string>
+    <string name="widget_demo_preview_body">After the rain, the sky reflected beautifully on the path along the river.</string>
+    <string name="widget_demo_preview_author_second">Nemu</string>
+    <string name="widget_demo_preview_body_second">My favorite seat at the old café by the station is the one by the window.</string>
+    <string name="widget_sign_in">Sign in to Nagisa to choose a Mastodon list.</string>
+    <string name="widget_no_lists">This account has no lists.</string>
+    <string name="widget_loading">Loading posts…</string>
+    <string name="widget_refreshing">Refreshing…</string>
+    <string name="widget_empty">No public posts to show.</string>
+    <string name="widget_load_failed">Couldn’t load. Try again.</string>
+    <string name="widget_refresh_failed">Refresh failed</string>
+    <string name="widget_refresh">Refresh posts</string>
+    <string name="widget_settings">Widget settings</string>
 </resources>

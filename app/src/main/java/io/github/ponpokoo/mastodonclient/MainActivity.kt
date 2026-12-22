@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun acceptIncomingIntent(intent: Intent?) {
-        if (BuildConfig.DEBUG) WidgetOpenRequest.parse(intent)?.let {
+        WidgetOpenRequest.parse(intent)?.let {
             widgetOpenRequest = it
         }
         NotificationOpenIntent.parse(intent)?.let {

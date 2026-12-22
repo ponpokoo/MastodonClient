@@ -2,9 +2,13 @@ package io.github.ponpokoo.mastodonclient.widget
 
 import android.content.Context
 import androidx.startup.Initializer
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -24,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
+import java.util.concurrent.TimeUnit
 
 internal object ListWidgetRuntime {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -43,8 +48,12 @@ class ListWidgetInitializer : Initializer<Unit> {
                 for (id in ListWidgetProvider.widgetIds(context)) {
                     val state = ListWidgetStorage.read(context, id) ?: continue
                     val source = state.source ?: continue
-                    if (source.sessionId in ids) continue
+                    if (source.sessionId in ids) {
+                        ListWidgetRefreshWorker.schedulePeriodic(context, id, replace = false)
+                        continue
+                    }
                     if (ListWidgetStorage.removeIfCurrent(context, id, state.generation)) {
+                        ListWidgetRefreshWorker.cancel(context, id)
                         ListWidgetProvider.render(context, id)
                     }
                 }
@@ -69,6 +78,7 @@ class ListWidgetRefreshWorker(context: Context, parameters: WorkerParameters) : 
         val session = auth.getSessions().firstOrNull { it.sessionId == source.sessionId }
         if (session == null) {
             if (ListWidgetStorage.removeIfCurrent(context, id, snapshot.generation)) {
+                cancel(context, id)
                 ListWidgetProvider.render(context, id)
             }
             return@withContext Result.success()
@@ -87,13 +97,18 @@ class ListWidgetRefreshWorker(context: Context, parameters: WorkerParameters) : 
                 base.copy(loadState = ListWidgetLoadState.Failed)
             }
         }
+        if (previews != null) {
+            prefetchWidgetAvatars(context, previews.map(ListWidgetPost::avatarUrl))
+        }
         ListWidgetProvider.render(context, id)
         Result.success()
     }
 
     companion object {
         private const val KEY_ID = "list_widget_id"
+        private const val PERIODIC_INTERVAL_HOURS = 1L
         private fun name(id: Int) = "list-widget-$id"
+        private fun periodicName(id: Int) = "list-widget-periodic-$id"
 
         internal fun enqueue(context: Context, id: Int) {
             val work = OneTimeWorkRequestBuilder<ListWidgetRefreshWorker>()
@@ -101,8 +116,23 @@ class ListWidgetRefreshWorker(context: Context, parameters: WorkerParameters) : 
             WorkManager.getInstance(context).enqueueUniqueWork(name(id), ExistingWorkPolicy.REPLACE, work)
         }
 
+        internal fun schedulePeriodic(context: Context, id: Int, replace: Boolean) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val work = PeriodicWorkRequestBuilder<ListWidgetRefreshWorker>(PERIODIC_INTERVAL_HOURS, TimeUnit.HOURS)
+                .setInitialDelay(PERIODIC_INTERVAL_HOURS, TimeUnit.HOURS)
+                .setConstraints(constraints)
+                .setInputData(workDataOf(KEY_ID to id))
+                .build()
+            val policy = if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(periodicName(id), policy, work)
+        }
+
         internal fun cancel(context: Context, id: Int) {
-            WorkManager.getInstance(context).cancelUniqueWork(name(id))
+            val manager = WorkManager.getInstance(context)
+            manager.cancelUniqueWork(name(id))
+            manager.cancelUniqueWork(periodicName(id))
         }
     }
 }

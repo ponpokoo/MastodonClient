@@ -1000,4 +1000,24 @@
     <string name="post_translation_unavailable">この投稿を選択中の言語に翻訳できませんでした。</string>
     <string name="post_translation_rate_limited">翻訳リクエストが多すぎます。しばらくしてからお試しください。</string>
     <string name="post_translation_failed">投稿を翻訳できませんでした。もう一度お試しください。</string>
+    <string name="widget_name">リスト</string>
+    <string name="widget_description">Mastodonのリストから最近の投稿を一覧で表示します。</string>
+    <string name="widget_composer_description">投稿画面を開きます。横に広げると下書きや通知にもすぐアクセスできます。</string>
+    <string name="widget_sign_in_to_post">ログインして投稿</string>
+    <string name="widget_choose_list">リストを選ぶ</string>
+    <string name="widget_setup_hint">アカウントとリストを選ぶと、最近の公開投稿を一覧で表示します。</string>
+    <string name="widget_demo_title">写真散歩</string>
+    <string name="widget_demo_preview_author">まちかど写真</string>
+    <string name="widget_demo_preview_body">雨上がり、川沿いの道で空がきれいに映っていた。</string>
+    <string name="widget_demo_preview_author_second">ねむ</string>
+    <string name="widget_demo_preview_body_second">駅前の古い喫茶店、窓辺の席が好き。</string>
+    <string name="widget_sign_in">Mastodonのリストを選ぶには、Nagisaでログインしてください。</string>
+    <string name="widget_no_lists">このアカウントにはリストがありません。</string>
+    <string name="widget_loading">投稿を読み込み中…</string>
+    <string name="widget_refreshing">更新中…</string>
+    <string name="widget_empty">表示できる公開投稿がありません。</string>
+    <string name="widget_load_failed">読み込めませんでした。もう一度お試しください。</string>
+    <string name="widget_refresh_failed">更新失敗</string>
+    <string name="widget_refresh">投稿を更新</string>
+    <string name="widget_settings">ウィジェット設定</string>
 </resources>

@@ -454,15 +454,22 @@ fun AppNavigation(
             val pendingNotification = readyNotificationNavigation?.takeIf {
                 it.source == notificationOpenRequest && it.backStackEntryId == backStackEntry.id
             }
+            val pendingWidgetNotifications = readyWidgetNavigation?.takeIf { (req, entryId) ->
+                req is WidgetOpenRequest.Notifications && req == widgetOpenRequest && entryId == backStackEntry.id
+            }
+            val activeNotificationOpen = pendingNotification?.target
+                ?: pendingWidgetNotifications?.let { (req, _) -> NotificationOpenRequest(req.sessionId, "") }
             val mainViewModel: MainSessionViewModel = viewModel(factory = mainSessionFactory)
             LaunchedEffect(readyWidgetNavigation, widgetOpenRequest) {
                 val (request, entryId) = readyWidgetNavigation ?: return@LaunchedEffect
                 if (request != widgetOpenRequest || entryId != backStackEntry.id) return@LaunchedEffect
+                if (request is WidgetOpenRequest.Notifications) return@LaunchedEffect
                 val opened = mainViewModel.switchAccountAndWait(request.sessionId)
                 readyWidgetNavigation = null
                 onWidgetOpenHandled(request)
-                if (opened && navController.currentBackStackEntry?.id == backStackEntry.id) {
-                    navController.navigate(request.route) { launchSingleTop = true }
+                val targetRoute = request.route
+                if (opened && targetRoute != null && navController.currentBackStackEntry?.id == backStackEntry.id) {
+                    navController.navigate(targetRoute) { launchSingleTop = true }
                 }
             }
             TimelineDestination(
@@ -470,13 +477,23 @@ fun AppNavigation(
                 timelineRepository, authRepository, profileImages, accountAvatars, preferences, resources,
                 currentBackStackEntry = currentBackStackEntry,
                 tabBackEnabled = currentBackStackEntry?.id == backStackEntry.id && !mediaMotion.active,
-                notificationOpenRequest = pendingNotification?.target,
-                preparingNotificationOpen = notificationOpenRequest != null && pendingNotification == null,
+                notificationOpenRequest = activeNotificationOpen,
+                preparingNotificationOpen = (notificationOpenRequest != null && pendingNotification == null) ||
+                    (widgetOpenRequest is WidgetOpenRequest.Notifications && pendingWidgetNotifications == null),
                 onNotificationOpenHandled = { handled ->
                     val pending = readyNotificationNavigation
+                    val widgetPending = readyWidgetNavigation
                     if (pending?.target == handled && pending.backStackEntryId == backStackEntry.id) {
                         readyNotificationNavigation = null
                         onNotificationOpenHandled(pending.source)
+                    } else if (
+                        widgetPending != null &&
+                        widgetPending.first is WidgetOpenRequest.Notifications &&
+                        widgetPending.second == backStackEntry.id &&
+                        handled == NotificationOpenRequest(widgetPending.first.sessionId, "")
+                    ) {
+                        readyWidgetNavigation = null
+                        onWidgetOpenHandled(widgetPending.first)
                     }
                 },
                 setDetailSeed = { detailSeed = it },

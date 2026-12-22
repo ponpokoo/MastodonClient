@@ -6,39 +6,5 @@
             android:configChanges="uiMode"
             android:exported="false" />
         <activity android:name=".feature.common.LinkHitDiagnosticsActivity" android:exported="true" />
-        <activity
-            android:name=".widget.ListWidgetConfigureActivity"
-            android:exported="true"
-            android:label="@string/widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-        <receiver
-            android:name=".widget.ListWidgetProvider"
-            android:exported="false"
-            android:label="@string/widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/list_widget_info" />
-        </receiver>
-        <receiver
-            android:name=".widget.ComposerWidgetProvider"
-            android:exported="false"
-            android:label="@string/compose_new_post">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/composer_widget_info" />
-        </receiver>
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="${applicationId}.androidx-startup"
-            android:exported="false">
-            <meta-data
-                android:name="io.github.ponpokoo.mastodonclient.widget.ListWidgetInitializer"
-                android:value="androidx.startup" />
-        </provider>
     </application>
 </manifest>

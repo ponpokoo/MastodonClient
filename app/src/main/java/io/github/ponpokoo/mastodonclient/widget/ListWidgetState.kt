@@ -7,13 +7,25 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileNotFoundException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
+
+internal const val LIST_WIDGET_MAX_POSTS = 20
 
 @Serializable
 internal data class ListWidgetSource(val sessionId: String, val listId: String)
 
 @Serializable
-internal data class ListWidgetPost(val id: String, val author: String, val excerpt: String, val createdAt: String)
+internal data class ListWidgetPost(
+    val id: String,
+    val author: String,
+    val excerpt: String,
+    val createdAt: String,
+    val avatarUrl: String = "",
+)
 
 @Serializable
 internal data class ListWidgetState(
@@ -21,17 +33,10 @@ internal data class ListWidgetState(
     val source: ListWidgetSource?,
     val generation: String = UUID.randomUUID().toString(),
     val posts: List<ListWidgetPost> = emptyList(),
-    val selectedIndex: Int = 0,
     val loadState: ListWidgetLoadState = ListWidgetLoadState.Loading,
 ) {
-    val selected: ListWidgetPost? get() = posts.getOrNull(selectedIndex)
-
-    fun next(): ListWidgetState =
-        if (posts.size <= 1) this else copy(selectedIndex = (selectedIndex + 1) % posts.size)
-
     fun refreshed(latest: List<ListWidgetPost>): ListWidgetState = copy(
         posts = latest,
-        selectedIndex = latest.indexOfFirst { it.id == selected?.id }.coerceAtLeast(0),
         loadState = ListWidgetLoadState.Loaded,
     )
 }
@@ -57,10 +62,30 @@ internal fun widgetPreviews(
             author = status.author.displayName.ifBlank { status.author.accountName }.take(80),
             excerpt = excerpt.take(320),
             createdAt = status.createdAt,
+            avatarUrl = status.author.avatarUrl,
         )
     }
-    .take(3)
+    .take(LIST_WIDGET_MAX_POSTS)
     .toList()
+
+private val TIME_ONLY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+private val MONTH_DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("M/d", Locale.ROOT)
+private val YEAR_MONTH_DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy/M/d", Locale.ROOT)
+
+internal fun formatWidgetPostTime(
+    createdAt: String,
+    now: Instant = Instant.now(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): String {
+    val instant = runCatching { Instant.parse(createdAt) }.getOrNull() ?: return ""
+    val postDateTime = instant.atZone(zoneId)
+    val nowDateTime = now.atZone(zoneId)
+    return when {
+        postDateTime.toLocalDate() == nowDateTime.toLocalDate() -> postDateTime.format(TIME_ONLY_FORMAT)
+        postDateTime.year == nowDateTime.year -> postDateTime.format(MONTH_DAY_FORMAT)
+        else -> postDateTime.format(YEAR_MONTH_DAY_FORMAT)
+    }
+}
 
 /** One atomic, non-backed-up snapshot per widget. All access runs off the main thread. */
 internal object ListWidgetStorage {

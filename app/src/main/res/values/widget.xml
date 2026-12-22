@@ -1,0 +1,15 @@
+<resources>
+    <dimen name="widget_radius">22dp</dimen>
+    <dimen name="widget_inner_radius">14dp</dimen>
+    <color name="widget_background">#F0F0F8</color>
+    <color name="widget_panel">#FCFCFF</color>
+    <color name="widget_ink">#20212C</color>
+    <color name="widget_muted">#606173</color>
+    <color name="widget_accent">#6364FF</color>
+    <color name="widget_accent_surface">#E5E4FF</color>
+    <color name="widget_on_accent_surface">#343467</color>
+    <color name="widget_divider">#E0E1EB</color>
+    <color name="widget_avatar_bg">#E8E8F2</color>
+    <color name="widget_ripple">#1F20212C</color>
+    <color name="widget_error">#BA1A1A</color>
+</resources>

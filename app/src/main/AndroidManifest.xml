@@ -37,6 +37,9 @@
             <meta-data
                 android:name="androidx.work.WorkManagerInitializer"
                 tools:node="remove" />
+            <meta-data
+                android:name="io.github.ponpokoo.mastodonclient.widget.ListWidgetInitializer"
+                android:value="androidx.startup" />
         </provider>
         <activity
             android:name=".MainActivity"
@@ -78,6 +81,40 @@
                 <data android:mimeType="audio/*" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".widget.ListWidgetConfigureActivity"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".widget.ListWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/list_widget_info" />
+        </receiver>
+        <service
+            android:name=".widget.ListWidgetRemoteViewsService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <receiver
+            android:name=".widget.ComposerWidgetProvider"
+            android:exported="false"
+            android:label="@string/compose_new_post">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/composer_widget_info" />
+        </receiver>
         <service
             android:name=".notification.NagisaMessagingService"
             android:exported="false">

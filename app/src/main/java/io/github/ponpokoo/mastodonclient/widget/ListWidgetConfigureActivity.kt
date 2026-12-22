@@ -3,7 +3,6 @@ package io.github.ponpokoo.mastodonclient.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Check
@@ -31,18 +32,15 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,7 +64,6 @@ import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
 import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
 import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
-import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarBackButton
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
 import io.github.ponpokoo.mastodonclient.feature.common.ScreenViewModelFactory
@@ -80,7 +77,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
 
 class ListWidgetConfigureActivity : ComponentActivity() {
     private var widgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -108,89 +104,19 @@ class ListWidgetConfigureActivity : ComponentActivity() {
         }
         widgetId = id
         enableEdgeToEdge()
-        val samplePostId = intent.getStringExtra(EXTRA_SAMPLE_POST)
         setContent {
             val preferences by remember { UserPreferencesStore(applicationContext).preferences }
                 .collectAsStateWithLifecycle(initialValue = AppPreferences())
             MastodonClientTheme(themeMode = preferences.themeMode) {
-                if (samplePostId != null) {
-                    SamplePostScreen(
-                        samplePostId = samplePostId,
-                        onClose = ::finish,
-                    )
-                } else {
-                    val state by model.state.collectAsStateWithLifecycle()
-                    WidgetSetupScreen(
-                        state = state,
-                        onSelectAccount = model::select,
-                        onSelectList = { account, list ->
-                            save(id, ListWidgetState(list.title, ListWidgetSource(account.sessionId, list.id)))
-                        },
-                        onUseSample = { save(id, sample()) },
-                        onClose = ::finish,
-                    )
-                }
-            }
-        }
-    }
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun SamplePostScreen(
-        samplePostId: String,
-        onClose: () -> Unit,
-    ) {
-        val index = SAMPLE_IDS.indexOf(samplePostId)
-        val bodies = resources.getStringArray(R.array.widget_demo_bodies)
-        val authors = resources.getStringArray(R.array.widget_demo_authors)
-        if (index < 0) {
-            LaunchedEffect(Unit) { onClose() }
-            return
-        }
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            stringResource(R.string.widget_demo_title),
-                            style = MainTopBarTitleStyle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                val state by model.state.collectAsStateWithLifecycle()
+                WidgetSetupScreen(
+                    state = state,
+                    onSelectAccount = model::select,
+                    onSelectList = { account, list ->
+                        save(id, ListWidgetState(list.title, ListWidgetSource(account.sessionId, list.id)))
                     },
-                    navigationIcon = { AppTopBarBackButton(onClick = onClose) },
-                    expandedHeight = AppTopBarHeight,
-                    colors = appTopBarColors(scrolled = false),
+                    onClose = ::finish,
                 )
-            },
-        ) { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            authors[index],
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            bodies[index],
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
             }
         }
     }
@@ -201,7 +127,6 @@ class ListWidgetConfigureActivity : ComponentActivity() {
         state: ListWidgetSetupState,
         onSelectAccount: (AccountSession) -> Unit,
         onSelectList: (AccountSession, MastodonList) -> Unit,
-        onUseSample: () -> Unit,
         onClose: () -> Unit,
     ) {
         val listState = rememberLazyListState()
@@ -255,19 +180,12 @@ class ListWidgetConfigureActivity : ComponentActivity() {
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(
+                            Text(
+                                stringResource(R.string.widget_sign_in),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Text(
-                                    stringResource(R.string.widget_sign_in),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                FilledTonalButton(onClick = onUseSample) {
-                                    Text(stringResource(R.string.widget_use_demo))
-                                }
-                            }
+                            )
                         }
                     }
                 } else {
@@ -285,10 +203,6 @@ class ListWidgetConfigureActivity : ComponentActivity() {
                             onSelectAccount = { onSelectAccount(account) },
                             onSelectList = { list -> onSelectList(account, list) },
                         )
-                    }
-
-                    item {
-                        SampleFooterCard(onUseSample = onUseSample)
                     }
                 }
             }
@@ -420,7 +334,10 @@ class ListWidgetConfigureActivity : ComponentActivity() {
                                             .fillMaxWidth()
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                             .clip(MaterialTheme.shapes.small)
-                                            .clickable { onSelectList(list) },
+                                            .selectable(
+                                                selected = selected,
+                                                onClick = { onSelectList(list) },
+                                            ),
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -449,20 +366,19 @@ class ListWidgetConfigureActivity : ComponentActivity() {
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f),
                                             )
-                                            if (selected) {
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(
-                                                    stringResource(R.string.widget_current_selection),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                )
-                                                Spacer(Modifier.width(4.dp))
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
+                                            Spacer(Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier.size(18.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (selected) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -475,56 +391,23 @@ class ListWidgetConfigureActivity : ComponentActivity() {
         }
     }
 
-    @Composable
-    private fun SampleFooterCard(onUseSample: () -> Unit) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                stringResource(R.string.widget_sample_section),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-            OutlinedButton(
-                onClick = onUseSample,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.widget_use_demo))
-            }
-        }
-    }
-
-    private fun sample(): ListWidgetState {
-        val now = Instant.now()
-        val bodies = resources.getStringArray(R.array.widget_demo_bodies)
-        val authors = resources.getStringArray(R.array.widget_demo_authors)
-        val posts = SAMPLE_IDS.mapIndexed { index, id ->
-            ListWidgetPost(id, authors[index], bodies[index], now.minusSeconds(18 * 60L + index * 840L).toString())
-        }
-        return ListWidgetState(getString(R.string.widget_demo_title), source = null).refreshed(posts)
-    }
-
     private fun save(id: Int, state: ListWidgetState) {
         if (saving) return
         saving = true
         lifecycleScope.launch {
             val saved = withContext(Dispatchers.IO) {
                 if (id !in ListWidgetProvider.widgetIds(this@ListWidgetConfigureActivity)) return@withContext false
-                val source = state.source
-                if (source != null && !model.isCurrent(source.sessionId)) return@withContext false
+                val source = state.source ?: return@withContext false
+                if (!model.isCurrent(source.sessionId)) return@withContext false
                 ListWidgetStorage.write(this@ListWidgetConfigureActivity, id, state)
-                if (source != null && !model.isCurrent(source.sessionId)) {
+                if (!model.isCurrent(source.sessionId)) {
                     ListWidgetStorage.removeIfCurrent(this@ListWidgetConfigureActivity, id, state.generation)
                     ListWidgetProvider.render(this@ListWidgetConfigureActivity, id)
                     return@withContext false
                 }
                 ListWidgetProvider.render(this@ListWidgetConfigureActivity, id)
-                if (source != null) ListWidgetRefreshWorker.enqueue(this@ListWidgetConfigureActivity, id)
-                else ListWidgetRefreshWorker.cancel(this@ListWidgetConfigureActivity, id)
+                ListWidgetRefreshWorker.enqueue(this@ListWidgetConfigureActivity, id)
+                ListWidgetRefreshWorker.schedulePeriodic(this@ListWidgetConfigureActivity, id, replace = true)
                 true
             }
             if (saved) setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
@@ -533,21 +416,12 @@ class ListWidgetConfigureActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val EXTRA_SAMPLE_POST = "sample_post"
-        private val SAMPLE_IDS = listOf("river", "coffee", "film")
-
         internal fun intent(context: Context, id: Int): Intent =
             Intent(context, ListWidgetConfigureActivity::class.java).apply {
                 action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 // A tap from Home should return to Home after this short activity finishes.
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
-            }
-
-        internal fun samplePostIntent(context: Context, id: Int, postId: String): Intent =
-            intent(context, id).apply {
-                data = Uri.Builder().scheme("nagisa-widget").authority("sample").appendPath(postId).build()
-                putExtra(EXTRA_SAMPLE_POST, postId)
             }
     }
 }
