@@ -560,6 +560,8 @@ Actionsの実行結果で選択・スキップされた範囲を確認する。A
 
 `assembleDebugAndroidTest`は実機テスト用APKのビルドであり、実機テストの実行ではない。
 実行する場合は端末を接続し、`connectedDebugAndroidTest`で対象を絞るか、必要な操作を手動確認する。
+Windowsの`gradlew.bat`で対象クラスを絞るときは、`-Pandroid.testInstrumentationRunnerArguments.class=`に複数クラスをカンマ区切りで渡さない（未クォートだと0件実行のまま成功扱いになり、クォートしても先頭クラスしか実行されない）。
+1クラスずつクォート付きで実行するか、APKインストール後に`adb shell am instrument`で直接指定する。実行後は`app/build/outputs/androidTest-results/connected/debug/*.xml`で実行件数が0でないことを確認し、テスト再実行のために`--rerun-tasks`は付けない。
 確認結果はPR・コミットの説明に対象・コマンド・結果を簡潔にまとめ、未実行項目を成功扱いにしない。
 リリース・運用・移行の記録が必要な場合も、同じ結果を複数の文書へ転記しない。
 
