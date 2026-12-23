@@ -162,7 +162,7 @@ internal fun ComposerBottomBar(
                 enabled = submitEnabled,
                 shapes = ButtonDefaults.shapes(
                     shape = CircleShape,
-                    pressedShape = RoundedCornerShape(10.dp),
+                    pressedShape = RoundedCornerShape(percent = 34),
                 ),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.heightIn(min = 44.dp).padding(start = 6.dp).testTag("compose_submit"),

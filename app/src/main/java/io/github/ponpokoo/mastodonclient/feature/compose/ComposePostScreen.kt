@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -79,6 +80,7 @@ import io.github.ponpokoo.mastodonclient.core.preferences.ComposerAction
 import io.github.ponpokoo.mastodonclient.domain.model.DraftAttachment
 import io.github.ponpokoo.mastodonclient.feature.common.AccountSwitchDialog
 import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
+import io.github.ponpokoo.mastodonclient.feature.common.LocalComposeOverlayState
 import io.github.ponpokoo.mastodonclient.feature.common.resolve
 import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import io.github.ponpokoo.mastodonclient.feature.emoji.EmojiPickerHost
@@ -87,6 +89,7 @@ import io.github.ponpokoo.mastodonclient.feature.media.rememberMediaSourceGroup
 import io.github.ponpokoo.mastodonclient.feature.media.rememberMediaTransitionState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -97,6 +100,8 @@ fun ComposePostScreen(
     onClose: () -> Unit,
     onPosted: () -> Unit,
     showDraftsInitially: Boolean = false,
+    onCloseByDrag: (() -> Unit)? = null,
+    hostedInOverlay: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isReply = state.replyToId != null
@@ -145,7 +150,8 @@ fun ComposePostScreen(
                     screenHeightPx.toFloat().coerceAtLeast(dismissOffset.value),
                     animationSpec = tween(180),
                 )
-                if (!viewModel.retainInputThen(onClose)) {
+                val closeAction = onCloseByDrag ?: onClose
+                if (!viewModel.retainInputThen(closeAction)) {
                     dismissOffset.animateTo(0f, animationSpec = tween(140))
                 }
             } else {
@@ -164,6 +170,8 @@ fun ComposePostScreen(
     }
     val previewMotion = rememberMediaTransitionState()
     val previewSessionKey = state.selectedSession?.sessionId ?: "compose"
+    val overlayState = if (hostedInOverlay) LocalComposeOverlayState.current else null
+    var initialFocusRequested by remember { mutableStateOf(false) }
     BackHandler(enabled = !previewMotion.active, onBack = ::requestClose)
     LaunchedEffect(state.canClose) {
         if (!state.canClose) {
@@ -171,9 +179,18 @@ fun ComposePostScreen(
             previewMotion.clear()
         }
     }
-    LaunchedEffect(state.posted) { if (state.posted) onPosted() }
-    LaunchedEffect(Unit) {
-        if (!draftSheetOpen) {
+    LaunchedEffect(state.posted) {
+        if (state.posted) {
+            keyboardController?.hide()
+            onPosted()
+        }
+    }
+    LaunchedEffect(overlayState) {
+        if (!draftSheetOpen && !initialFocusRequested) {
+            initialFocusRequested = true
+            if (overlayState != null) {
+                snapshotFlow { overlayState.isReadyForInput }.first { it }
+            }
             focusRequester.requestFocus()
             keyboardController?.show()
         }

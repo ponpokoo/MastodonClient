@@ -131,6 +131,7 @@ fun HomeTimelineScreen(
     onLoggedOut: () -> Unit,
     onStatusClick: (String) -> Unit,
     onCompose: (String?) -> Unit,
+    onComposeFromFab: () -> Unit = { onCompose(null) },
     onQuote: (TimelineStatus, QuoteMode) -> Unit,
     onOpenLink: (String) -> Unit,
     openLinksInApp: Boolean,
@@ -512,7 +513,8 @@ fun HomeTimelineScreen(
             }
         }
     }
-    val navigationHidden = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val navigationHidden = destination == MainDestination.Explore &&
+        WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val navigationGlass = rememberBottomTabBarHazeState(
         mainState.preferences.bottomTabBarStyle,
         navigationHidden,
@@ -796,8 +798,10 @@ fun HomeTimelineScreen(
         }
         DraggableComposeFab(
             store = fabPositionStore,
-            onCompose = { onCompose(null) },
+            onCompose = onComposeFromFab,
             visible = isHomeVisible,
+            initialPosition = mainState.preferences.fabPosition,
+            hasInitialPosition = mainState.preferencesLoaded,
             modifier = Modifier.fillMaxSize().padding(if (isHomeVisible) fabPadding else padding),
         )
         }

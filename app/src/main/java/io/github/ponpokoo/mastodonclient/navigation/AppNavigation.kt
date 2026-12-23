@@ -51,7 +51,9 @@ import io.github.ponpokoo.mastodonclient.domain.model.QuoteMode
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.ComposeOverlayHost
 import io.github.ponpokoo.mastodonclient.feature.common.ScreenViewModelFactory
+import io.github.ponpokoo.mastodonclient.feature.common.rememberComposeOverlayState
 import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsRequest
 import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsUiState
 import io.github.ponpokoo.mastodonclient.feature.common.StatusInteractionsViewModel
@@ -335,6 +337,18 @@ fun AppNavigation(
     }
     val incomingShare by IncomingShareBus.share.collectAsStateWithLifecycle()
     val composerModels = remember { mutableMapOf<String, ComposePostViewModel>() }
+    val composeOverlay = rememberComposeOverlayState()
+    val composeOverlayStoreHolder: ComposeOverlayStoreHolder = viewModel()
+    fun activeComposerModel(): ComposePostViewModel? =
+        composeOverlay.instanceId.takeIf { composeOverlay.active }?.let(composerModels::get)
+            ?: navController.currentBackStackEntry?.id?.let(composerModels::get)
+    LaunchedEffect(readyNotificationNavigation) {
+        if (readyNotificationNavigation != null && composeOverlay.active) {
+            val composer = composeOverlay.instanceId.let(composerModels::get)
+            if (composer == null) composeOverlay.close(byDrag = true)
+            else composer.retainInputThen { composeOverlay.close(byDrag = true) }
+        }
+    }
     var readyWidgetNavigation by remember { mutableStateOf<Pair<WidgetOpenRequest, String>?>(null) }
     LaunchedEffect(widgetOpenRequest, startupRoute) {
         readyWidgetNavigation = null
@@ -348,20 +362,24 @@ fun AppNavigation(
             return@LaunchedEffect
         }
         val prepare: () -> Unit = {
+            if (composeOverlay.active) composeOverlay.close(byDrag = true)
             navController.prepareNotificationTimeline()
             val entryId = navController.currentBackStackEntry?.id
             if (entryId == null) onWidgetOpenHandled(request)
             else readyWidgetNavigation = request to entryId
         }
-        val currentComposer = navController.currentBackStackEntry?.id?.let(composerModels::get)
+        val currentComposer = activeComposerModel()
         if (currentComposer == null) prepare()
         else if (!currentComposer.retainInputThen(prepare)) onWidgetOpenHandled(request)
     }
-    LaunchedEffect(incomingShare, startupRoute, currentBackStackEntry?.destination?.route) {
+    LaunchedEffect(incomingShare, startupRoute, currentBackStackEntry?.destination?.route, composeOverlay.active) {
         val shared = incomingShare ?: return@LaunchedEffect
         if (startupRoute == null || authRepository.restoreSession() == null) return@LaunchedEffect
-        val navigate = { navController.openSharedComposer(shared) }
-        val currentComposer = navController.currentBackStackEntry?.id?.let(composerModels::get)
+        val navigate = {
+            if (composeOverlay.active) composeOverlay.close(byDrag = true)
+            navController.openSharedComposer(shared)
+        }
+        val currentComposer = activeComposerModel()
         if (currentComposer == null) {
             navigate()
         } else if (!currentComposer.retainInputThen(navigate)) {
@@ -434,6 +452,26 @@ fun AppNavigation(
         LocalReactionListOpener provides { statusId, reaction -> interactions?.openReaction(statusId, reaction); Unit },
         LocalReactionEmojiPickerConnection provides interactions?.emojiPickerConnection(),
     ) {
+    ComposeOverlayHost(
+        state = composeOverlay,
+        sessionKey = mediaSessionKey,
+        routeId = currentBackStackEntry?.id,
+        sessionReady = (mediaSnapshot?.generation ?: 0) > 0 || currentBackStackEntry?.destination?.hasRoute<Route.Login>() == true,
+        onClosed = { closedId -> composeOverlayStoreHolder.clear(closedId) },
+        overlayContent = { instanceId ->
+            ComposeOverlayDestination(
+                instanceId = instanceId,
+                overlayState = composeOverlay,
+                storeHolder = composeOverlayStoreHolder,
+                browsing = mainSessionModel?.browsing,
+                timelineRepository = timelineRepository,
+                authRepository = authRepository,
+                preferences = preferences,
+                context = context,
+                composerModels = composerModels,
+            )
+        },
+    ) {
     val initialRoute = startupRoute
     if (initialRoute == null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
@@ -476,7 +514,7 @@ fun AppNavigation(
                 backStackEntry, navController, mainSessionFactory, ::notificationsFactory,
                 timelineRepository, authRepository, profileImages, accountAvatars, preferences, resources,
                 currentBackStackEntry = currentBackStackEntry,
-                tabBackEnabled = currentBackStackEntry?.id == backStackEntry.id && !mediaMotion.active,
+                tabBackEnabled = currentBackStackEntry?.id == backStackEntry.id && !mediaMotion.active && !composeOverlay.active,
                 notificationOpenRequest = activeNotificationOpen,
                 preparingNotificationOpen = (notificationOpenRequest != null && pendingNotification == null) ||
                     (widgetOpenRequest is WidgetOpenRequest.Notifications && pendingWidgetNotifications == null),
@@ -503,6 +541,14 @@ fun AppNavigation(
                 openLinksInApp = openLinksInApp,
                 onOpenLinksInAppChange = { enabled ->
                     scope.launch { preferences.setOpenLinksInApp(enabled) }
+                },
+                onOpenComposeFromFab = {
+                    val session = mediaSessionKey
+                    if (session != null) {
+                        composeOverlay.openFromFab(session, backStackEntry.id)
+                    } else {
+                        navController.navigate(Route.ComposePost())
+                    }
                 },
             )
         }
@@ -598,6 +644,7 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() },
             )
         }
+    }
     }
     }
     accountsState.request?.let { request ->

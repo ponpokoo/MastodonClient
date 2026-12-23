@@ -4,6 +4,8 @@ import android.content.Context
 import android.view.WindowManager
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -12,7 +14,11 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -27,6 +33,8 @@ import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
 import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
 import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
+import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
+import io.github.ponpokoo.mastodonclient.feature.common.ComposeOverlayState
 import io.github.ponpokoo.mastodonclient.feature.common.ScreenViewModelFactory
 import io.github.ponpokoo.mastodonclient.feature.common.StatusActionsViewModel
 import io.github.ponpokoo.mastodonclient.feature.common.StatusInteractionsViewModel
@@ -193,4 +201,82 @@ internal fun ComposePostDestination(
             navController.popBackStack()
         },
     )
+}
+
+internal class ComposeOverlayStoreHolder : ViewModel() {
+    private var currentId: String? = null
+    private var store: ViewModelStore? = null
+
+    fun ownerFor(instanceId: String): ViewModelStoreOwner {
+        if (currentId != instanceId || store == null) {
+            store?.clear()
+            currentId = instanceId
+            store = ViewModelStore()
+        }
+        val activeStore = requireNotNull(store)
+        return object : ViewModelStoreOwner {
+            override val viewModelStore: ViewModelStore = activeStore
+        }
+    }
+
+    fun clear(instanceId: String? = null) {
+        if (instanceId == null || currentId == instanceId) {
+            store?.clear()
+            store = null
+            currentId = null
+        }
+    }
+
+    override fun onCleared() {
+        store?.clear()
+        store = null
+        currentId = null
+    }
+}
+
+@Composable
+internal fun ComposeOverlayDestination(
+    instanceId: String,
+    overlayState: ComposeOverlayState,
+    storeHolder: ComposeOverlayStoreHolder,
+    browsing: BrowsingSession?,
+    timelineRepository: TimelineRepository,
+    authRepository: AuthRepository,
+    preferences: UserPreferencesStore,
+    context: Context,
+    composerModels: MutableMap<String, ComposePostViewModel>,
+) {
+    val storeOwner = remember(storeHolder, instanceId) { storeHolder.ownerFor(instanceId) }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides storeOwner) {
+        val composeViewModel: ComposePostViewModel = viewModel(
+            key = "compose-overlay-$instanceId",
+            factory = ComposePostViewModel.Factory(
+                replyToId = null,
+                editStatusId = null,
+                timelineRepository = timelineRepository,
+                authRepository = authRepository,
+                preferencesStore = preferences,
+                draftMediaRepository = io.github.ponpokoo.mastodonclient.data.repository.DefaultDraftMediaRepository(
+                    io.github.ponpokoo.mastodonclient.data.local.DraftMediaDataSource(context),
+                ),
+                deleteDraftFile = { uri ->
+                    uri.toUri().path?.let { java.io.File(it).delete() }
+                },
+                browsing = browsing,
+            ),
+        )
+        DisposableEffect(instanceId, composeViewModel) {
+            composerModels[instanceId] = composeViewModel
+            onDispose { composerModels.remove(instanceId) }
+        }
+        ComposePostScreen(
+            viewModel = composeViewModel,
+            isEditing = false,
+            showDraftsInitially = false,
+            onClose = { overlayState.close() },
+            onCloseByDrag = { overlayState.close(byDrag = true) },
+            onPosted = { overlayState.close() },
+            hostedInOverlay = true,
+        )
+    }
 }

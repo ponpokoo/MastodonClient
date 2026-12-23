@@ -52,6 +52,7 @@ internal fun TimelineDestination(
     openMedia: (List<MediaAttachment>, Int) -> Unit,
     openLinksInApp: Boolean,
     onOpenLinksInAppChange: (Boolean) -> Unit,
+    onOpenComposeFromFab: () -> Unit = { navController.navigate(Route.ComposePost()) },
 ) {
     val mainViewModel: MainSessionViewModel = viewModel(factory = mainSessionFactory)
     val browsing = mainViewModel.browsing
@@ -99,6 +100,11 @@ internal fun TimelineDestination(
             })
         },
         onCompose = { replyToId -> navController.navigate(Route.ComposePost(replyToId)) },
+        onComposeFromFab = {
+            if (navController.currentBackStackEntry?.id == backStackEntry.id) {
+                onOpenComposeFromFab()
+            }
+        },
         onQuote = openQuote,
         onOpenLink = openLink,
         openLinksInApp = openLinksInApp,
