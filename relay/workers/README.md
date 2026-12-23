@@ -1,5 +1,7 @@
 # Nagisa Relay — Workers＋D1（本運用準備版）
 
+Workers版の開発手順。本番は[ハイブリッド配送](hybrid.md)を使用し、旧保存経路のキュー・再送は回帰確認・差し戻し用に残す。
+
 Mastodon Web Pushを受け、暗号文をFCM HTTP v1のdataメッセージでNagisaへ中継する。
 本文の復号はAndroid側で行う。実行時の外部npm依存、Queues、KV、常駐サーバーは不要。
 

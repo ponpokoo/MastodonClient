@@ -1,6 +1,6 @@
 # Nagisa Relay通信契約（登録v2・本番ハイブリッド配送v1／v2）
 
-Android、Node.jsローカル模擬Relay、Workers版Relayが使用する登録・解除・Push受付・暗号文取得・FCMエンベロープの契約を定義する。
+Android、Node.jsローカル模擬Relay、Workers版Relayが使用する登録・解除・Push受付・暗号文取得・FCMエンベロープの現行契約を定義する。
 Mastodon購読の接続順序と再開・ログアウト処理は[購読管理](push-settings.md)を参照する。
 暗号文の中継と端末側の復号に責務を分ける判断は、
 [ADR 0013：ハイブリッド配送と情報境界](adr/0013-adopt-hybrid-push-delivery.md)を参照する。

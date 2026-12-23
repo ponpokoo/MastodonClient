@@ -74,9 +74,11 @@
 | Workers版Relayを開発・起動する | [Workers版README](../relay/workers/README.md)（本番ハイブリッドと旧保存経路の入口・ビルドを区別する） |
 | 旧v1契約のローカル模擬Relayを起動する | [ローカルv1模擬版](../relay/README.md)（登録v2・実FCM送信は未対応） |
 | Workersを配置・更新・停止・復旧する | [Workers配置・運用・復旧](../relay/workers/setup.md)（旧入口の新規配置と本番ハイブリッド更新を区別する） |
-| 公開条件・監視方針・購読移行を確認する | [本運用の準備・移行記録と運用判定条件](relay-production.md)（準備・移行の経緯と旧経路の手順を含む） |
+| 公開条件・監視方針・購読移行を確認する | [本運用の準備・移行記録と運用判定条件](relay-production.md)（運用判定条件と監視方針を参照。準備・移行手順は旧経路の記録） |
 
 ### 検証手順・記録・設計判断
+
+検証ガイドと環境設定は現在も使う手順。再測定計画と日付付きの文書は当時の条件・結果を、ADRは採用・置換の判断履歴を示す。
 
 | 目的 | 文書 |
 | --- | --- |
@@ -84,6 +86,10 @@
 | エミュレーターで実FCMのハイブリッド配送を試す | [専用Worker・D1・FCM設定とAndroid購読の切替](../relay/workers/hybrid-live-setup.md) |
 | 4KiBの合成Pushで実FCMの大通知経路を試す | [一時登録・通知音のミュート・隔離した同期処理](../relay/workers/hybrid-live-setup.md#合成大通知の実fcm確認) |
 | 規模増加や問題発生時に再検証の条件を選ぶ | [100人を想定した再測定計画](relay-100-user-remeasurement-plan.md)（当初の条件・合格基準を保持した参照資料） |
+| 2026-10-06の本運用準備の測定結果を読む | [2026-10-06 測定](investigations/relay-production-measurement-20261006.md)（本運用開始の合格記録ではない。性能評価は未確定） |
+| 旧方式で100人条件の再測定結果を読む | [2026-10-07 100人再測定](investigations/relay-100-user-measurement-20261007.md)（初回の資源評価を完了。当時の旧構成は公開条件未達と判定し、長時間の合格試験は未実施） |
+| ハイブリッド配送の方式比較を読む | [2026-10-07 調査・比較](investigations/relay-hybrid-delivery-assessment-20261007.md)（実装前の比較記録。採用後の現行方針は採用仕様とADR 0013を参照する） |
+| ハイブリッド方式で100人条件の測定結果を読む | [2026-10-07 ハイブリッド100人測定](investigations/relay-hybrid-100-user-measurement-20261007.md)（専用環境での短時間評価を完了。一般公開判定は保留） |
 | 本番ハイブリッド切替の結果・差し戻し先・旧APKへの影響を確認する | [2026-10-08切替記録](investigations/relay-production-hybrid-cutover-20261008.md)・[直接切替の判断](adr/0015-production-hybrid-cutover.md) |
 | 実FCMの通信量・表示遅延の測定結果を読む | [2026-10-08 小通知5件の測定](investigations/relay-live-fcm-measurement-20261008.md)（匿名結果・時計のずれ・測定範囲） |
 | 責務分担・鍵紐付け・ハイブリッド採用・Android同期の判断を確認する | [ADR一覧](adr/README.md)（Push・Relay関連の判断と置き換え履歴） |

@@ -1,6 +1,6 @@
 # Push通知のAndroid接続・受信・復号・表示
 
-Firebaseのビルド設定からFCMトークン取得、受信Worker、暗号文取得・復号、Android通知表示までをまとめる。
+現行のAndroid受信仕様。Firebaseのビルド設定からFCMトークン取得、受信Worker、暗号文取得・復号、Android通知表示までをまとめる。
 購読の登録・解除・再認証は[購読管理](push-settings.md)、通信形式は[Relay共通契約](relay-protocol.md)、
 Workersの配置は[配置・運用手順](../relay/workers/setup.md)を参照する。
 Firebaseなしでも受信ロジックを呼び出し、固定の暗号文による検証ができる。

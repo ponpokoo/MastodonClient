@@ -6,7 +6,7 @@
 - 実行記録：[100人・各1端末の再測定](investigations/relay-100-user-measurement-20261007.md)。
 - 採用方式：[ハイブリッドRelay](../relay/workers/hybrid.md)、[ADR 0013](adr/0013-adopt-hybrid-push-delivery.md)。テスト・測定の入口は[検証ガイド](../relay/workers/testing.md)。
 - 候補の実行記録：[ハイブリッド・100人条件の測定](investigations/relay-hybrid-100-user-measurement-20261007.md)。
-- 前提：公開後の最大利用者数を100人と見込む。月額0円、開発者1人、Workers＋D1で検証する。
+- 計画当時の前提：公開後の最大利用者数を100人と見込む。月額0円、開発者1人、Workers＋D1で検証する。
 
 目的は、100人分の通知を無料枠で扱えるか、遅延・障害・登録濫用時に安全に停止・復旧できるかを判断すること。
 100人は容量計画の見込みであり、一般公開で人数を強制制限できるという意味ではない。
