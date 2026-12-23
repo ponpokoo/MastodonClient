@@ -3,6 +3,7 @@ package io.github.ponpokoo.mastodonclient.feature.compose
 import io.github.ponpokoo.mastodonclient.R
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.BasicTextField
@@ -11,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +25,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.domain.model.pollCharacterCount
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownChevron
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
+import io.github.ponpokoo.mastodonclient.feature.common.AppMenuDivider
 import io.github.ponpokoo.mastodonclient.feature.status.pollDurationLabel
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -33,6 +37,10 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
     val limits = state.configuration.polls
     val enabled = !state.isLoading && !state.isPosting && !state.isSavingDraft
     var durationMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled) {
+        if (!enabled) durationMenu = false
+    }
+    val durationMenuExpanded = durationMenu && enabled
     val durations = remember(limits) {
         (listOf(300L, 1_800L, 3_600L, 21_600L, 86_400L, 259_200L, 604_800L) +
             listOf(limits.minExpiration, limits.maxExpiration))
@@ -75,28 +83,57 @@ internal fun ComposerPollEditor(state: ComposePostUiState, viewModel: ComposePos
                 Text(stringResource(R.string.compose_poll_add_option))
             }
             Box {
-                FilledTonalButton(
+                Button(
                     onClick = { durationMenu = true },
                     enabled = enabled,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("compose_poll_duration"),
                     shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(14.dp), pressedShape = RoundedCornerShape(10.dp)),
-                    colors = ButtonDefaults.filledTonalButtonColors(
+                    colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (enabled) {
+                            MaterialTheme.colorScheme.outlineVariant
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)
+                        },
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                        focusedElevation = 0.dp,
+                        hoveredElevation = 0.dp,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 ) {
                     Text(stringResource(R.string.compose_poll_duration), Modifier.weight(1f))
-                    Text(pollDurationLabel(state.pollExpiresInSeconds, limits.maxExpiration),
-                        color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        pollDurationLabel(state.pollExpiresInSeconds, limits.maxExpiration),
+                        color = if (enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    )
                     Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Outlined.ExpandMore, null)
+                    AppDropdownChevron(
+                        expanded = durationMenuExpanded,
+                        size = 20.dp,
+                    )
                 }
-                DropdownMenu(expanded = durationMenu && enabled, onDismissRequest = { durationMenu = false }) {
-                    durations.forEach { seconds ->
-                        DropdownMenuItem(text = { Text(pollDurationLabel(seconds, limits.maxExpiration)) }, onClick = {
-                            viewModel.setPollDuration(seconds)
-                            durationMenu = false
-                        })
+                AppDropdownMenu(
+                    expanded = durationMenuExpanded,
+                    onDismissRequest = { durationMenu = false },
+                ) {
+                    durations.forEachIndexed { index, seconds ->
+                        if (index > 0) AppMenuDivider()
+                        AppDropdownMenuItem(
+                            label = pollDurationLabel(seconds, limits.maxExpiration),
+                            isSelected = seconds == state.pollExpiresInSeconds,
+                            onClick = {
+                                viewModel.setPollDuration(seconds)
+                                durationMenu = false
+                            },
+                        )
                     }
                 }
             }

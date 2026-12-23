@@ -56,6 +56,7 @@ import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.PostVisibility
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownChevron
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
 import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
 import io.github.ponpokoo.mastodonclient.feature.common.AppMenuDivider
@@ -149,6 +150,7 @@ internal fun ComposerPostContext(
             }
         }
         Box {
+            val visibilityMenuExpanded = state.isVisibilityInitialized && visibilityMenuOpen
             val restricted = state.visibility == PostVisibility.FollowersOnly || state.visibility == PostVisibility.Direct
             val visibilityInteractionSource = remember { MutableInteractionSource() }
             val visibilityPressed by visibilityInteractionSource.collectIsPressedAsState()
@@ -215,12 +217,15 @@ internal fun ComposerPostContext(
                             maxLines = 1,
                         )
                         Spacer(Modifier.width(2.dp))
-                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(14.5.dp))
+                        AppDropdownChevron(
+                            expanded = visibilityMenuExpanded,
+                            size = 14.5.dp,
+                        )
                     }
                 }
             }
             AppDropdownMenu(
-                expanded = state.isVisibilityInitialized && visibilityMenuOpen,
+                expanded = visibilityMenuExpanded,
                 onDismissRequest = { onVisibilityMenuOpenChange(false) },
             ) {
                 PostVisibility.entries.forEachIndexed { index, visibility ->
