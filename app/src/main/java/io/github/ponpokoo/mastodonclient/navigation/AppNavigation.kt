@@ -14,11 +14,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -79,6 +81,11 @@ import io.github.ponpokoo.mastodonclient.feature.web.PostLinkViewModel
 import io.github.ponpokoo.mastodonclient.feature.web.WebLinkLauncher
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenRequest
 import io.github.ponpokoo.mastodonclient.notification.NotificationOpenTrace
+import io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable
+import io.github.ponpokoo.mastodonclient.domain.model.hasSameCredentials
+import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostUiState
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -168,30 +175,6 @@ fun AppNavigation(
     }
     val startupRoute by produceState<Route?>(initialValue = null, authRepository) {
         value = if (runCatching { authRepository.restoreSession() }.getOrNull() == null) Route.Login else Route.Timeline
-    }
-    var readyNotificationNavigation by remember { mutableStateOf<PendingNotificationNavigation?>(null) }
-    LaunchedEffect(notificationOpenRequest, startupRoute) {
-        val request = notificationOpenRequest ?: run {
-            readyNotificationNavigation = null
-            return@LaunchedEffect
-        }
-        if (startupRoute == null) return@LaunchedEffect
-        readyNotificationNavigation = null
-        val sessionId = request.sessionId.ifBlank {
-            runCatching { authRepository.restoreSession()?.sessionId }.getOrNull().orEmpty()
-        }
-        val accountExists = runCatching { authRepository.getSessions().any { it.sessionId == sessionId } }
-            .getOrDefault(false)
-        if (!accountExists) {
-            onNotificationOpenHandled(request)
-            return@LaunchedEffect
-        }
-        NotificationOpenTrace.mark("account_validated")
-        navController.prepareNotificationTimeline()
-        val targetEntryId = navController.currentBackStackEntry?.id ?: return@LaunchedEffect
-        readyNotificationNavigation = PendingNotificationNavigation(
-            request, request.copy(sessionId = sessionId), targetEntryId,
-        )
     }
     AccountRemovalNavigation(pushSettings, navController, ready = startupRoute != null)
     val wordMuteRepository = remember(preferences) {
@@ -336,55 +319,82 @@ fun AppNavigation(
         } else StatusTranslationUi()
     }
     val incomingShare by IncomingShareBus.share.collectAsStateWithLifecycle()
-    val composerModels = remember { mutableMapOf<String, ComposePostViewModel>() }
+    val composerModels = remember { mutableStateMapOf<String, ComposePostViewModel>() }
     val composeOverlay = rememberComposeOverlayState()
     val composeOverlayStoreHolder: ComposeOverlayStoreHolder = viewModel()
-    fun activeComposerModel(): ComposePostViewModel? =
-        composeOverlay.instanceId.takeIf { composeOverlay.active }?.let(composerModels::get)
-            ?: navController.currentBackStackEntry?.id?.let(composerModels::get)
-    LaunchedEffect(readyNotificationNavigation) {
-        if (readyNotificationNavigation != null && composeOverlay.active) {
-            val composer = composeOverlay.instanceId.let(composerModels::get)
-            if (composer == null) composeOverlay.close(byDrag = true)
-            else composer.retainInputThen { composeOverlay.close(byDrag = true) }
+
+    fun composerId(): String? = if (composeOverlay.active) composeOverlay.instanceId
+        else currentBackStackEntry?.takeIf { it.destination.hasRoute<Route.ComposePost>() }?.id
+
+    fun currentComposer(): ComposePostViewModel? = composerId()?.let(composerModels::get)
+
+    suspend fun prepareComposerExit(initial: ComposePostUiState?): Boolean {
+        val id = composerId() ?: return true
+        // A restored dialog can register its ViewModel after the intent arrives.
+        snapshotFlow { composerId() != id || composerModels[id] != null }.first { it }
+        if (composerId() != id) return composerId() == null
+        val composer = composerModels[id] ?: return false
+        if (!composer.uiState.awaitExternalExit(initial)) return false
+        if (composerId() != id) return composerId() == null
+        if (composer.uiState.value.posted) {
+            // Let onPosted refresh the reply count and close its own destination first.
+            snapshotFlow { composerId() }.first { it != id }
+            return composerId() == null
         }
+        return composer.retainInputThen {
+            if (composeOverlay.active) composeOverlay.close(byDrag = true)
+        }
+    }
+
+    var readyNotificationNavigation by remember { mutableStateOf<PendingNotificationNavigation?>(null) }
+    LaunchedEffect(notificationOpenRequest, startupRoute) {
+        val request = notificationOpenRequest ?: run {
+            readyNotificationNavigation = null
+            return@LaunchedEffect
+        }
+        if (startupRoute == null) return@LaunchedEffect
+        readyNotificationNavigation = null
+        val initial = currentComposer()?.uiState?.value
+        val sessionId = request.sessionId.ifBlank {
+            runCatchingCancellable { authRepository.restoreSession()?.sessionId }.getOrNull().orEmpty()
+        }
+        val accountExists = runCatchingCancellable { authRepository.getSessions().any { it.sessionId == sessionId } }
+            .getOrDefault(false)
+        if (!accountExists || !prepareComposerExit(initial)) {
+            onNotificationOpenHandled(request)
+            return@LaunchedEffect
+        }
+        NotificationOpenTrace.mark("account_validated")
+        navController.prepareNotificationTimeline()
+        val targetEntryId = navController.currentBackStackEntry?.id ?: return@LaunchedEffect
+        readyNotificationNavigation = PendingNotificationNavigation(
+            request, request.copy(sessionId = sessionId), targetEntryId,
+        )
     }
     var readyWidgetNavigation by remember { mutableStateOf<Pair<WidgetOpenRequest, String>?>(null) }
     LaunchedEffect(widgetOpenRequest, startupRoute) {
         readyWidgetNavigation = null
         val request = widgetOpenRequest ?: return@LaunchedEffect
         if (startupRoute == null) return@LaunchedEffect
-        val accountExists = io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable {
+        val initial = currentComposer()?.uiState?.value
+        val accountExists = runCatchingCancellable {
             authRepository.getSessions().any { it.sessionId == request.sessionId }
         }.getOrDefault(false)
-        if (!accountExists) {
+        if (!accountExists || !prepareComposerExit(initial)) {
             onWidgetOpenHandled(request)
             return@LaunchedEffect
         }
-        val prepare: () -> Unit = {
-            if (composeOverlay.active) composeOverlay.close(byDrag = true)
-            navController.prepareNotificationTimeline()
-            val entryId = navController.currentBackStackEntry?.id
-            if (entryId == null) onWidgetOpenHandled(request)
-            else readyWidgetNavigation = request to entryId
-        }
-        val currentComposer = activeComposerModel()
-        if (currentComposer == null) prepare()
-        else if (!currentComposer.retainInputThen(prepare)) onWidgetOpenHandled(request)
+        navController.prepareNotificationTimeline()
+        val entryId = navController.currentBackStackEntry?.id
+        if (entryId == null) onWidgetOpenHandled(request)
+        else readyWidgetNavigation = request to entryId
     }
-    LaunchedEffect(incomingShare, startupRoute, currentBackStackEntry?.destination?.route, composeOverlay.active) {
-        val shared = incomingShare ?: return@LaunchedEffect
+    val atLogin = currentBackStackEntry?.destination?.hasRoute<Route.Login>() == true
+    LaunchedEffect(incomingShare, startupRoute, atLogin) {
+        val shared = incomingShare?.takeIf { it == IncomingShareBus.share.value } ?: return@LaunchedEffect
+        val initial = currentComposer()?.uiState?.value
         if (startupRoute == null || authRepository.restoreSession() == null) return@LaunchedEffect
-        val navigate = {
-            if (composeOverlay.active) composeOverlay.close(byDrag = true)
-            navController.openSharedComposer(shared)
-        }
-        val currentComposer = activeComposerModel()
-        if (currentComposer == null) {
-            navigate()
-        } else if (!currentComposer.retainInputThen(navigate)) {
-            return@LaunchedEffect
-        }
+        if (prepareComposerExit(initial)) navController.openSharedComposer(shared)
         IncomingShareBus.consume(shared.requestId)
     }
     val openLink: (String) -> Unit = { url ->
@@ -670,6 +680,18 @@ fun AppNavigation(
             )
         }
     }
+    }
+}
+
+// Capture the operation before account validation, which can suspend past a failure.
+internal suspend fun StateFlow<ComposePostUiState>.awaitExternalExit(initial: ComposePostUiState?): Boolean {
+    val before = initial?.takeIf { it.isPosting || it.isSavingDraft } ?: value
+    val result = first { !it.isPosting && !it.isSavingDraft }
+    return when {
+        before.isPosting -> result.posted
+        before.isSavingDraft -> result.errorMessage == null &&
+            before.selectedSession?.hasSameCredentials(result.selectedSession) == true
+        else -> true
     }
 }
 

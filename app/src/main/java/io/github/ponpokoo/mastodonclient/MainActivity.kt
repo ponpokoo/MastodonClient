@@ -126,16 +126,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun acceptIncomingIntent(intent: Intent?) {
-        WidgetOpenRequest.parse(intent)?.let {
-            widgetOpenRequest = it
-        }
-        NotificationOpenIntent.parse(intent)?.let {
-            NotificationOpenTrace.mark("intent_received")
-            notificationOpenRequest = it
+        // Only the most recent external request should run after a pending post or save.
+        val widget = WidgetOpenRequest.parse(intent)
+        val notification = NotificationOpenIntent.parse(intent)
+        if (widget != null || notification != null) {
+            IncomingShareBus.share.value?.let { IncomingShareBus.consume(it.requestId) }
+            widgetOpenRequest = widget
+            notificationOpenRequest = notification
+            if (notification != null) NotificationOpenTrace.mark("intent_received")
         }
         OAuthCallbackBus.accept(intent?.data)
         if (intent?.data?.scheme == "io.github.ponpokoo.mastodonclient") intent.data = null
-        IncomingShareBus.accept(intent)
-        if (intent?.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) intent?.action = null
+        if (intent?.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) {
+            val previous = IncomingShareBus.share.value
+            IncomingShareBus.accept(intent)
+            if (IncomingShareBus.share.value != previous) {
+                widgetOpenRequest = null
+                notificationOpenRequest = null
+            }
+            intent?.action = null
+        }
     }
 }
