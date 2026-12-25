@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.core.preferences.ComposeDraft
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
 import io.github.ponpokoo.mastodonclient.feature.common.currentDisplayLocale
 import java.time.Instant
 import java.time.ZoneId
@@ -70,8 +72,16 @@ internal fun DraftListItem(
                 IconButton(onClick = { menuOpen = true }, enabled = enabled) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.compose_draft_menu))
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { menuOpen = false; onDelete() })
+                AppDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    AppDropdownMenuItem(
+                        label = stringResource(R.string.action_delete),
+                        enabled = enabled,
+                        destructive = true,
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        },
+                    )
                 }
             }
         }

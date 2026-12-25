@@ -5,18 +5,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
+import io.github.ponpokoo.mastodonclient.feature.common.AppMenuDivider
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,9 +46,10 @@ internal fun NotificationDisplaySettings(
         AppTopBarIconButton(onClick = { expanded = true }, modifier = Modifier.testTag("notification_display_settings")) {
             Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.notifications_menu))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             Row(
                 Modifier.widthIn(min = 260.dp).fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .toggleable(value = grouped, role = Role.Switch, onValueChange = onGroupedChange)
                     .testTag("notification_group_toggle")
                     .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -63,10 +65,13 @@ internal fun NotificationDisplaySettings(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (onOpenFollowRequests != null) {
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.notifications_follow_requests_title)) },
-                    onClick = { expanded = false; onOpenFollowRequests() },
+                AppMenuDivider()
+                AppDropdownMenuItem(
+                    label = stringResource(R.string.notifications_follow_requests_title),
+                    onClick = {
+                        expanded = false
+                        onOpenFollowRequests()
+                    },
                     modifier = Modifier.testTag("notification_follow_requests_menu"),
                 )
             }

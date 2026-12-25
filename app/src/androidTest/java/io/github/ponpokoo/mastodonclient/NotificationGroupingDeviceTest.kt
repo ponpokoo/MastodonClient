@@ -3,13 +3,21 @@ package io.github.ponpokoo.mastodonclient
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.domain.model.*
 import io.github.ponpokoo.mastodonclient.feature.notifications.*
@@ -102,6 +110,43 @@ class NotificationGroupingDeviceTest {
         rule.waitForIdle()
         rule.onAllNodesWithTag("notification_grouped_row").assertCountEquals(0)
         rule.onAllNodesWithTag("notification_status_quote").assertCountEquals(3)
+    }
+
+    @Test fun displayMenuKeepsSwitchSemanticsAndReadableActionsWithLargeText() {
+        val opened = AtomicInteger()
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                MastodonClientTheme {
+                    NotificationDisplaySettings(
+                        grouped = false,
+                        onOpenFollowRequests = { opened.incrementAndGet() },
+                        onGroupedChange = {},
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("notification_display_settings").performClick()
+        rule.onNodeWithTag("notification_group_toggle")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .assertIsOff()
+            .assertHeightIsAtLeast(48.dp)
+        val requests = rule.onNodeWithTag("notification_follow_requests_menu")
+        requests.assertHeightIsAtLeast(48.dp)
+        for (label in listOf(R.string.notifications_grouping, R.string.notifications_follow_requests_title)) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(appString(label), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            // A wrap-content Text can retain a wider paragraph than its measured bounds.
+            assertFalse(appString(label), layout.didOverflowHeight)
+            for (line in 0 until layout.lineCount) {
+                assertFalse(appString(label), layout.isLineEllipsized(line))
+                assertTrue(appString(label), layout.getLineRight(line) <= layout.size.width + 1f)
+            }
+        }
+        requests.performClick().assertDoesNotExist()
+        assertEquals(1, opened.get())
     }
 
     @Test fun groupedHeaderDoesNotBypassFilterWarning() {

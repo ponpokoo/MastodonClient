@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -63,21 +63,36 @@ internal fun LinkActionsPopup(
         }
     }
     Popup(positionProvider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Surface(shape = MaterialTheme.shapes.extraSmall, tonalElevation = 3.dp, shadowElevation = 6.dp) {
-            Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 160.dp, max = 280.dp)) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = onOpen)
-                DropdownMenuItem(text = { Text(stringResource(R.string.action_open_in_browser)) }, onClick = {
-                    onDismiss()
-                    if (onOpenInBrowser != null) onOpenInBrowser(url)
-                    else if (!launcher.openInBrowser(url.toUri())) {
-                        Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
-                    }
-                })
-                DropdownMenuItem(text = { Text(stringResource(R.string.action_copy)) }, onClick = {
-                    context.getSystemService(ClipboardManager::class.java)
-                        .setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.link_clipboard_label), copyText))
-                    onDismiss()
-                })
+        Surface(
+            shape = AppMenuDefaults.shape,
+            color = AppMenuDefaults.containerColor,
+            shadowElevation = AppMenuDefaults.shadowElevation,
+        ) {
+            Column(
+                Modifier.width(IntrinsicSize.Max)
+                    .widthIn(min = 160.dp, max = 280.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp),
+            ) {
+                AppDropdownMenuItem(label = stringResource(R.string.action_open), onClick = onOpen)
+                AppDropdownMenuItem(
+                    label = stringResource(R.string.action_open_in_browser),
+                    onClick = {
+                        onDismiss()
+                        if (onOpenInBrowser != null) onOpenInBrowser(url)
+                        else if (!launcher.openInBrowser(url.toUri())) {
+                            Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+                AppDropdownMenuItem(
+                    label = stringResource(R.string.action_copy),
+                    onClick = {
+                        context.getSystemService(ClipboardManager::class.java)
+                            .setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.link_clipboard_label), copyText))
+                        onDismiss()
+                    },
+                )
             }
         }
     }

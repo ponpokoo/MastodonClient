@@ -108,11 +108,14 @@ fun SavedTimelinesScreen(
                     AppTopBarIconButton(onClick = { listMenuOpen = true }) {
                         Icon(Icons.Outlined.MoreVert, stringResource(R.string.list_more_menu))
                     }
-                    DropdownMenu(expanded = listMenuOpen, onDismissRequest = { listMenuOpen = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.list_members_title)) }, onClick = {
-                            listMenuOpen = false
-                            viewModel.openListAccounts()
-                        })
+                    AppDropdownMenu(expanded = listMenuOpen, onDismissRequest = { listMenuOpen = false }) {
+                        AppDropdownMenuItem(
+                            label = stringResource(R.string.list_members_title),
+                            onClick = {
+                                listMenuOpen = false
+                                viewModel.openListAccounts()
+                            },
+                        )
                     }
                 }
             },

@@ -37,8 +37,8 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -109,14 +109,24 @@ internal fun StatusActionRow(
                             activeContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                             stateDescription = if (status.reblogged) stringResource(R.string.post_boost_active) else null,
                         )
-                        DropdownMenu(expanded = boostMenuExpanded && onQuote != null, onDismissRequest = { boostMenuExpanded = false }) {
-                            DropdownMenuItem(text = { Text(if (status.reblogged) stringResource(R.string.post_boost_disable) else stringResource(R.string.post_boost)) }, enabled = onBoost != null, onClick = {
-                                boostMenuExpanded = false
-                                onBoost?.invoke()
-                            })
+                        AppDropdownMenu(
+                            expanded = boostMenuExpanded && onQuote != null,
+                            onDismissRequest = { boostMenuExpanded = false },
+                        ) {
+                            AppDropdownMenuItem(
+                                label = stringResource(if (status.reblogged) R.string.post_boost_disable else R.string.post_boost),
+                                enabled = onBoost != null,
+                                onClick = {
+                                    boostMenuExpanded = false
+                                    onBoost?.invoke()
+                                },
+                            )
                             if (status.quoteApproval != null) {
-                                DropdownMenuItem(
-                                    text = { Text(if (status.quoteApproval == "manual") stringResource(R.string.post_quote_with_approval) else stringResource(R.string.action_quote)) },
+                                AppDropdownMenuItem(
+                                    label = stringResource(
+                                        if (status.quoteApproval == "manual") R.string.post_quote_with_approval
+                                        else R.string.action_quote,
+                                    ),
                                     enabled = onQuote != null && status.quoteApproval in setOf("automatic", "manual"),
                                     onClick = {
                                         boostMenuExpanded = false
@@ -124,8 +134,8 @@ internal fun StatusActionRow(
                                     },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.post_quote_with_link)) },
+                            AppDropdownMenuItem(
+                                label = stringResource(R.string.post_quote_with_link),
                                 enabled = onQuote != null && status.url != null,
                                 onClick = {
                                     boostMenuExpanded = false

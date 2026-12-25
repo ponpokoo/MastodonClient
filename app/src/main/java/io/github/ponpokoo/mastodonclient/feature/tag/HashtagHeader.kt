@@ -11,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenu
+import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarBackButton
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
 import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarIconButton
@@ -47,9 +49,21 @@ internal fun HashtagHeader(
                 AppTopBarIconButton(onClick = { menu = true }, modifier = Modifier.testTag("tag_menu")) {
                     Icon(Icons.Outlined.MoreVert, stringResource(R.string.tag_menu))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(if (following == null) stringResource(R.string.tag_check_follow_state) else if (following) stringResource(R.string.tag_unfollow) else stringResource(R.string.tag_follow)) },
-                        enabled = !busy, onClick = { menu = false; if (following == null) onRetry() else toggle() })
+                AppDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    AppDropdownMenuItem(
+                        label = stringResource(
+                            when (following) {
+                                null -> R.string.tag_check_follow_state
+                                true -> R.string.tag_unfollow
+                                false -> R.string.tag_follow
+                            },
+                        ),
+                        enabled = !busy,
+                        onClick = {
+                            menu = false
+                            if (following == null) onRetry() else toggle()
+                        },
+                    )
                 }
             }
         },
