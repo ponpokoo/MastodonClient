@@ -19,6 +19,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Dp
@@ -148,6 +149,7 @@ fun CustomEmojiText(
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     color: Color = Color.Unspecified,
     fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
 ) {
@@ -160,6 +162,7 @@ fun CustomEmojiText(
         style = style,
         color = color,
         fontWeight = fontWeight,
+        textAlign = textAlign,
         maxLines = maxLines,
         overflow = overflow,
         inlineContent = rememberEmojiInlineContent(text, emojis),

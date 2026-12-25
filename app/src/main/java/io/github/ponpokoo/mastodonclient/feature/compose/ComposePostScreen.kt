@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,12 +73,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.ComposerAction
 import io.github.ponpokoo.mastodonclient.domain.model.DraftAttachment
 import io.github.ponpokoo.mastodonclient.feature.common.AccountSwitchDialog
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogCard
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogHeader
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogItemDivider
+import io.github.ponpokoo.mastodonclient.feature.common.AppModalDialog
 import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import io.github.ponpokoo.mastodonclient.feature.common.LocalComposeOverlayState
 import io.github.ponpokoo.mastodonclient.feature.common.resolve
@@ -459,45 +462,48 @@ fun ComposePostScreen(
     }
 
     if (draftSheetOpen) {
-        Dialog(onDismissRequest = { draftSheetOpen = false }) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
-                shape = RoundedCornerShape(20.dp),
-                tonalElevation = 6.dp,
-            ) {
-                Column {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(pluralStringResource(R.plurals.compose_drafts_sheet_count, state.drafts.size, state.drafts.size), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        IconButton(onClick = { draftSheetOpen = false }) {
-                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_close))
-                        }
+        AppModalDialog(
+            onDismiss = { draftSheetOpen = false },
+            maxHeight = 560.dp,
+        ) {
+            AppDialogHeader(
+                title = pluralStringResource(R.plurals.compose_drafts_sheet_count, state.drafts.size, state.drafts.size),
+                closeContentDescription = stringResource(R.string.action_close),
+                onDismiss = { draftSheetOpen = false },
+            )
+            AppDialogCard(modifier = Modifier.weight(1f, fill = false)) {
+                if (state.drafts.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(R.string.compose_drafts_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    if (state.drafts.isEmpty()) {
-                        Text(stringResource(R.string.compose_drafts_empty), Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 440.dp)) {
-                        items(state.drafts, key = { it.key }) { draft ->
-                        DraftListItem(
-                            draft = draft,
-                            session = state.sessions.find { it.sessionId == draft.sessionId },
-                            enabled = !state.isSavingDraft && !state.isLoading && !state.isPosting && !state.isImportingMedia,
-                            onRestore = {
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth()) {
+                        itemsIndexed(state.drafts, key = { _, it -> it.key }) { index, draft ->
+                            DraftListItem(
+                                draft = draft,
+                                session = state.sessions.find { it.sessionId == draft.sessionId },
+                                enabled = !state.isSavingDraft && !state.isLoading && !state.isPosting && !state.isImportingMedia,
+                                onRestore = {
                                     draftSheetOpen = false
                                     cwEnabled = draft.spoilerText.isNotBlank()
                                     viewModel.restoreDraft(draft)
                                     focusRequester.requestFocus()
                                     keyboardController?.show()
-                            },
-                            onDelete = { draftToDelete = draft },
-                        )
-                        HorizontalDivider()
+                                },
+                                onDelete = { draftToDelete = draft },
+                            )
+                            if (index < state.drafts.lastIndex) {
+                                AppDialogItemDivider()
+                            }
+                        }
                     }
                 }
             }
         }
-    }
     }
 
     if (languageDialogOpen) {

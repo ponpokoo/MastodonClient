@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
@@ -36,7 +37,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Refresh
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogCard
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogHeader
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogItemDivider
 import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.AppModalDialog
 import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -49,9 +54,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -539,55 +542,62 @@ internal fun StatusAccountsDialog(
     }
     val maxHeight = LocalWindowInfo.current.containerDpSize.height * 0.8f
     val minHeight = minOf(129.dp, maxHeight)
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight, max = maxHeight).testTag("status_accounts_dialog"),
-            shape = RoundedCornerShape(24.dp),
-            tonalElevation = 6.dp,
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.post_detail_accounts_close))
-                    }
+    AppModalDialog(
+        onDismiss = onDismiss,
+        modifier = Modifier.testTag("status_accounts_dialog"),
+        minHeight = minHeight,
+        maxHeight = maxHeight,
+    ) {
+        AppDialogHeader(
+            title = title,
+            closeContentDescription = stringResource(R.string.post_detail_accounts_close),
+            onDismiss = onDismiss,
+            maxLines = 1,
+        )
+        AppDialogCard(modifier = Modifier.weight(1f, fill = false)) {
+            when {
+                isLoading && accounts.isEmpty() -> Spacer(Modifier.height(64.dp))
+                errorMessage != null && accounts.isEmpty() -> Column(Modifier.padding(20.dp)) {
+                    Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                 }
-                HorizontalDivider()
-                when {
-                    isLoading && accounts.isEmpty() -> Spacer(Modifier.height(64.dp))
-                    errorMessage != null && accounts.isEmpty() -> Column(Modifier.padding(20.dp)) {
-                        Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                accounts.isEmpty() -> Box(
+                    Modifier.fillMaxWidth().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.post_detail_accounts_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                else -> LazyColumn(
+                    Modifier.fillMaxWidth().testTag("status_accounts_list"),
+                    state = listState,
+                ) {
+                    itemsIndexed(accounts, key = { _, account -> account.id }) { index, account ->
+                        AccountRow(account) { onAccountClick(account.id) }
+                        if (index < accounts.lastIndex) {
+                            AppDialogItemDivider(startIndent = 72.dp, endIndent = 16.dp)
+                        }
                     }
-                    accounts.isEmpty() -> Text(stringResource(R.string.post_detail_accounts_empty), Modifier.padding(20.dp))
-                    else -> LazyColumn(
-                        Modifier.fillMaxWidth().weight(1f, fill = false).testTag("status_accounts_list"),
-                        state = listState,
-                    ) {
-                        items(accounts, key = StatusAuthor::id) { account ->
-                            AccountRow(account) { onAccountClick(account.id) }
+                    if (isLoading) item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(64.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AppLoadingIndicator(
+                                modifier = Modifier.testTag("status_accounts_load_more"),
+                                size = 28.dp,
+                                strokeWidth = 2.5.dp,
+                                wavelength = 10.dp,
+                            )
                         }
-                        if (isLoading) item {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().height(64.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AppLoadingIndicator(
-                                    modifier = Modifier.testTag("status_accounts_load_more"),
-                                    size = 28.dp,
-                                    strokeWidth = 2.5.dp,
-                                    wavelength = 10.dp,
-                                )
-                            }
-                        }
-                        if (errorMessage != null) item {
-                            Column(Modifier.padding(20.dp)) {
-                                Text(errorMessage, color = MaterialTheme.colorScheme.error)
-                                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
-                            }
+                    }
+                    if (errorMessage != null) item {
+                        Column(Modifier.padding(20.dp)) {
+                            Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                         }
                     }
                 }
@@ -601,7 +611,7 @@ private fun AccountRow(account: StatusAuthor, onClick: () -> Unit) {
     var avatarFailed by remember(account.id, account.avatarUrl) { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

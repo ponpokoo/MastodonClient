@@ -12,21 +12,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,14 +41,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogCard
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogHeader
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogItemDivider
 import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.AppModalDialog
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
 import io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel
+import io.github.ponpokoo.mastodonclient.feature.common.appDialogCardBorder
+import io.github.ponpokoo.mastodonclient.feature.common.appDialogCardColor
 
 internal fun filterMentionAccounts(
     query: String,
@@ -104,190 +103,165 @@ internal fun MentionAccountDialog(
     }
     val searchDescription = stringResource(R.string.search_accounts)
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    AppModalDialog(
+        onDismiss = onDismiss,
+        maxWidth = 360.dp,
+        maxHeight = maxHeight,
     ) {
+        AppDialogHeader(
+            title = stringResource(R.string.compose_mention_account_title),
+            closeContentDescription = stringResource(R.string.action_close),
+            onDismiss = onDismiss,
+            maxLines = 1,
+        )
+
         Surface(
             modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 340.dp)
                 .fillMaxWidth()
-                .heightIn(max = maxHeight),
-            shape = RoundedCornerShape(24.dp),
-            color = AlertDialogDefaults.containerColor,
-            tonalElevation = AlertDialogDefaults.TonalElevation,
-            shadowElevation = 6.dp,
+                .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+            shape = CircleShape,
+            color = appDialogCardColor(),
+            border = appDialogCardBorder(),
         ) {
-            Column(Modifier.fillMaxWidth()) {
-                Row(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .padding(start = 12.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(8.dp))
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.compose_mention_account_title),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    IconButton(onClick = onDismiss) {
+                        .weight(1f)
+                        .semantics { contentDescription = searchDescription },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                )
+                if (query.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = stringResource(R.string.search_clear_input),
+                                onClick = onClearQuery,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.action_close),
-                            modifier = Modifier.size(20.dp),
+                            contentDescription = stringResource(R.string.search_clear_input),
+                            modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
+            }
+        }
 
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+        AppDialogCard(modifier = Modifier.weight(1f, fill = false)) {
+            when {
+                !isQueryActive && isLoadingFollowing -> Box(
+                    Modifier.fillMaxWidth().height(140.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(36.dp)
-                            .padding(start = 12.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        BasicTextField(
-                            value = query,
-                            onValueChange = onQueryChange,
-                            modifier = Modifier
-                                .weight(1f)
-                                .semantics { contentDescription = searchDescription },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        )
-                        if (query.isNotEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .clickable(
-                                        role = Role.Button,
-                                        onClickLabel = stringResource(R.string.search_clear_input),
-                                        onClick = onClearQuery,
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Close,
-                                    contentDescription = stringResource(R.string.search_clear_input),
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
+                    AppLoadingIndicator()
                 }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                when {
-                    !isQueryActive && isLoadingFollowing -> Box(
-                        Modifier.fillMaxWidth().height(140.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AppLoadingIndicator()
+                isQueryActive && accounts.isEmpty() && isSearching -> Box(
+                    Modifier.fillMaxWidth().height(140.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppLoadingIndicator()
+                }
+                accounts.isEmpty() -> Box(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(
+                            if (isQueryActive) R.string.search_accounts_empty
+                            else R.string.compose_mentions_empty,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    if (!isQueryActive) {
+                        item(key = "mention_following_header") {
+                            Text(
+                                stringResource(R.string.account_following),
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    isQueryActive && accounts.isEmpty() && isSearching -> Box(
-                        Modifier.fillMaxWidth().height(140.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AppLoadingIndicator()
-                    }
-                    accounts.isEmpty() -> Box(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 28.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            stringResource(
-                                if (isQueryActive) R.string.search_accounts_empty
-                                else R.string.compose_mentions_empty,
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    else -> LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                    ) {
-                        if (!isQueryActive) {
-                            item(key = "mention_following_header") {
+                    itemsIndexed(accounts, key = { _, it -> it.id }) { index, account ->
+                        val inserted = remember(currentText, account.accountName) {
+                            isMentionInserted(currentText, account.accountName)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(account) }
+                                .heightIn(min = 52.dp)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AsyncImage(
+                                model = accountAvatarModel(account.avatarUrl),
+                                contentDescription = null,
+                                modifier = Modifier.size(36.dp).clip(CircleShape),
+                                contentScale = ContentScale.Crop,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                CustomEmojiText(
+                                    account.displayName,
+                                    account.customEmojis,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 Text(
-                                    stringResource(R.string.account_following),
-                                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    "@${account.accountName}",
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (inserted) {
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
-                        items(accounts, key = { it.id }) { account ->
-                            val inserted = remember(currentText, account.accountName) {
-                                isMentionInserted(currentText, account.accountName)
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelect(account) }
-                                    .heightIn(min = 52.dp)
-                                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AsyncImage(
-                                    model = accountAvatarModel(account.avatarUrl),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(36.dp).clip(CircleShape),
-                                    contentScale = ContentScale.Crop,
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    CustomEmojiText(
-                                        account.displayName,
-                                        account.customEmojis,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        "@${account.accountName}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                if (inserted) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Icon(
-                                        Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
+                        if (index < accounts.lastIndex) {
+                            AppDialogItemDivider(startIndent = 64.dp, endIndent = 16.dp)
                         }
                     }
                 }
