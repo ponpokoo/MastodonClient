@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
 import io.github.ponpokoo.mastodonclient.domain.model.FollowRequestDecision
@@ -94,7 +95,8 @@ class FollowRequestsDeviceTest {
         val decisions = mutableListOf<Pair<String, FollowRequestDecision>>()
         rule.setContent {
             MastodonClientTheme {
-                FollowRequestsContent(state.value, 1, onBack = {}, onAccountClick = {}, onRefresh = {}, onLoadNext = {},
+                FollowRequestsContent(state.value, 1, AppPreferences().timelineDisplay.avatarIconShape.toShape(),
+                    onBack = {}, onAccountClick = {}, onRefresh = {}, onLoadNext = {},
                     onDecision = { accountId, decision -> decisions += accountId to decision })
             }
         }

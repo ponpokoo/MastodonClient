@@ -40,7 +40,7 @@
 | 同上 | 本文サイズ | 標準。小14／標準16／大18／特大20 sp |
 | 同上 | 行間 | 標準。基準行高18／22／26／30 spに対し、詰める−2／標準±0／広め＋4 sp |
 | 同上 | プロフィール画像サイズ | 標準。小／標準／大 |
-| 同上 | ユーザーアイコンの形 | 丸／四角（初期値、角丸10 dp。[公式Androidアプリの通常投稿のアバター](https://github.com/mastodon/mastodon-android/blob/master/mastodon/src/main/java/org/joinmastodon/android/ui/displayitems/HeaderStatusDisplayItem.java)に合わせる）。保存済みの四角設定にも適用し、投稿の共通表示部品、プロフィール画像、通知者・通知内の投稿者画像、設定プレビューに反映 |
+| 同上 | ユーザーアイコンの形 | 丸／四角（初期値、角丸10 dp。[公式Androidアプリの通常投稿のアバター](https://github.com/mastodon/mastodon-android/blob/master/mastodon/src/main/java/org/joinmastodon/android/ui/displayitems/HeaderStatusDisplayItem.java)に合わせる）。保存済みの四角設定にも適用し、投稿の共通表示部品、プロフィール画像、通知者・通知内の投稿者画像、設定プレビュー、アカウント管理・モデレーション管理・リストメンバーの一覧、フォロー・フォロワー・フォローリクエストの一覧、探索・検索のアカウント結果、お気に入り・リアクション・ブーストした人の一覧に反映。ホーム上部のアカウント切替ボタン、アカウント切替ダイアログ、投稿画面のメンション候補と下書き一覧のアイコンは常に丸で表示 |
 | 同上 | 操作アイコンサイズ | 小。小／標準／大 |
 | 同上 | サムネイルサイズ | 標準（小も選択可）。新規利用・未保存のサイズ設定・表示設定のリセット時に標準を使用 |
 | 同上 | 反応数 | 表示する |

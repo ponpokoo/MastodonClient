@@ -26,6 +26,7 @@ import io.github.ponpokoo.mastodonclient.domain.repository.AuthRepository
 import io.github.ponpokoo.mastodonclient.domain.repository.TimelineRepository
 import io.github.ponpokoo.mastodonclient.domain.session.BrowsingSession
 import io.github.ponpokoo.mastodonclient.feature.common.StatusActionsViewModel
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.feature.detail.StatusDetailScreen
 import io.github.ponpokoo.mastodonclient.feature.detail.StatusDetailViewModel
 import io.github.ponpokoo.mastodonclient.feature.profile.AccountListScreen
@@ -121,7 +122,9 @@ class NavigationPreviewSideEffectsDeviceTest {
                 MaterialTheme {
                     CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                         if (shown.value) when (kind) {
-                            ListKind.Accounts -> AccountListScreen("Accounts", model as AccountListViewModel, {}, {})
+                            ListKind.Accounts -> AccountListScreen(
+                                "Accounts", model as AccountListViewModel, AppPreferences().timelineDisplay.avatarIconShape.toShape(), {}, {},
+                            )
                             ListKind.Saved -> SavedTimelinesScreen("Saved", model as SavedTimelinesViewModel, requireNotNull(actions),
                                 account.accountId, AppPreferences(), false, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }, {})
                             ListKind.Hashtag -> HashtagTimelineScreen("Fixture", model as HashtagTimelineViewModel, requireNotNull(actions),

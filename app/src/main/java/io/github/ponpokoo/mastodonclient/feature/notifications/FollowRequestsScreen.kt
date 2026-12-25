@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +70,7 @@ import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 @Composable
 internal fun FollowRequestsScreen(
     viewModel: NotificationsViewModel,
+    avatarShape: Shape,
     onBack: () -> Unit,
     onAccountClick: (String) -> Unit,
 ) {
@@ -77,6 +79,7 @@ internal fun FollowRequestsScreen(
     LaunchedEffect(viewModel, generation) { viewModel.loadFollowRequests(generation) }
     FollowRequestsContent(
         state = uiState.followRequests,
+        avatarShape = avatarShape,
         sessionGeneration = generation,
         onBack = onBack,
         onAccountClick = onAccountClick,
@@ -91,6 +94,7 @@ internal fun FollowRequestsScreen(
 internal fun FollowRequestsContent(
     state: FollowRequestsUiState,
     sessionGeneration: Long,
+    avatarShape: Shape,
     onBack: () -> Unit,
     onAccountClick: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -131,6 +135,7 @@ internal fun FollowRequestsContent(
                         items(state.accounts, key = StatusAuthor::id) { account ->
                             AccountListItem(
                                 account = account,
+                                avatarShape = avatarShape,
                                 relationship = null,
                                 showFollowButton = false,
                                 enabled = true,

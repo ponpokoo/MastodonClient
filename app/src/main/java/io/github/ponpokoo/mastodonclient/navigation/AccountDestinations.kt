@@ -3,6 +3,7 @@ package io.github.ponpokoo.mastodonclient.navigation
 import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,6 +77,7 @@ internal fun FollowRequestsDestination(
     navController: NavController,
     mainSessionFactory: ViewModelProvider.Factory,
     notificationsFactory: (BrowsingSession) -> ViewModelProvider.Factory,
+    avatarShape: Shape,
 ) {
     val mainEntry = remember(backStackEntry) { navController.getBackStackEntry<Route.Timeline>() }
     val mainModel = mainSessionViewModel(mainEntry, mainSessionFactory)
@@ -84,6 +86,7 @@ internal fun FollowRequestsDestination(
         factory = notificationsFactory(mainModel.browsing),
     )
     FollowRequestsScreen(
+        avatarShape = avatarShape,
         viewModel = notificationsViewModel,
         onBack = { navController.popBackStack() },
         onAccountClick = { navController.navigate(Route.AccountProfile(it)) { launchSingleTop = true } },
@@ -96,6 +99,7 @@ internal fun AccountListDestination(
     navController: NavController,
     timelineRepository: TimelineRepository,
     authRepository: AuthRepository,
+    avatarShape: Shape,
 ) {
     val route = backStackEntry.toRoute<Route.AccountList>()
     val accountListViewModel: AccountListViewModel = viewModel(
@@ -107,6 +111,7 @@ internal fun AccountListDestination(
         ),
     )
     AccountListScreen(
+        avatarShape = avatarShape,
         title = if (route.followers) stringResource(R.string.profile_stats_followers) else stringResource(R.string.account_following),
         viewModel = accountListViewModel,
         onBack = { navController.popBackStack() },

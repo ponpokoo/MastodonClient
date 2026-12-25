@@ -60,6 +60,7 @@ import io.github.ponpokoo.mastodonclient.feature.search.SearchTabState
 import io.github.ponpokoo.mastodonclient.feature.search.SearchUiState
 import io.github.ponpokoo.mastodonclient.feature.search.message
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.feature.common.OverlayHeaderColumn
 import io.github.ponpokoo.mastodonclient.feature.common.CollapsingHeaderSpacer
 
@@ -164,7 +165,12 @@ internal fun SearchContent(
                     contentPadding = PaddingValues(top = overlayPadding, bottom = bottomPadding)) {
                     if (results != null) {
                         when (target) {
-                            SearchTarget.Accounts -> items(results.accounts, key = StatusAuthor::id) { AccountResult(it, onAccountClick) }
+                            SearchTarget.Accounts -> {
+                                val avatarShape = preferences.timelineDisplay.avatarIconShape.toShape()
+                                items(results.accounts, key = StatusAuthor::id) { account ->
+                                    AccountResult(account, avatarShape, onAccountClick)
+                                }
+                            }
                             SearchTarget.Hashtags -> items(results.hashtags, key = { it.url }) { tag ->
                                 Column(Modifier.fillMaxWidth().clickable { onOpenTag(tag.name, false) }
                                     .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),

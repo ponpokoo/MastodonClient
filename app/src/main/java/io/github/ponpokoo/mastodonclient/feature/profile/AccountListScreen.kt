@@ -4,6 +4,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.resolve
 import io.github.ponpokoo.mastodonclient.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
@@ -47,9 +47,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +71,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingContent
 import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
+import io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel
 import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
 import io.github.ponpokoo.mastodonclient.feature.common.showTwoSecondSnackbar
 import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
@@ -78,6 +81,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 @Composable
 internal fun AccountListItem(
     account: StatusAuthor,
+    avatarShape: Shape,
     relationship: AccountRelationship?,
     showFollowButton: Boolean,
     enabled: Boolean,
@@ -99,10 +103,16 @@ internal fun AccountListItem(
         ListItem(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onAccountClick),
             leadingContent = {
-                AsyncImage(io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(account.avatarUrl), contentDescription = null,
-                    modifier = Modifier.size(48.dp).clip(CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                    contentScale = ContentScale.Crop)
+                AsyncImage(
+                    model = accountAvatarModel(account.avatarUrl),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp)
+                        .clip(avatarShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, avatarShape)
+                        .testTag("account_list_avatar_${account.id}"),
+                    contentScale = ContentScale.Crop,
+                )
             },
             headlineContent = {
                 CustomEmojiText(account.displayName, account.customEmojis, fontWeight = FontWeight.SemiBold)
@@ -128,6 +138,7 @@ internal fun AccountListItem(
 fun AccountListScreen(
     title: String,
     viewModel: AccountListViewModel,
+    avatarShape: Shape,
     onBack: () -> Unit,
     onAccountClick: (String) -> Unit,
 ) {
@@ -190,6 +201,7 @@ fun AccountListScreen(
                     val relationship = state.relationships[account.id]
                     AccountListItem(
                         account = account,
+                        avatarShape = avatarShape,
                         relationship = relationship,
                         showFollowButton = account.id != state.viewerAccountId,
                         enabled = account.id !in state.mutatingAccountIds,

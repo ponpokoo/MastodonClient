@@ -25,6 +25,8 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
 import io.github.ponpokoo.mastodonclient.core.image.AvatarImage
+import io.github.ponpokoo.mastodonclient.core.preferences.AvatarIconShape
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.feature.detail.StatusAccountsDialog
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -42,6 +44,7 @@ class StatusAccountsDialogDeviceTest {
     @get:Rule val rule = createComposeRule()
     private fun account(index: Int) = StatusAuthor("account-$index", "Account $index", "user$index", "")
     private val fetches = AtomicInteger()
+    private val avatarShape = AvatarIconShape.Square.toShape()
     private val releaseImages = CompletableDeferred<Unit>()
     private var releaseImagesForAppend: CompletableDeferred<Unit>? = null
     private var previousLoader: ImageLoader? = null
@@ -94,6 +97,7 @@ class StatusAccountsDialogDeviceTest {
         rule.setContent {
             MaterialTheme {
                 StatusAccountsDialog(
+                    avatarShape = avatarShape,
                     title = "お気に入りしたアカウント",
                     accounts = (0..2).map { account(it).copy(avatarUrl = "https://avatars.example/$it") },
                     isLoading = false, onDismiss = {}, onAccountClick = opened::set,
@@ -126,6 +130,7 @@ class StatusAccountsDialogDeviceTest {
         rule.setContent {
             MaterialTheme {
                 StatusAccountsDialog(title = "リアクションした人", accounts = accounts.value,
+                    avatarShape = avatarShape,
                     isLoading = false, onDismiss = {}, onAccountClick = {})
             }
         }
@@ -153,6 +158,7 @@ class StatusAccountsDialogDeviceTest {
         rule.setContent {
             MaterialTheme {
                 StatusAccountsDialog(
+                    avatarShape = avatarShape,
                     title = "お気に入りしたアカウント", accounts = accounts.value, isLoading = loading.value,
                     nextMaxId = cursor.value,
                     onLoadMore = { loads.incrementAndGet(); loading.value = true },
@@ -189,6 +195,7 @@ class StatusAccountsDialogDeviceTest {
         rule.setContent {
             MaterialTheme {
                 StatusAccountsDialog(
+                    avatarShape = avatarShape,
                     title = "ブーストしたアカウント", accounts = (0 until 40).map(::account), isLoading = false,
                     nextMaxId = cursor.value, errorMessage = error.value,
                     onLoadMore = { loads.incrementAndGet(); error.value = "offline" },

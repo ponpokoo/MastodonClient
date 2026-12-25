@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Refresh
@@ -75,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -522,6 +522,7 @@ internal fun StatusDetailMetadata(
 internal fun StatusAccountsDialog(
     title: String,
     accounts: List<StatusAuthor>,
+    avatarShape: Shape,
     isLoading: Boolean,
     errorMessage: String? = null,
     onDismiss: () -> Unit,
@@ -576,7 +577,7 @@ internal fun StatusAccountsDialog(
                     state = listState,
                 ) {
                     itemsIndexed(accounts, key = { _, account -> account.id }) { index, account ->
-                        AccountRow(account) { onAccountClick(account.id) }
+                        AccountRow(account, avatarShape) { onAccountClick(account.id) }
                         if (index < accounts.lastIndex) {
                             AppDialogItemDivider(startIndent = 72.dp, endIndent = 16.dp)
                         }
@@ -607,7 +608,7 @@ internal fun StatusAccountsDialog(
 }
 
 @Composable
-private fun AccountRow(account: StatusAuthor, onClick: () -> Unit) {
+private fun AccountRow(account: StatusAuthor, avatarShape: Shape, onClick: () -> Unit) {
     var avatarFailed by remember(account.id, account.avatarUrl) { mutableStateOf(false) }
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
@@ -615,7 +616,7 @@ private fun AccountRow(account: StatusAuthor, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+            modifier = Modifier.size(44.dp).clip(avatarShape).background(MaterialTheme.colorScheme.surfaceVariant)
                 .testTag("status_account_avatar_${account.id}"),
             contentAlignment = Alignment.Center,
         ) {

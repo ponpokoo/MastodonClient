@@ -26,6 +26,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.core.preferences.ThemeMode
+import io.github.ponpokoo.mastodonclient.core.preferences.AvatarIconShape
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.domain.model.AccountRelationship
 import io.github.ponpokoo.mastodonclient.domain.model.ProfileField
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
@@ -265,7 +267,7 @@ class ProfileActionButtonsDeviceTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, scale.value)) {
                 MastodonClientTheme(themeMode = theme.value) {
                     Surface(Modifier.width(320.dp)) {
-                        AccountListItem(author.copy(locked = variant.value == 3), relationships[variant.value],
+                        AccountListItem(author.copy(locked = variant.value == 3), AvatarIconShape.Square.toShape(), relationships[variant.value],
                             showFollowButton = true, enabled = true,
                             onAccountClick = { accountClicks++ }, onFollowClick = { followClicks++ })
                     }

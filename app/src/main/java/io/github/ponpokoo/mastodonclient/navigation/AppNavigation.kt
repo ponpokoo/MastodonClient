@@ -60,6 +60,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsRequest
 import io.github.ponpokoo.mastodonclient.feature.common.StatusAccountsUiState
 import io.github.ponpokoo.mastodonclient.feature.common.StatusInteractionsViewModel
 import io.github.ponpokoo.mastodonclient.feature.common.resolve
+import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.feature.compose.ComposePostViewModel
 import io.github.ponpokoo.mastodonclient.feature.compose.IncomingShareBus
 import io.github.ponpokoo.mastodonclient.feature.detail.StatusAccountsDialog
@@ -280,6 +281,7 @@ fun AppNavigation(
         postLinks?.cancelLookup()
     }
     val appPreferences by preferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences())
+    val avatarShape = appPreferences.timelineDisplay.avatarIconShape.toShape()
     val translationModel = timelineEntry?.let { entry ->
         viewModel<StatusTranslationViewModel>(viewModelStoreOwner = entry, factory = ScreenViewModelFactory {
             StatusTranslationViewModel(timelineRepository, requireNotNull(mainSessionModel).browsing)
@@ -605,10 +607,10 @@ fun AppNavigation(
             )
         }
         animatedScreen<Route.FollowRequests> { backStackEntry ->
-            FollowRequestsDestination(backStackEntry, navController, mainSessionFactory, ::notificationsFactory)
+            FollowRequestsDestination(backStackEntry, navController, mainSessionFactory, ::notificationsFactory, avatarShape)
         }
         animatedScreen<Route.AccountList> { backStackEntry ->
-            AccountListDestination(backStackEntry, navController, timelineRepository, authRepository)
+            AccountListDestination(backStackEntry, navController, timelineRepository, authRepository, avatarShape)
         }
         animatedScreen<Route.HashtagTimeline> { backStackEntry ->
             HashtagTimelineDestination(
@@ -660,6 +662,7 @@ fun AppNavigation(
     accountsState.request?.let { request ->
         androidx.compose.runtime.key(request) {
             StatusAccountsDialog(
+                avatarShape = avatarShape,
                 title = when (request) {
                     is StatusAccountsRequest.Favourites -> stringResource(R.string.post_favourited_accounts)
                     is StatusAccountsRequest.Boosters -> stringResource(R.string.post_boosted_accounts)
