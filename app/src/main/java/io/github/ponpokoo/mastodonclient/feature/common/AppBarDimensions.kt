@@ -87,9 +87,10 @@ internal fun AppTopBarIconButton(
 internal fun AppTopBarBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     contentDescription: String = stringResource(R.string.action_back),
 ) {
-    AppTopBarIconButton(onClick = onClick, modifier = modifier) {
+    AppTopBarIconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = contentDescription)
     }
 }

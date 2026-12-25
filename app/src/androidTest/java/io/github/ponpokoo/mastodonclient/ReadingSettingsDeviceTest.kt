@@ -82,7 +82,7 @@ class ReadingSettingsDeviceTest {
         })
         rule.setContent {
             MastodonClientTheme(themeMode = theme.value) {
-                SettingsPageContent(SettingsPage.Media, {}, maintenance, store, active.value,
+                SettingsPageContent(SettingsPage.PostingAndReading, {}, maintenance, store, active.value,
                     listOf(account, other), {}, {}, {},
                     preferences = store.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences()).value,
                 )
@@ -124,7 +124,7 @@ class ReadingSettingsDeviceTest {
             }
         }
         rule.onNodeWithText(labels[2]).assertExists()
-        rule.onNode(isToggleable()).assertIsOn()
+        rule.onNodeWithTag("switch_expand_cw").assertIsOn()
         rule.onNodeWithText(appString(R.string.settings_media_expand_content_warning)).performClick()
         rule.runOnIdle {
             assertEquals(false, runBlocking { UserPreferencesStore(data).preferences.first().forAccount("a").expandSpoilers })

@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
+import io.github.ponpokoo.mastodonclient.feature.common.AccountRemovalButton
 import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import sh.calvin.reorderable.ReorderableLazyListState
 
@@ -41,17 +42,36 @@ internal fun LazyListScope.accountItems(
     onAddAccount: () -> Unit,
     onLogout: (AccountSession) -> Unit,
 ) {
-    item { SectionTitle(stringResource(R.string.settings_accounts_title)) }
-    item { Text(stringResource(R.string.settings_accounts_order_description),
-        Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    accountOrderError?.let { message -> item {
-        Text(message, Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error)
-    } }
-    if (pushSettings != null) item {
-        val error by pushSettings.error.collectAsStateWithLifecycle()
-        error?.let { Text(stringResource(it), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error) }
+    item {
+        Text(
+            stringResource(R.string.settings_accounts_order_description),
+            Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    accountOrderError?.let { message ->
+        item {
+            Text(
+                message,
+                Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+    if (pushSettings != null) {
+        item {
+            val error by pushSettings.error.collectAsStateWithLifecycle()
+            error?.let {
+                Text(
+                    stringResource(it),
+                    Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
     }
     dragAndDropItems(
         state = accountOrder,
@@ -71,7 +91,9 @@ internal fun LazyListScope.accountItems(
         FilledTonalButton(
             onClick = onAddAccount,
             shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp)),
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
                 .heightIn(min = 48.dp),
         ) {
             Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -81,10 +103,10 @@ internal fun LazyListScope.accountItems(
     }
     item {
         val busy = pushSettings?.busy?.collectAsStateWithLifecycle()?.value ?: false
-        io.github.ponpokoo.mastodonclient.feature.common.AccountRemovalButton(
+        AccountRemovalButton(
             activeSession,
             onLogout,
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
+            Modifier.fillMaxWidth().padding(top = 4.dp),
             enabled = !busy,
         )
     }

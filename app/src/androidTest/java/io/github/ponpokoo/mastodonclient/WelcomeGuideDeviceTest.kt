@@ -63,7 +63,7 @@ class WelcomeGuideDeviceTest {
         rule.runOnIdle { eligible = true }
         rule.onNodeWithTag("welcome_notifications").performClick()
         rule.runOnIdle {
-            assertEquals(SettingsPage.Notifications.name, destination)
+            assertEquals(SettingsPage.NotificationsAndConnection.name, destination)
             assertFalse(runBlocking { store.preferences.first().welcomeGuideCompleted })
         }
         rule.onNodeWithTag("welcome_start").performClick()

@@ -47,7 +47,7 @@ class PostingSettingsDeviceTest {
         }
         try {
             rule.setContent { MastodonClientTheme {
-                SettingsPageContent(SettingsPage.Composer, {}, maintenance, store, active.value, listOf(account, other), {}, {}, {},
+                SettingsPageContent(SettingsPage.PostingAndReading, {}, maintenance, store, active.value, listOf(account, other), {}, {}, {},
                     preferences = store.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences()).value,
                 )
             } }
@@ -107,7 +107,7 @@ class PostingSettingsDeviceTest {
                     preferences = preferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences()).value,
                 )
             } }
-            rule.onNodeWithTag("settings_category_Composer").performScrollTo().performClick()
+            rule.onNodeWithTag("settings_category_PostingAndReading").performScrollTo().performClick()
             rule.onNodeWithText(appString(R.string.post_visibility_unlisted)).assertIsDisplayed()
             rule.onNodeWithText("未取得時の公開範囲").assertDoesNotExist()
             rule.onNodeWithText("サーバーの初期設定を取得できた場合は、新規投稿にその設定を使います。").assertDoesNotExist()

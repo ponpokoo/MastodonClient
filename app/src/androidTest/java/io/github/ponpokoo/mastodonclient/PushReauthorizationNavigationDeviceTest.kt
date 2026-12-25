@@ -111,7 +111,7 @@ class PushReauthorizationNavigationDeviceTest {
                             mainSessionViewModel(mainEntry, factory)
                             SettingsScreen(store, sessions.firstOrNull(), sessions, maintenance,
                                 onBack = { nav.popBackStack() }, onLogout = model::logout, onAddAccount = {},
-                                pushSettings = model, initialPage = "Notifications",
+                                pushSettings = model, initialPage = "NotificationsAndConnection",
                                 preferences = store.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences()).value,
                             )
                         }
@@ -120,8 +120,8 @@ class PushReauthorizationNavigationDeviceTest {
             }
         }
         if (restoration == null) rule.setContent(content) else restoration.setContent(content)
-        rule.runOnIdle { nav.navigate(Route.Settings("Notifications")) }
-        rule.onNodeWithText(appString(R.string.settings_notifications_receive_title)).assertIsDisplayed()
+        rule.runOnIdle { nav.navigate(Route.Settings("NotificationsAndConnection")) }
+        rule.onNodeWithTag("push_settings").assertIsDisplayed()
     }
 
     @Test fun reauthorizationPreservesNotificationPageScrollAndBackHistory() {
@@ -138,7 +138,7 @@ class PushReauthorizationNavigationDeviceTest {
         rule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("push_settings"))
         rule.onNodeWithText(appString(R.string.settings_push_active)).assertIsDisplayed()
         rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
-        rule.onNodeWithTag("settings_category_Notifications").assertExists()
+        rule.onNodeWithTag("settings_category_NotificationsAndConnection").assertExists()
     }
 
     @Test fun deniedReauthorizationStaysInSettingsAndLastAccountRemovalStillOpensLogin() {
@@ -160,7 +160,7 @@ class PushReauthorizationNavigationDeviceTest {
         show(restoration)
         rule.runOnIdle { assertEquals(1, createdSessions.size) }
         restoration.emulateSavedInstanceStateRestore()
-        rule.onNodeWithText(appString(R.string.settings_notifications_receive_title)).assertIsDisplayed()
+        rule.onNodeWithTag("push_settings").assertIsDisplayed()
         rule.runOnIdle {
             assertEquals(2, createdSessions.size)
             assertNotSame(createdSessions.first(), createdSessions.last())
@@ -173,7 +173,7 @@ class PushReauthorizationNavigationDeviceTest {
             assertEquals("new", createdSessions.last().uiState.value.session?.accessToken)
         }
         rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
-        rule.onNodeWithTag("settings_category_Notifications").assertExists()
+        rule.onNodeWithTag("settings_category_NotificationsAndConnection").assertExists()
         rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
         rule.onNodeWithText("Home").assertIsDisplayed()
         rule.runOnIdle { assertEquals(2, createdSessions.size) }

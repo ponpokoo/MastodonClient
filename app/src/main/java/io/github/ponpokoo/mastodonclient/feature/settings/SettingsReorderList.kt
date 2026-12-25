@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.DragGestureDetector
+import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -170,7 +171,9 @@ internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
     isHighlighted: (T) -> Boolean = { false },
     content: @Composable RowScope.(T) -> Unit,
 ) {
-    items(state.items, key = state::key) { item ->
+    val currentItems = state.items
+    val totalCount = currentItems.size
+    itemsIndexed(currentItems, key = { _, item -> state.key(item) }) { index, item ->
         val description = stringResource(R.string.settings_reorder_item, label(item))
         val moveUp = stringResource(R.string.action_move_up)
         val moveDown = stringResource(R.string.action_move_down)
@@ -195,58 +198,83 @@ internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
                 fadeInSpec = null, placementSpec = tween(120), fadeOutSpec = null,
             ),
         ) { isDragging ->
-            val shape = RoundedCornerShape(if (cardStyle) 16.dp else 12.dp)
-            val baseModifier = if (cardStyle) {
+            if (cardStyle) {
+                val shape = RoundedCornerShape(16.dp)
                 val borderColor = if (isHighlighted(item)) {
                     MaterialTheme.colorScheme.outlineVariant
                 } else {
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                 }
-                Modifier.fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .heightIn(min = 56.dp)
-                    .clip(shape)
-                    .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer)
-                    .border(1.dp, borderColor, shape)
-                    .then(rowModifier(item))
-            } else {
-                Modifier.fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .heightIn(min = 56.dp)
-                    .clip(shape)
-                    .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface)
-                    .then(rowModifier(item))
-            }
-            Row(
-                baseModifier,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                content(item)
-                Box(
-                    Modifier.size(48.dp)
-                        .draggableHandle(
-                            enabled = state.canDrag,
-                            dragGestureDetector = detector,
-                            onDragStarted = { state.start(item) },
-                            onDragStopped = state::finish,
-                        )
-                        .testTag("reorder_handle_${state.key(item).removePrefix("reorder_")}")
-                        .semantics {
-                            contentDescription = description
-                            if (!state.canDrag) disabled()
-                            val index = state.items.indexOf(item)
-                            customActions = if (!state.canDrag) emptyList() else buildList {
-                                if (index > 0) add(CustomAccessibilityAction(moveUp) { state.moveBy(item, -1) })
-                                if (index < state.items.lastIndex) add(CustomAccessibilityAction(moveDown) { state.moveBy(item, 1) })
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .heightIn(min = 56.dp)
+                        .clip(shape)
+                        .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
+                        .border(1.dp, borderColor, shape)
+                        .then(rowModifier(item)),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Saving temporarily blocks input without flashing the handle's color.
-                    Icon(Icons.Outlined.DragHandle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    content(item)
+                    ReorderHandleBox(state, item, detector, description, moveUp, moveDown)
+                }
+            } else {
+                val shape = if (isDragging) RoundedCornerShape(12.dp) else settingsSegmentedCardShape(index, totalCount)
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(shape)
+                        .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(start = 8.dp, end = 4.dp)
+                            .then(rowModifier(item)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        content(item)
+                        ReorderHandleBox(state, item, detector, description, moveUp, moveDown)
+                    }
+                    if (!isDragging && index < totalCount - 1) {
+                        SettingsGroupDivider()
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun <T : Any, K : Any> ReorderableCollectionItemScope.ReorderHandleBox(
+    state: DragAndDropListState<T, K>,
+    item: T,
+    detector: DragGestureDetector,
+    description: String,
+    moveUp: String,
+    moveDown: String,
+) {
+    Box(
+        Modifier.size(48.dp)
+            .draggableHandle(
+                enabled = state.canDrag,
+                dragGestureDetector = detector,
+                onDragStarted = { state.start(item) },
+                onDragStopped = state::finish,
+            )
+            .testTag("reorder_handle_${state.key(item).removePrefix("reorder_")}")
+            .semantics {
+                contentDescription = description
+                if (!state.canDrag) disabled()
+                val index = state.items.indexOf(item)
+                customActions = if (!state.canDrag) emptyList() else buildList {
+                    if (index > 0) add(CustomAccessibilityAction(moveUp) { state.moveBy(item, -1) })
+                    if (index < state.items.lastIndex) add(CustomAccessibilityAction(moveDown) { state.moveBy(item, 1) })
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        // Saving temporarily blocks input without flashing the handle's color.
+        Icon(Icons.Outlined.DragHandle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -264,5 +292,8 @@ internal fun <T : Any, K : Any> SettingsDragAndDropList(
     val state = rememberDragAndDropListState(items, itemKey, onMove, enabled, saveFailed)
     val listState = rememberLazyListState()
     val reorderableState = rememberSettingsReorderableState(listState, onMove = state::move)
-    LazyColumn(state = listState) { dragAndDropItems(state, reorderableState, label, rowModifier, content = content) }
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { dragAndDropItems(state, reorderableState, label, rowModifier, content = content) }
 }

@@ -8,6 +8,7 @@ import io.github.ponpokoo.mastodonclient.core.common.runCatchingCancellable
 import io.github.ponpokoo.mastodonclient.domain.repository.AppMaintenanceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class CacheSettingsState(val isClearing: Boolean = false, @StringRes val messageRes: Int? = null)
@@ -30,8 +31,12 @@ class SettingsMaintenanceViewModel(private val repository: AppMaintenanceReposit
                     R.string.settings_storage_cache_clear_failed
                 })
             } finally {
-                state.value = state.value.copy(isClearing = false)
+                state.update { it.copy(isClearing = false) }
             }
         }
+    }
+
+    fun consumeMessage() {
+        state.update { it.copy(messageRes = null) }
     }
 }

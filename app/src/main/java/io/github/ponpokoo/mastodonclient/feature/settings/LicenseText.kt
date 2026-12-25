@@ -1,23 +1,23 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
-import io.github.ponpokoo.mastodonclient.R
-import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,35 +25,86 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.ponpokoo.mastodonclient.domain.model.AppLicenseNotice
-import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ponpokoo.mastodonclient.R
+import io.github.ponpokoo.mastodonclient.domain.model.AppLicenseNotice
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarBackButton
+import io.github.ponpokoo.mastodonclient.feature.common.AppTopBarHeight
+import io.github.ponpokoo.mastodonclient.feature.common.ListLoadingMoreIndicator
+import io.github.ponpokoo.mastodonclient.feature.common.appTopBarColors
+import io.github.ponpokoo.mastodonclient.feature.common.rememberIsScrolled
+import io.github.ponpokoo.mastodonclient.feature.common.withoutBottomPadding
+import io.github.ponpokoo.mastodonclient.ui.theme.MainTopBarTitleStyle
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LicenseTextScreen(viewModel: LicensesViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val blocks = remember(state.notices) { licenseTextBlocks(state.notices) }
+    val listState = rememberLazyListState()
+    val scrolled = rememberIsScrolled(listState)
+    val pillShapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp))
     LaunchedEffect(viewModel) { viewModel.load() }
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.settings_licenses_title)) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                }
-            },
-        )
-    }) { padding ->
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        stringResource(R.string.settings_licenses_title),
+                        style = MainTopBarTitleStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    AppTopBarBackButton(onClick = onBack)
+                },
+                expandedHeight = AppTopBarHeight,
+                colors = appTopBarColors(scrolled = scrolled),
+            )
+        },
+    ) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding.withoutBottomPadding()).testTag("license_document"),
-            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 8.dp),
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding.withoutBottomPadding())
+                .testTag("license_document"),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = 8.dp,
+                end = 16.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp,
+            ),
         ) {
-            if (state.loading) item { Text(stringResource(R.string.status_loading), Modifier.padding(20.dp)) }
-            if (state.failed) item {
-                Text(stringResource(R.string.settings_licenses_error_loading), Modifier.padding(horizontal = 20.dp))
-                TextButton(onClick = viewModel::load) { Text(stringResource(R.string.action_retry)) }
+            if (state.loading) {
+                item {
+                    ListLoadingMoreIndicator(label = stringResource(R.string.status_loading))
+                }
+            }
+            if (state.failed) {
+                item {
+                    SettingsGroupCard {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                stringResource(R.string.settings_licenses_error_loading),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            FilledTonalButton(
+                                onClick = viewModel::load,
+                                shapes = pillShapes,
+                                modifier = Modifier.padding(top = 12.dp),
+                            ) {
+                                Text(stringResource(R.string.action_retry))
+                            }
+                        }
+                    }
+                }
             }
             licenseTextItems(blocks)
         }
@@ -64,8 +115,9 @@ internal fun LazyListScope.licenseTextItems(blocks: List<LicenseTextBlock>) {
     items(blocks, key = { it.id }) { block ->
         Text(
             block.text,
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag(block.id),
+            Modifier.fillMaxWidth().testTag(block.id),
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

@@ -1,48 +1,47 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
-import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
-import io.github.ponpokoo.mastodonclient.R
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.compose.*
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.compose.rememberNavController
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
 import io.github.ponpokoo.mastodonclient.domain.model.AccountSession
-import io.github.ponpokoo.mastodonclient.feature.common.DestructiveConfirmButton
+import io.github.ponpokoo.mastodonclient.feature.common.AccountSwitchDialog
 import io.github.ponpokoo.mastodonclient.feature.common.toShape
-import io.github.ponpokoo.mastodonclient.navigation.animatedScreen
 import io.github.ponpokoo.mastodonclient.navigation.ScreenNavHost
+import io.github.ponpokoo.mastodonclient.navigation.animatedScreen
 
 internal enum class SettingsPage(
     @StringRes val titleRes: Int,
     @StringRes val descriptionRes: Int? = null,
 ) {
     Root(R.string.settings_root_title),
-    Appearance(R.string.settings_appearance_title, R.string.settings_appearance_description),
-    Timeline(R.string.settings_timeline_title, R.string.settings_timeline_description),
-    Media(R.string.settings_media_title, R.string.settings_media_description),
-    Connection(R.string.settings_connection_title, R.string.settings_connection_description),
-    Notifications(R.string.settings_notifications_title, R.string.settings_notifications_description),
-    Composer(R.string.settings_composer_title, R.string.settings_composer_description),
+    PostingAndReading(R.string.settings_posting_reading_title, R.string.settings_posting_reading_description),
+    NotificationsAndConnection(R.string.settings_notifications_connection_title, R.string.settings_notifications_connection_description),
     Moderation(R.string.settings_moderation_title, R.string.settings_moderation_description),
     Accounts(R.string.settings_accounts_title, R.string.settings_accounts_description),
-    Storage(R.string.settings_storage_title, R.string.settings_storage_description),
+    Appearance(R.string.settings_appearance_title, R.string.settings_appearance_description),
+    Timeline(R.string.settings_timeline_title, R.string.settings_timeline_description),
+    Browsing(R.string.settings_browsing_title, R.string.settings_browsing_description),
+    Composer(R.string.settings_composer_title, R.string.settings_composer_description),
     About(R.string.settings_about_title, R.string.settings_about_description),
     Licenses(R.string.settings_licenses_title),
+}
+
+private fun resolveInitialSettingsPage(name: String): SettingsPage? = when (name) {
+    "Notifications" -> SettingsPage.NotificationsAndConnection
+    else -> SettingsPage.entries.firstOrNull { it.name == name && it != SettingsPage.Root }
 }
 
 @Composable
@@ -66,14 +65,43 @@ fun SettingsScreen(
 ) {
     val nav = rememberNavController()
     var initialPageOpened by rememberSaveable { mutableStateOf(false) }
+    var selectedSessionId by rememberSaveable {
+        mutableStateOf(activeSession?.sessionId ?: sessions.firstOrNull()?.sessionId)
+    }
+    var showAccountPicker by rememberSaveable { mutableStateOf(false) }
+
+    val targetSession = sessions.firstOrNull { it.sessionId == selectedSessionId }
+        ?: activeSession
+        ?: sessions.firstOrNull()
+
+    LaunchedEffect(targetSession?.sessionId) {
+        if (targetSession != null && selectedSessionId != targetSession.sessionId) {
+            selectedSessionId = targetSession.sessionId
+        }
+    }
+
+    LaunchedEffect(
+        targetSession?.sessionId,
+        targetSession?.instanceUrl,
+        targetSession?.accountId,
+        targetSession?.accessToken,
+        targetSession?.scopes,
+    ) {
+        if (targetSession != null) {
+            moderation?.selectAccount(targetSession.sessionId)
+        }
+        posting?.selectAccount(targetSession, syncFromServer = moderation == null)
+    }
+
     LaunchedEffect(initialPage) {
         if (!initialPageOpened) {
             initialPageOpened = true
-            SettingsPage.entries.firstOrNull { it.name == initialPage && it != SettingsPage.Root }?.let {
+            resolveInitialSettingsPage(initialPage)?.let {
                 nav.navigate(it.name) { launchSingleTop = true }
             }
         }
     }
+
     ScreenNavHost(
         navController = nav,
         startDestination = SettingsPage.Root.name,
@@ -85,9 +113,10 @@ fun SettingsScreen(
                     LicenseTextScreen(licenses, onBack = { nav.popBackStack() })
                 } else if (page == SettingsPage.Moderation && moderation != null) {
                     ModerationManagementScreen(
-                        moderation,
+                        viewModel = moderation,
                         onBack = { nav.popBackStack() },
                         avatarShape = preferences.timelineDisplay.avatarIconShape.toShape(),
+                        showAccountSwitcher = false,
                     )
                 } else {
                     SettingsPageContent(
@@ -106,55 +135,24 @@ fun SettingsScreen(
                         changingAccountOrder = changingAccountOrder,
                         accountOrderError = accountOrderError,
                         posting = posting,
+                        targetSession = targetSession,
+                        onOpenAccountSwitcher = { showAccountPicker = true },
                     )
                 }
             }
         }
     }
-}
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun CacheSettings(viewModel: SettingsMaintenanceViewModel) {
-    val state by viewModel.cacheState.collectAsStateWithLifecycle()
-    var confirm by rememberSaveable { mutableStateOf(false) }
-    val pillShapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp))
-    Column(Modifier.padding(20.dp)) {
-        Text(stringResource(R.string.settings_storage_cache_title), style = MaterialTheme.typography.titleMedium)
-        Text(
-            stringResource(R.string.settings_storage_cache_description),
-            Modifier.padding(vertical = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        FilledTonalButton(
-            onClick = { confirm = true },
-            enabled = !state.isClearing,
-            shapes = pillShapes,
-            colors = ButtonDefaults.filledTonalButtonColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-            ),
-        ) {
-            if (state.isClearing) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(if (state.isClearing) stringResource(R.string.settings_storage_clearing) else stringResource(R.string.settings_storage_clear_cache))
-        }
-        state.messageRes?.let { Text(stringResource(it), Modifier.padding(top = 12.dp)) }
-    }
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.settings_storage_clear_cache_title)) },
-            text = { Text(stringResource(R.string.settings_storage_clear_cache_confirmation)) },
-            confirmButton = {
-                DestructiveConfirmButton(
-                    text = stringResource(R.string.action_delete),
-                    onClick = { confirm = false; viewModel.clearCache() },
-                )
+    if (showAccountPicker) {
+        AccountSwitchDialog(
+            title = stringResource(R.string.account_switch_title),
+            sessions = sessions,
+            selectedSessionId = targetSession?.sessionId,
+            onSelected = { id ->
+                selectedSessionId = id
+                showAccountPicker = false
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) } },
+            onDismiss = { showAccountPicker = false },
         )
     }
 }

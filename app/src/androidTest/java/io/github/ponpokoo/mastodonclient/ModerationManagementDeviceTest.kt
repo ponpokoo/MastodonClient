@@ -180,8 +180,10 @@ class ModerationManagementDeviceTest {
                     preferences = preferences.preferences.collectAsStateWithLifecycle(initialValue = AppPreferences()).value,
                 )
             } }
+            rule.onNodeWithTag("settings_account_switcher").assertIsDisplayed()
             rule.onNodeWithTag("settings_category_Moderation").performScrollTo().performClick()
-            rule.onNodeWithTag("management_account_switcher").assertIsDisplayed()
+            rule.onNodeWithTag("settings_target_account_banner").assertIsDisplayed()
+            rule.onNodeWithTag("management_account_switcher").assertDoesNotExist()
             rule.onNodeWithContentDescription(appString(R.string.settings_moderation_refresh)).assertDoesNotExist()
             rule.onNodeWithText(appString(R.string.settings_moderation_words_page), useUnmergedTree = true).assertIsDisplayed()
             rule.onNodeWithText(appString(R.string.settings_moderation_mutes_page), useUnmergedTree = true).performClick()
@@ -204,9 +206,14 @@ class ModerationManagementDeviceTest {
             rule.onNode(hasText(appString(R.string.action_unset)) and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
             rule.onNodeWithText(appString(R.string.settings_moderation_undo)).assertIsDisplayed()
             rule.waitUntil(timeoutMillis = 4_000) { rule.onAllNodesWithText(appString(R.string.settings_moderation_undo)).fetchSemanticsNodes().isEmpty() }
+            // Return to Moderation Overview, then to Settings Root to switch target account.
             rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
-            rule.onNodeWithTag("management_account_switcher").performClick()
+            rule.onNodeWithContentDescription(appString(R.string.action_back)).performClick()
+            rule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("settings_account_switcher"))
+            rule.onNodeWithTag("settings_account_switcher").performClick()
             rule.onNodeWithText("別アカウント").performClick()
+            rule.onNodeWithText("@me · two.example").assertIsDisplayed()
+            rule.onNodeWithTag("settings_category_Moderation").performScrollTo().performClick()
             rule.onNodeWithText("@me · two.example").assertIsDisplayed()
             val blocksLabel = appString(R.string.settings_moderation_blocks_page)
             val filtersLabel = appString(R.string.settings_moderation_filters_page)

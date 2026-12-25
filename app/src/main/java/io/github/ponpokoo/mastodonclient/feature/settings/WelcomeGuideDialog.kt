@@ -80,7 +80,7 @@ internal fun StartupGuide(
     if (!saved.welcomeGuideCompleted) {
         WelcomeGuideDialog(
             onDismiss = { scope.launch { store.completeWelcomeGuide(BuildConfig.VERSION_CODE) } },
-            onNotifications = { onSettings(SettingsPage.Notifications.name) },
+            onNotifications = { onSettings(SettingsPage.NotificationsAndConnection.name) },
             onTextSize = { onSettings(SettingsPage.Timeline.name) },
             onTheme = { onSettings(SettingsPage.Appearance.name) },
             onUsageGuide = rememberUsageGuideOpener(saved.openLinksInApp),
@@ -122,12 +122,19 @@ internal fun StartupGuide(
 }
 
 @Composable
-internal fun rememberUsageGuideOpener(inApp: Boolean): () -> Unit {
+internal fun rememberUsageGuideOpener(
+    inApp: Boolean,
+    onNoBrowser: (() -> Unit)? = null,
+): () -> Unit {
     val context = LocalContext.current
     val launcher = remember(context) { WebLinkLauncher(context) }
     return {
         if (!launcher.open(USAGE_GUIDE_URL.toUri(), inApp = inApp)) {
-            Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
+            if (onNoBrowser != null) {
+                onNoBrowser()
+            } else {
+                Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 }
