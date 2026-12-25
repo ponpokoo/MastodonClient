@@ -23,7 +23,8 @@ adding, moving, or removing documentation entry points.
 - Release builds must not enable HTTP body logging.
 - Prefer current, non-deprecated Mastodon endpoints (for example `/api/v2/media`).
 - Follow `docs/ui-guidelines.md` for shared UI rules and its linked feature specifications in
-  `docs/ui/` for phone navigation, status rendering, theming, and timeline customization.
+  `docs/ui/` for phone navigation, status rendering, theming, timeline customization, and
+  settings/moderation.
   Tablet-specific UI is out of scope for the MVP.
 - Keep the project compiling and existing tests valid. Choose validation by change scope using
   `docs/project-setup.md`; do not run the full suite after every small edit.
