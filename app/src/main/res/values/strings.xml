@@ -101,13 +101,13 @@
     <string name="settings_connection_keep_refresh_position">Keep scroll position on refresh</string>
     <string name="settings_notifications_receive_title">How to receive notifications</string>
     <string name="settings_notifications_no_active_account">No active account</string>
-    <string name="settings_notifications_streaming_description">Updates timelines and notifications in real time. Works independently of push notifications.</string>
+    <string name="settings_notifications_streaming_description">Update timelines and notifications in real time</string>
     <string name="settings_notifications_polling">Periodic notifications (about every 15 min)</string>
-    <string name="settings_notifications_polling_description">Checks for new notifications periodically. Also works alongside push notifications. Notifications may be delayed or missed if the device restricts background activity.</string>
+    <string name="settings_notifications_polling_description">Check for new notifications alongside push</string>
     <string name="settings_notifications_polling_error">Could not schedule periodic checks. Turn periodic notifications off and back on again.</string>
     <string name="settings_notifications_android_title">Android notifications</string>
     <string name="settings_notifications_foreground">Show notifications while app is open</string>
-    <string name="settings_notifications_foreground_description">Also shows Android system notifications for new items arriving while the app is open. Turning this off does not affect the Notifications tab.</string>
+    <string name="settings_notifications_foreground_description">The Notifications tab updates even when off</string>
     <string name="settings_composer_visibility">Default visibility</string>
     <string name="status_saving">Saving…</string>
     <string name="settings_composer_alt_reminder">Remind when alt text is missing</string>
@@ -616,7 +616,7 @@
     <string name="lists_empty">No lists</string>
 
     <string name="settings_push_title">Push notifications</string>
-    <string name="settings_push_description">Receive notifications even when the app is closed. Works even when streaming is off.</string>
+    <string name="settings_push_description">Receive notifications while the app is closed</string>
     <string name="settings_push_preparing">Preparing: push service connection is not configured yet.</string>
     <string name="settings_push_off">Off</string>
     <string name="settings_push_needs_auth">Re-authorisation is required to grant notification permissions.</string>

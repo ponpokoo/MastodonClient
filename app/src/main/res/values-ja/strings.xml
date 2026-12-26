@@ -100,13 +100,13 @@
     <string name="settings_connection_keep_refresh_position">更新時に元の場所にとどまる</string>
     <string name="settings_notifications_receive_title">通知を受け取る方法</string>
     <string name="settings_notifications_no_active_account">閲覧中のアカウントがありません</string>
-    <string name="settings_notifications_streaming_description">タイムラインと通知をリアルタイムで更新します。Pushとは独立しています。</string>
+    <string name="settings_notifications_streaming_description">タイムラインと通知をリアルタイムで更新します</string>
     <string name="settings_notifications_polling">定期確認通知（約15分ごと）</string>
-    <string name="settings_notifications_polling_description">新着を定期的に確認します。Push利用中も補助として動作します。端末がバックグラウンド動作を制限している場合は、通知が遅れたり届かなかったりすることがあります。</string>
+    <string name="settings_notifications_polling_description">プッシュ通知の補助として新着を定期確認します</string>
     <string name="settings_notifications_polling_error">定期確認を登録できませんでした。定期確認通知を一度オフにしてから、もう一度オンにしてください。</string>
     <string name="settings_notifications_android_title">Android通知の表示</string>
     <string name="settings_notifications_foreground">アプリ表示中のAndroid通知</string>
-    <string name="settings_notifications_foreground_description">アプリを表示中に届いた新着をAndroid通知にも表示します。オフでも通知一覧の更新には影響しません。</string>
+    <string name="settings_notifications_foreground_description">オフでもアプリ内の通知一覧は更新されます</string>
     <string name="settings_composer_visibility">公開範囲</string>
     <string name="status_saving">保存中…</string>
     <string name="settings_composer_alt_reminder">代替テキスト未入力時に確認</string>
@@ -597,7 +597,7 @@
     <string name="lists_empty">リストがありません</string>
 
     <string name="settings_push_title">プッシュ通知</string>
-    <string name="settings_push_description">アプリを表示していない間も通知を受信します。ストリーミングがオフでも動作します。</string>
+    <string name="settings_push_description">アプリを閉じていても通知を受け取ります</string>
     <string name="settings_push_preparing">準備中：通知サービスへの接続設定が完了していません。</string>
     <string name="settings_push_off">オフ</string>
     <string name="settings_push_needs_auth">通知の権限を取得するため、再認証が必要です。</string>

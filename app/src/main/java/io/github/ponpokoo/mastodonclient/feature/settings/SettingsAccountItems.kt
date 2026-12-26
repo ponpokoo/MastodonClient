@@ -1,21 +1,9 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -31,7 +19,6 @@ import io.github.ponpokoo.mastodonclient.feature.common.AccountRemovalButton
 import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import sh.calvin.reorderable.ReorderableLazyListState
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 internal fun LazyListScope.accountItems(
     preferences: AppPreferences,
     activeSession: AccountSession?,
@@ -88,17 +75,13 @@ internal fun LazyListScope.accountItems(
         )
     }
     item {
-        FilledTonalButton(
-            onClick = onAddAccount,
-            shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-                .heightIn(min = 48.dp),
-        ) {
-            Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.login_add_account))
+        SettingsGroupCard(modifier = Modifier.padding(top = 4.dp)) {
+            SettingsActionRow(
+                title = stringResource(R.string.login_add_account),
+                leadingIcon = Icons.Outlined.PersonAdd,
+                onClick = onAddAccount,
+                modifier = Modifier.testTag("settings_add_account"),
+            )
         }
     }
     item {
@@ -106,7 +89,7 @@ internal fun LazyListScope.accountItems(
         AccountRemovalButton(
             activeSession,
             onLogout,
-            Modifier.fillMaxWidth().padding(top = 4.dp),
+            Modifier.padding(top = 8.dp),
             enabled = !busy,
         )
     }
