@@ -1,6 +1,6 @@
 # Nagisa
 
-<img src="app/release/google-play/icon-20261103/nagisa-app-icon-512.png" alt="Nagisaのアプリアイコン" width="128" height="128">
+<img src="app/release/google-play/current/icon-512.png" alt="Nagisaのアプリアイコン" width="128" height="128">
 
 Nagisaは、Android向けのMastodonクライアントです。タイムラインを読んだり、画像やアンケートを添えて投稿したり、通知を受け取ったりできます。異なるサーバーのアカウントを切り替えて使え、文字の大きさや操作ボタンの配置も調整できます。
 
