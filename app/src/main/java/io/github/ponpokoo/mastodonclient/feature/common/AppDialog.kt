@@ -108,12 +108,14 @@ internal fun AppDialogHeader(
     closeContentDescription: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    closeButtonModifier: Modifier = Modifier,
     maxLines: Int = 2,
 ) {
     AppDialogHeader(
         closeContentDescription = closeContentDescription,
         onDismiss = onDismiss,
         modifier = modifier,
+        closeButtonModifier = closeButtonModifier,
     ) {
         Text(
             text = title,
@@ -131,6 +133,7 @@ internal fun AppDialogHeader(
     closeContentDescription: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    closeButtonModifier: Modifier = Modifier,
     titleContent: @Composable () -> Unit,
 ) {
     Box(
@@ -151,6 +154,7 @@ internal fun AppDialogHeader(
             onClick = onDismiss,
             contentDescription = closeContentDescription,
             modifier = Modifier.align(Alignment.CenterEnd),
+            buttonModifier = closeButtonModifier,
         )
     }
 }
@@ -160,6 +164,7 @@ internal fun AppDialogCloseButton(
     onClick: () -> Unit,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    buttonModifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.surface.luminance() < 0.5f
@@ -169,7 +174,7 @@ internal fun AppDialogCloseButton(
     ) {
         Surface(
             onClick = onClick,
-            modifier = Modifier.size(40.dp),
+            modifier = buttonModifier.size(40.dp),
             shape = CircleShape,
             color = if (isDark) colorScheme.surfaceBright else colorScheme.surfaceContainerLow,
             border = BorderStroke(0.5.dp, colorScheme.outlineVariant.copy(alpha = 0.8f)),
@@ -190,12 +195,13 @@ internal fun AppDialogCloseButton(
 @Composable
 internal fun AppDialogCard(
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+            .padding(start = 14.dp, end = 14.dp, bottom = bottomPadding),
         shape = RoundedCornerShape(20.dp),
         color = appDialogCardColor(),
         border = appDialogCardBorder(),

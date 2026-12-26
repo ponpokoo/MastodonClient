@@ -1,11 +1,7 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
-import io.github.ponpokoo.mastodonclient.R
-import androidx.compose.ui.res.stringResource
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,32 +18,35 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.BuildConfig
+import io.github.ponpokoo.mastodonclient.R
 import io.github.ponpokoo.mastodonclient.core.preferences.UserPreferencesStore
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogCard
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogHeader
+import io.github.ponpokoo.mastodonclient.feature.common.AppDialogItemDivider
+import io.github.ponpokoo.mastodonclient.feature.common.AppModalDialog
 import io.github.ponpokoo.mastodonclient.feature.web.WebLinkLauncher
 import kotlinx.coroutines.launch
 
@@ -89,35 +88,11 @@ internal fun StartupGuide(
         updateNotice.versionCode == BuildConfig.VERSION_CODE &&
         updateNotice.versionCode > saved.updateNoticeSeenThroughVersionCode
     ) {
-        GuideDialog(
+        UpdateNoticeDialog(
             title = stringResource(R.string.update_notice_title, BuildConfig.VERSION_NAME),
-            dialogTag = "update_notice",
-            dismissLabel = stringResource(R.string.action_close),
-            dismissTag = "update_notice_close",
+            highlightResources = updateNotice.highlightResources,
             onDismiss = { scope.launch { store.dismissUpdateNotice(updateNotice.versionCode) } },
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                updateNotice.highlightResources.forEach { highlightRes ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 8.dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                        )
-                        Text(
-                            stringResource(highlightRes),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-        }
+        )
     }
 }
 
@@ -139,6 +114,7 @@ internal fun rememberUsageGuideOpener(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WelcomeGuideDialog(
     onDismiss: () -> Unit,
@@ -147,97 +123,170 @@ private fun WelcomeGuideDialog(
     onTheme: () -> Unit,
     onUsageGuide: () -> Unit,
 ) {
-    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    GuideDialog(
-        title = stringResource(R.string.welcome_title),
-        dialogTag = "welcome_guide",
-        dismissLabel = stringResource(R.string.welcome_start),
-        dismissTag = "welcome_start",
+    val maxHeight = LocalWindowInfo.current.containerDpSize.height * 0.85f
+    AppModalDialog(
         onDismiss = onDismiss,
+        modifier = Modifier.testTag("welcome_guide"),
+        maxHeight = maxHeight,
     ) {
-        Text(
-            stringResource(R.string.welcome_push_title),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
+        AppDialogHeader(
+            title = stringResource(R.string.welcome_title),
+            closeContentDescription = stringResource(R.string.action_close),
+            onDismiss = onDismiss,
         )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            stringResource(R.string.welcome_push_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
-        GuideLink(stringResource(R.string.welcome_setup_notifications), "welcome_notifications", onNotifications)
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = dividerColor)
-
-        Text(
-            stringResource(R.string.welcome_display_title),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-        )
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GuideLink(stringResource(R.string.welcome_text_size), "welcome_text_size", onTextSize)
-            GuideLink(stringResource(R.string.settings_appearance_theme), "welcome_theme", onTheme)
-        }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = dividerColor)
-
-        Text(
-            stringResource(R.string.welcome_usage_description),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Medium,
-        )
-        Spacer(Modifier.height(4.dp))
-        GuideLink(stringResource(R.string.welcome_open_usage), "welcome_usage", onUsageGuide, external = true)
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun GuideDialog(
-    title: String,
-    dialogTag: String,
-    dismissLabel: String,
-    dismissTag: String,
-    onDismiss: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().testTag(dialogTag),
+        // Keep the completion action reachable on small screens and with large system fonts.
+        AppDialogCard(
+            modifier = Modifier.weight(1f, fill = false),
+            bottomPadding = 10.dp,
         ) {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(16.dp))
-                // Keep the completion action reachable on small screens and with large system fonts.
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    content()
-                }
-                Spacer(Modifier.height(16.dp))
-                Button(
-                    onClick = onDismiss,
-                    shapes = ButtonDefaults.shapes(
-                        shape = CircleShape,
-                        pressedShape = RoundedCornerShape(12.dp),
-                    ),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag(dismissTag),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                GuideSection(
+                    title = stringResource(R.string.welcome_push_title),
+                    description = stringResource(R.string.welcome_push_description),
                 ) {
-                    Text(
-                        dismissLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                    GuideLink(
+                        label = stringResource(R.string.welcome_setup_notifications),
+                        tag = "welcome_notifications",
+                        onClick = onNotifications,
+                    )
+                }
+
+                AppDialogItemDivider()
+
+                GuideSection(
+                    title = stringResource(R.string.welcome_display_title),
+                    description = stringResource(R.string.welcome_display_description),
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GuideLink(
+                            label = stringResource(R.string.welcome_text_size),
+                            tag = "welcome_text_size",
+                            onClick = onTextSize,
+                        )
+                        GuideLink(
+                            label = stringResource(R.string.settings_appearance_theme),
+                            tag = "welcome_theme",
+                            onClick = onTheme,
+                        )
+                    }
+                }
+
+                AppDialogItemDivider()
+
+                GuideSection(
+                    title = stringResource(R.string.welcome_usage_title),
+                    description = stringResource(R.string.welcome_usage_description),
+                ) {
+                    GuideLink(
+                        label = stringResource(R.string.welcome_open_usage),
+                        tag = "welcome_usage",
+                        onClick = onUsageGuide,
+                        external = true,
                     )
                 }
             }
         }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            Button(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(
+                    shape = CircleShape,
+                    pressedShape = RoundedCornerShape(12.dp),
+                ),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .heightIn(min = 42.dp)
+                    .testTag("welcome_start"),
+            ) {
+                Text(
+                    stringResource(R.string.welcome_start),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdateNoticeDialog(
+    title: String,
+    highlightResources: List<Int>,
+    onDismiss: () -> Unit,
+) {
+    val maxHeight = LocalWindowInfo.current.containerDpSize.height * 0.85f
+    AppModalDialog(
+        onDismiss = onDismiss,
+        modifier = Modifier.testTag("update_notice"),
+        maxHeight = maxHeight,
+    ) {
+        AppDialogHeader(
+            title = title,
+            closeContentDescription = stringResource(R.string.action_close),
+            onDismiss = onDismiss,
+            closeButtonModifier = Modifier.testTag("update_notice_close"),
+        )
+        AppDialogCard(modifier = Modifier.weight(1f, fill = false)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                highlightResources.forEachIndexed { index, highlightRes ->
+                    if (index > 0) {
+                        AppDialogItemDivider()
+                    }
+                    Text(
+                        text = stringResource(highlightRes),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuideSection(
+    title: String,
+    description: String,
+    actions: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        actions()
     }
 }
 
@@ -261,16 +310,18 @@ private fun GuideLink(
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-        modifier = modifier.heightIn(min = 36.dp).testTag(tag),
+        modifier = modifier.heightIn(min = 34.dp).testTag(tag),
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-        if (external) {
-            Spacer(Modifier.width(4.dp))
-            Icon(
-                Icons.AutoMirrored.Outlined.OpenInNew,
-                contentDescription = stringResource(R.string.action_open_site),
-                modifier = Modifier.size(15.dp),
-            )
-        }
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.width(4.dp))
+        Icon(
+            imageVector = if (external) {
+                Icons.AutoMirrored.Outlined.OpenInNew
+            } else {
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight
+            },
+            contentDescription = if (external) stringResource(R.string.action_open_site) else null,
+            modifier = Modifier.size(if (external) 15.dp else 16.dp),
+        )
     }
 }
