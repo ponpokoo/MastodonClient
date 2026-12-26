@@ -180,9 +180,9 @@
     <string name="welcome_usage_description">Learn more about features and settings on the guide website.</string>
     <string name="welcome_open_usage">View usage guide</string>
     <string name="update_notice_title">What\'s new in %1$s</string>
-    <string name="update_notice_v45_widgets">Added list and post widgets. You can now see the latest posts from a list on your home screen.</string>
-    <string name="update_notice_v45_composer">Improved the new post button animation and made it easier to select post visibility and poll duration.</string>
-    <string name="update_notice_v45_video_thumbnail">Added thumbnails for attached videos in the composer.</string>
+    <string name="update_notice_v46_settings">Reorganised Settings into per-account and app-wide sections so you can change settings for any account without switching your active timeline.</string>
+    <string name="update_notice_v46_ui_unification">Unified the design of Settings, dialogs, and menus, and applied your avatar shape preference to account and reaction lists.</string>
+    <string name="update_notice_v46_composer_protection">Protected drafts and in-progress posts from being lost when opening the app from notifications, widgets, or shares while composing.</string>
     <string name="settings_storage_cache_title">Image cache</string>
     <string name="settings_storage_cache_description">Deletes temporary cached image data. Accounts, settings, and drafts are kept. Images will be downloaded again when viewed.</string>
     <string name="settings_storage_clearing">Clearing…</string>

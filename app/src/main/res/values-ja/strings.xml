@@ -179,9 +179,9 @@
     <string name="welcome_usage_description">その他の機能や設定の詳細はガイドサイトで確認できます。</string>
     <string name="welcome_open_usage">使い方を見る</string>
     <string name="update_notice_title">%1$s の更新内容</string>
-    <string name="update_notice_v45_widgets">リスト・投稿のウィジェットを追加しました。リストの最新の投稿をホーム画面で確認できます。</string>
-    <string name="update_notice_v45_composer">新規投稿ボタンのアニメーションや、公開範囲・投票期間の選択操作を改善しました。</string>
-    <string name="update_notice_v45_video_thumbnail">投稿画面で添付動画のサムネイルを追加しました。</string>
+    <string name="update_notice_v46_settings">設定画面を「アカウントごとの設定」と「アプリ全体の設定」に整理し、閲覧中のアカウントを変えずに各アカウントの設定を切り替えられるようにしました。</string>
+    <string name="update_notice_v46_ui_unification">設定画面やダイアログ、メニューのデザインを統一し、アカウント一覧や反応一覧にもユーザーアイコンの形の設定を反映しました。</string>
+    <string name="update_notice_v46_composer_protection">投稿を作成中に通知・ウィジェット・共有から開いたとき、編集内容や送信処理が失われないように改善しました。</string>
     <string name="settings_storage_cache_title">画像キャッシュ</string>
     <string name="settings_storage_cache_description">読み込んだ画像の一時データを削除します。アカウント・設定・下書きは保持されます。画像は表示時に再取得します。</string>
     <string name="settings_storage_clearing">削除中…</string>
