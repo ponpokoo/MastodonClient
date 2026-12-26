@@ -132,8 +132,8 @@ internal fun SettingsAccountScopeCard(
 @Composable
 internal fun SettingsAccountScopeCard(
     session: AccountSession?,
-    avatarShape: Shape = CircleShape,
     modifier: Modifier = Modifier,
+    avatarShape: Shape = CircleShape,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SettingsAccountScopeCard(
@@ -173,8 +173,8 @@ internal fun SettingsInCardSubheader(
 @Composable
 internal fun SettingsTargetAccountBanner(
     session: AccountSession?,
-    avatarShape: Shape = CircleShape,
     modifier: Modifier = Modifier,
+    avatarShape: Shape = CircleShape,
     inScopeCard: Boolean = false,
 ) {
     Surface(
@@ -403,10 +403,10 @@ internal fun SettingsInfoRow(
 internal fun SwitchRow(
     label: String,
     checked: Boolean,
+    modifier: Modifier = Modifier,
     description: String? = null,
     errorText: String? = null,
     disabled: Boolean = false,
-    modifier: Modifier = Modifier,
     switchModifier: Modifier = Modifier,
     onCheckedChange: (Boolean) -> Unit,
 ) {
@@ -456,9 +456,9 @@ internal fun <T> ChoiceRow(
     label: String,
     selected: T,
     choices: List<T>,
+    modifier: Modifier = Modifier,
     disabled: Boolean = false,
     description: String? = null,
-    modifier: Modifier = Modifier,
     choiceLabel: @Composable (T) -> String = { it.displayLabel() },
     onSelected: (T) -> Unit,
 ) {
