@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -169,15 +170,34 @@ private fun ColumnScope.CropControls(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CropToolbar(title: String, onCancel: () -> Unit, confirmEnabled: Boolean, onConfirm: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Button(
-            onClick = onConfirm,
-            enabled = confirmEnabled,
-            shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        ) { Text(stringResource(R.string.action_confirm)) }
+    Layout(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        content = {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Button(
+                onClick = onConfirm,
+                enabled = confirmEnabled,
+                shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(10.dp)),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            ) { Text(stringResource(R.string.action_confirm)) }
+        },
+    ) { (cancel, label, confirm), constraints ->
+        // Match the wider localized action, reserving at least a third for the title.
+        val width = constraints.maxWidth
+        val actionWidth = maxOf(cancel.maxIntrinsicWidth(constraints.maxHeight), confirm.maxIntrinsicWidth(constraints.maxHeight))
+            .coerceAtMost(width / 3)
+        val actions = constraints.copy(minWidth = actionWidth, maxWidth = actionWidth)
+        val left = cancel.measure(actions)
+        val right = confirm.measure(actions)
+        val titleWidth = width - 2 * actionWidth
+        val center = label.measure(constraints.copy(minWidth = titleWidth, maxWidth = titleWidth))
+        val height = maxOf(left.height, center.height, right.height)
+        layout(width, height) {
+            left.placeRelative(0, (height - left.height) / 2)
+            center.placeRelative(actionWidth, (height - center.height) / 2)
+            right.placeRelative(width - actionWidth, (height - right.height) / 2)
+        }
     }
 }
 

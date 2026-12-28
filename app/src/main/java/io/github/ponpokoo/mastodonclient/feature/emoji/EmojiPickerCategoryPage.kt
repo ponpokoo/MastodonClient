@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -345,9 +346,15 @@ internal fun EmojiPickerCategoryPage(
             standardGroups.isEmpty() && customGroups.isEmpty() && savedEmojis.isEmpty() &&
             (!showFavorites || data.favoritesError == null)) {
             item(key = "empty") {
-                Text(if (categoryKey == "history" && query.isBlank()) stringResource(R.string.emoji_history_empty)
-                    else if (showFavorites && query.isBlank()) stringResource(R.string.emoji_favourites_empty)
-                    else stringResource(R.string.emoji_search_empty), Modifier.padding(12.dp))
+                Text(
+                    text = stringResource(when {
+                        categoryKey == "history" && query.isBlank() -> R.string.emoji_history_empty
+                        showFavorites && query.isBlank() -> R.string.emoji_favourites_empty
+                        else -> R.string.emoji_search_empty
+                    }),
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }

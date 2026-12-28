@@ -219,7 +219,10 @@ internal fun ProfileContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(state.profileError?.resolve() ?: stringResource(R.string.profile_display_failed))
+            Text(
+                state.profileError?.resolve() ?: stringResource(R.string.profile_display_failed),
+                textAlign = TextAlign.Center,
+            )
             TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
         else -> AppPullToRefreshBox(
@@ -381,18 +384,34 @@ internal fun ProfileContent(
                 )
             }
                 if (statuses.isEmpty() && relationship?.let { it.muting || it.blocking } == true) {
-                    item(contentType = "message") { Text(stringResource(R.string.profile_posts_hidden), modifier = Modifier.padding(20.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item(contentType = "message") {
+                        Text(
+                            stringResource(R.string.profile_posts_hidden),
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 } else if (statuses.isEmpty() && state.selectedHashtag != null && pageLoaded && pageState?.error == null) {
-                    item(contentType = "message") { Text(stringResource(R.string.profile_hashtag_empty), modifier = Modifier.padding(20.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item(contentType = "message") {
+                        Text(
+                            stringResource(R.string.profile_hashtag_empty),
+                            modifier = Modifier.fillMaxWidth().padding(20.dp),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (loadingMore && !isPullRefreshing) {
                     item(contentType = "loading_more") { ListLoadingMoreIndicator(label = slowLoadingLabel) }
                 } else if (pageState?.error != null) {
                     item(contentType = "error") {
                         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(pageState.error.resolve(), color = MaterialTheme.colorScheme.error)
+                            Text(
+                                pageState.error.resolve(),
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
                             if (isSelectedPage) TextButton(onClick = onRetryPosts) { Text(stringResource(R.string.action_retry)) }
                         }
                     }

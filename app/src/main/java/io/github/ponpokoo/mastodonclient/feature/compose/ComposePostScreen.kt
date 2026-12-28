@@ -72,6 +72,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ponpokoo.mastodonclient.R
@@ -476,6 +477,7 @@ fun ComposePostScreen(
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                         Text(
                             stringResource(R.string.compose_drafts_empty),
+                            textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -497,7 +499,7 @@ fun ComposePostScreen(
                                 onDelete = { draftToDelete = draft },
                             )
                             if (index < state.drafts.lastIndex) {
-                                AppDialogItemDivider()
+                                AppDialogItemDivider(startIndent = DraftContentInset, endIndent = DraftContentInset)
                             }
                         }
                     }

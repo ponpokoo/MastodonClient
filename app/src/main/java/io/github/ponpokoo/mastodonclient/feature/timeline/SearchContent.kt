@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.core.preferences.AppPreferences
 import io.github.ponpokoo.mastodonclient.domain.model.MediaAttachment
@@ -214,7 +215,11 @@ internal fun SearchContent(
                     }
                     if (tab.error != null) item {
                         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(tab.error.message().resolve(), color = MaterialTheme.colorScheme.error)
+                            Text(
+                                tab.error.message().resolve(),
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
                             TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                         }
                     } else if (tab.isLoadingMore && !tab.isSearching) item { ListLoadingMoreIndicator() }

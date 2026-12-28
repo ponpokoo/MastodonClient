@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
@@ -251,7 +252,10 @@ fun StatusDetailScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(state.errorMessage?.resolve() ?: stringResource(R.string.post_detail_unavailable))
+                    Text(
+                        state.errorMessage?.resolve() ?: stringResource(R.string.post_detail_unavailable),
+                        textAlign = TextAlign.Center,
+                    )
                     TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
                 }
                 else -> Box(Modifier.fillMaxSize().padding(padding.withoutBottomPadding())) {
@@ -558,8 +562,11 @@ internal fun StatusAccountsDialog(
         AppDialogCard(modifier = Modifier.weight(1f, fill = false)) {
             when {
                 isLoading && accounts.isEmpty() -> Spacer(Modifier.height(64.dp))
-                errorMessage != null && accounts.isEmpty() -> Column(Modifier.padding(20.dp)) {
-                    Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                errorMessage != null && accounts.isEmpty() -> Column(
+                    Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(errorMessage, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                     TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                 }
                 accounts.isEmpty() -> Box(
@@ -568,6 +575,7 @@ internal fun StatusAccountsDialog(
                 ) {
                     Text(
                         stringResource(R.string.post_detail_accounts_empty),
+                        textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -596,8 +604,11 @@ internal fun StatusAccountsDialog(
                         }
                     }
                     if (errorMessage != null) item {
-                        Column(Modifier.padding(20.dp)) {
-                            Text(errorMessage, color = MaterialTheme.colorScheme.error)
+                        Column(
+                            Modifier.fillMaxWidth().padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(errorMessage, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                             TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                         }
                     }

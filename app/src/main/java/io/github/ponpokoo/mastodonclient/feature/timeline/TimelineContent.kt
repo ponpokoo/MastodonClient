@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -119,12 +120,12 @@ internal fun TimelineContent(
     when {
         state.isInitialLoading -> ListLoadingContent(Modifier.padding(padding))
         rows.isEmpty() && state.errorMessage != null -> CenteredMessage(padding) {
-            Text(state.errorMessage.resolve(), color = MaterialTheme.colorScheme.error)
+            Text(state.errorMessage.resolve(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
             TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
         }
         rows.isEmpty() -> CenteredMessage(padding) {
-            Text(stringResource(R.string.timeline_home_empty))
+            Text(stringResource(R.string.timeline_home_empty), textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onRetry) { Text(stringResource(R.string.action_reload)) }
         }
@@ -198,7 +199,9 @@ internal fun TimelineContent(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            TextButton(onClick = onRetry) { Text(stringResource(R.string.timeline_retry_pagination)) }
+                            TextButton(onClick = onRetry) {
+                                Text(stringResource(R.string.timeline_retry_pagination), textAlign = TextAlign.Center)
+                            }
                         }
                     }
                 }

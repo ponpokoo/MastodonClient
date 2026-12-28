@@ -55,11 +55,21 @@ class NotificationGroupingDeviceTest {
             )
         } }
         rule.onAllNodesWithText("投稿の本文はそのまま").onFirst().assertExists()
+        val avatars = rule.onAllNodesWithTag("notification_actor_avatar", useUnmergedTree = true)
+        val single = avatars.onFirst().fetchSemanticsNode().boundsInRoot
+        val quote = rule.onAllNodesWithTag("notification_status_quote").onFirst().fetchSemanticsNode().boundsInRoot
+        assertEquals(single.left, quote.left, 1f)
         rule.runOnIdle { grouped.value = true }
         rule.onAllNodesWithTag("notification_status_quote").assertCountEquals(1)
         rule.onNodeWithText("投稿の本文はそのまま").assertExists()
         rule.onNodeWithTag("notification_status_author_avatar", useUnmergedTree = true).assertExists()
-        rule.onAllNodesWithTag("notification_actor_avatar", useUnmergedTree = true).assertCountEquals(5)
+        avatars.assertCountEquals(5)
+        val first = avatars.onFirst().fetchSemanticsNode().boundsInRoot
+        val summary = rule.onNodeWithTag("notification_group_summary", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(single.width, first.width, 1f)
+        assertEquals(single.left, first.left, 1f)
+        assertEquals(first.left, summary.left, 1f)
+        assertEquals(first.left, rule.onNodeWithTag("notification_status_quote").fetchSemanticsNode().boundsInRoot.left, 1f)
         rule.onNodeWithTag("notification_group_time", useUnmergedTree = true).assertTextEquals(appQuantityString(R.plurals.relative_time_minutes_ago, 5, 5))
         for (id in 1..5) {
             rule.onNodeWithContentDescription(appString(R.string.account_open_profile, "通知者$id")).performClick()

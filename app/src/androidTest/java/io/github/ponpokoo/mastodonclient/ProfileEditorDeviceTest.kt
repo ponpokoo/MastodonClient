@@ -134,6 +134,10 @@ class ProfileEditorDeviceTest {
             } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {
                 throw AssertionError(rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("all") { true }, useUnmergedTree = true).printToString(), error)
             }
+            val cancel = rule.onNodeWithText(appString(R.string.action_cancel)).fetchSemanticsNode().boundsInRoot
+            val confirm = done[0].fetchSemanticsNode().boundsInRoot
+            val title = rule.onNodeWithText(appString(R.string.profile_crop_header)).fetchSemanticsNode().boundsInRoot
+            assertEquals((cancel.left + confirm.right) / 2, title.center.x, 1f)
             done[0].performClick()
             val selection = rule.runOnIdle { selected }
             assertNotNull(selection)

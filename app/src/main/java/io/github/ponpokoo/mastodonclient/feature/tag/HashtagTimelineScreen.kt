@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
@@ -153,7 +154,11 @@ fun HashtagTimelineScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(state.errorMessage?.resolve() ?: stringResource(R.string.tag_timeline_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    state.errorMessage?.resolve() ?: stringResource(R.string.tag_timeline_empty),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
                 if (state.errorMessage != null) {
                     TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.action_retry)) }
                 }

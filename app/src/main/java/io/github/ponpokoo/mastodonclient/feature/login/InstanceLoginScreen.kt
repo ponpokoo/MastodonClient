@@ -279,13 +279,14 @@ internal fun InstanceLoginContent(
                         shape = RoundedCornerShape(20.dp),
                         color = colors.surfaceContainer,
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 6.dp)) {
+                        // The end-aligned TextButton supplies its own 16.dp label inset.
+                        Column(Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, bottom = 6.dp)) {
                             Text(
                                 text = stringResource(
                                     R.string.login_server_connected,
                                     instance.title?.takeIf { it.isNotBlank() } ?: instance.host,
                                 ),
-                                modifier = Modifier.testTag("instance_success"),
+                                modifier = Modifier.padding(end = 16.dp).testTag("instance_success"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.primary,
@@ -295,7 +296,7 @@ internal fun InstanceLoginContent(
                                 instance.baseUrl,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
-                                modifier = Modifier.testTag("confirmed_instance_url"),
+                                modifier = Modifier.padding(end = 16.dp).testTag("confirmed_instance_url"),
                             )
                             TextButton(
                                 onClick = { onInstanceChanged(state.instanceInput); inputFocus.requestFocus() },

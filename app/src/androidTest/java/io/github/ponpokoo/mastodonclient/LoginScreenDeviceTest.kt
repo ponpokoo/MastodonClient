@@ -80,6 +80,16 @@ class LoginScreenDeviceTest {
         compose.onNodeWithTag("discover_button").assertDoesNotExist()
         compose.onNodeWithTag("authorize_button").assertIsDisplayed()
         compose.onNodeWithTag("confirmed_instance_url").assert(hasText("https://one.example"))
+        val cardCenter = compose.onNodeWithTag("authorize_button").fetchSemanticsNode().boundsInRoot.center.x
+        val title = compose.onNodeWithTag("instance_success").fetchSemanticsNode()
+        val change = compose.onNodeWithText(appString(R.string.login_change_server), useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val textCenter = if (title.layoutInfo.layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) {
+            (title.boundsInRoot.left + change.right) / 2
+        } else {
+            (title.boundsInRoot.right + change.left) / 2
+        }
+        assertEquals(cardCenter, textCenter, 1f)
         capture("login-confirmed.png")
         compose.onNodeWithTag("instance_input").performTextReplacement("two.example")
         compose.onNodeWithTag("authorize_button").assertDoesNotExist()

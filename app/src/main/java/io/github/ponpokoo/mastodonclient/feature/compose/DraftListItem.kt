@@ -28,6 +28,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+internal val DraftContentInset = 20.dp
+private val DraftMenuInset = 12.dp
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DraftListItem(
@@ -58,7 +61,7 @@ internal fun DraftListItem(
     })
     Column(
         Modifier.fillMaxWidth().combinedClickable(enabled = enabled, onClick = onRestore, onLongClick = onDelete)
-            .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+            .padding(start = DraftContentInset, end = DraftMenuInset, top = 8.dp, bottom = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(34.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
@@ -93,10 +96,10 @@ internal fun DraftListItem(
                         .ifBlank { stringResource(R.string.compose_draft_no_text) },
                 )
             } },
-            Modifier.padding(top = 4.dp, bottom = 10.dp, end = 8.dp),
+            Modifier.padding(top = 4.dp, bottom = 10.dp, end = DraftContentInset - DraftMenuInset),
             style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
-        FlowRow(Modifier.fillMaxWidth().padding(end = 8.dp),
+        FlowRow(Modifier.fillMaxWidth().padding(end = DraftContentInset - DraftMenuInset),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val displayLocale = currentDisplayLocale()
             val formatter = remember(pattern, displayLocale) { DateTimeFormatter.ofPattern(pattern, displayLocale) }

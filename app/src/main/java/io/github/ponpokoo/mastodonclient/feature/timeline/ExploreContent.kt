@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -132,7 +133,11 @@ internal fun ExploreContent(state: ExploreUiState, onSelect: (ExploreFeed) -> Un
                     }
                     if (tab.error != null) item {
                         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(tab.error.resolve(), color = MaterialTheme.colorScheme.error)
+                            Text(
+                                tab.error.resolve(),
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
                             TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                         }
                     } else if (tab.loadingMore && !tab.loading) item { ListLoadingMoreIndicator() }

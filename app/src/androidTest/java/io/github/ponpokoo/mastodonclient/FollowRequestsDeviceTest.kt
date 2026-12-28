@@ -68,6 +68,10 @@ class FollowRequestsDeviceTest {
                 }
             }
         }
+        val nameStart = rule.onNodeWithText(account.displayName, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        for (tag in listOf("follow_request_approve", "notification_follow_requests_link")) {
+            assertEquals(nameStart, rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.left, 2f)
+        }
         rule.onNodeWithText(account.displayName).performClick()
         rule.onNodeWithTag("notification_follow_requests_link").performClick()
         rule.runOnIdle {

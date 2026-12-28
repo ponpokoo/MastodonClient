@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Poll
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +59,13 @@ import io.github.ponpokoo.mastodonclient.feature.common.toShape
 import io.github.ponpokoo.mastodonclient.feature.timeline.relativeTime
 import io.github.ponpokoo.mastodonclient.ui.theme.FavouriteIconColor
 
+internal val NotificationMargin = 16.dp
+private val NotificationTypeSize = 20.dp
+private val NotificationGap = 8.dp
+private val NotificationAvatarSize = 34.dp
+internal val NotificationAvatarStart = NotificationMargin + NotificationTypeSize + NotificationGap
+internal val NotificationNameStart = NotificationAvatarStart + NotificationAvatarSize + NotificationGap
+
 @Composable
 internal fun GroupedNotificationHeader(
     row: NotificationDisplayRow,
@@ -72,12 +79,12 @@ internal fun GroupedNotificationHeader(
         notification.type == "reblog" -> Icons.Filled.Repeat to stringResource(R.string.notifications_action_boosted)
         else -> Icons.Filled.Star to stringResource(R.string.notifications_action_favourited)
     }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp)) {
-        Box(Modifier.width(34.dp).padding(top = 10.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = NotificationMargin, vertical = 2.dp)) {
+        Box(Modifier.width(NotificationTypeSize).padding(top = 10.dp)) {
             if (notification.isEmojiReaction) NotificationReactionIcon(notification)
             else NotificationTypeIcon(icon, action, notification.type)
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(NotificationGap))
         Column(Modifier.weight(1f)) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -85,11 +92,17 @@ internal fun GroupedNotificationHeader(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     row.accounts.take(5).forEach { account ->
-                        IconButton(onClick = { onAccountClick(account.id) }, modifier = Modifier.size(40.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .width(NotificationAvatarSize + NotificationGap)
+                                .height(40.dp)
+                                .clickable(role = Role.Button) { onAccountClick(account.id) },
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
                             AsyncImage(
                                 model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(account.avatarUrl),
                                 contentDescription = stringResource(R.string.account_open_profile, account.displayName),
-                                modifier = Modifier.size(30.dp).clip(avatarIconShape.toShape())
+                                modifier = Modifier.size(NotificationAvatarSize).clip(avatarIconShape.toShape())
                                     .testTag("notification_actor_avatar"),
                                 contentScale = ContentScale.Crop,
                             )
@@ -148,7 +161,7 @@ internal fun NotificationHeader(
     }
     Row(
         modifier = Modifier.fillMaxWidth().clickable { onAccountClick(notification.account.id) }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = NotificationMargin, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (notification.isEmojiReaction) {
@@ -156,15 +169,15 @@ internal fun NotificationHeader(
         } else {
             NotificationTypeIcon(icon, action, notification.type)
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(NotificationGap))
         AsyncImage(
             model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(notification.account.avatarUrl),
             contentDescription = null,
-            modifier = Modifier.size(34.dp).clip(avatarIconShape.toShape())
+            modifier = Modifier.size(NotificationAvatarSize).clip(avatarIconShape.toShape())
                 .testTag("notification_actor_avatar"),
             contentScale = ContentScale.Crop,
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(NotificationGap))
         Column {
             CustomEmojiText(
                 notification.account.displayName,
@@ -207,19 +220,19 @@ private fun FollowNotificationHeader(
     )
     Row(
         modifier = Modifier.fillMaxWidth().clickable { onAccountClick(notification.account.id) }
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = NotificationMargin, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NotificationTypeIcon(Icons.Filled.PersonAdd, action, notification.type)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(NotificationGap))
         AsyncImage(
             model = io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel(notification.account.avatarUrl),
             contentDescription = null,
-            modifier = Modifier.size(34.dp).clip(avatarIconShape.toShape())
+            modifier = Modifier.size(NotificationAvatarSize).clip(avatarIconShape.toShape())
                 .testTag("notification_actor_avatar"),
             contentScale = ContentScale.Crop,
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(NotificationGap))
         Column(Modifier.weight(1f)) {
             Text(
                 text = replaceCustomEmojiShortcodes(summary, notification.account.customEmojis),
@@ -248,7 +261,7 @@ internal fun NotificationTypeIcon(icon: ImageVector, action: String, type: Strin
     Icon(
         imageVector = icon,
         contentDescription = action,
-        modifier = Modifier.size(20.dp).testTag("notification_type_icon"),
+        modifier = Modifier.size(NotificationTypeSize).testTag("notification_type_icon"),
         tint = tint,
     )
 }
@@ -265,11 +278,11 @@ private fun NotificationReactionIcon(notification: TimelineNotification) {
             model = imageUrl,
             contentDescription = stringResource(R.string.notifications_reaction_description, reaction.name),
             onError = { imageLoadFailed = true },
-            modifier = Modifier.size(20.dp).testTag("notification_type_icon"),
+            modifier = Modifier.size(NotificationTypeSize).testTag("notification_type_icon"),
             contentScale = ContentScale.Fit,
         )
         else -> Box(
-            Modifier.size(20.dp).testTag("notification_type_icon"),
+            Modifier.size(NotificationTypeSize).testTag("notification_type_icon"),
             contentAlignment = Alignment.Center,
         ) {
             Text(reaction.name, fontSize = 18.sp, lineHeight = 20.sp, maxLines = 1)

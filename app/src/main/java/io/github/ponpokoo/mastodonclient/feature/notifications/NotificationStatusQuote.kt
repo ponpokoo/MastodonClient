@@ -72,7 +72,8 @@ internal fun NotificationStatusQuote(
     }
     Surface(
         onClick = { if (visible) onStatusClick(status.statusId) },
-        modifier = Modifier.fillMaxWidth().padding(start = 58.dp, end = 16.dp, bottom = 10.dp)
+        modifier = Modifier.fillMaxWidth()
+            .padding(start = NotificationAvatarStart, end = NotificationMargin, bottom = 10.dp)
             .testTag("notification_status_quote"),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,

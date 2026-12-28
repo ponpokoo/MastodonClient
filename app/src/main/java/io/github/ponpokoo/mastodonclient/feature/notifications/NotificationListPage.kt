@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ponpokoo.mastodonclient.R
@@ -150,7 +151,7 @@ internal fun NotificationListPage(
                                     onFollowRequestDecision(state.sessionGeneration, notification.account.id, decision, notification.id)
                                 },
                                 onOpenList = onOpenFollowRequests,
-                                modifier = Modifier.padding(start = 58.dp, end = 16.dp, bottom = 4.dp),
+                                modifier = Modifier.padding(start = NotificationNameStart, end = NotificationMargin, bottom = 4.dp),
                             )
                         }
                         notification.status?.let {
@@ -170,7 +171,11 @@ internal fun NotificationListPage(
             } else if (supported && pageState.notificationsError != null) {
                 item(contentType = "error") {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(pageState.notificationsError.resolve(), color = MaterialTheme.colorScheme.error)
+                        Text(
+                            pageState.notificationsError.resolve(),
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                        )
                         TextButton(onClick = if (pageState.notificationsErrorIsPagination) onLoadMore else onRefresh) {
                             Text(stringResource(R.string.action_retry))
                         }
