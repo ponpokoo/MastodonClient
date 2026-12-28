@@ -1,6 +1,8 @@
 package io.github.ponpokoo.mastodonclient.widget
 
+import io.github.ponpokoo.mastodonclient.domain.model.ServerFilter
 import io.github.ponpokoo.mastodonclient.domain.model.StatusAuthor
+import io.github.ponpokoo.mastodonclient.domain.model.StatusFilterResult
 import io.github.ponpokoo.mastodonclient.domain.model.TimelineStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -13,12 +15,14 @@ class ListWidgetStateTest {
         val valid = (1..25).map { index ->
             status("post-$index", avatarUrl = "https://example.social/avatars/$index.png")
         }
+        val filter = ServerFilter("filter-1", "Server filter", setOf("home"), action = "warn")
         val statuses = listOf(
             status("private").copy(visibility = "private"),
             status("unlisted").copy(visibility = "unlisted"),
             status("cw").copy(spoilerText = "Warning"),
             status("media").copy(sensitive = true),
             status("muted").copy(contentHtml = "Hidden term"),
+            status("filtered").copy(filtered = listOf(StatusFilterResult(filter))),
             status("blank").copy(contentHtml = " "),
             valid.first().copy(timelineId = "boost"),
         ) + valid
