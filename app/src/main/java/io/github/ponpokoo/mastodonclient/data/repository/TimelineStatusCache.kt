@@ -102,11 +102,17 @@ internal class TimelineStatusCache(
         } + VersionedStatusUpdate(version, change)).sortedBy { it.version }
     }
 
-    fun invalidateCachedStatus(session: AccountSession, statusId: String) = synchronized(statusCache) {
-        val key = cacheKey(session, statusId)
-        recentStatusUpdates.remove(key)
-        completedReplyReads.remove(key)
-        statusCache.remove(key)
+    suspend fun invalidateCachedStatus(session: AccountSession, statusId: String) {
+        synchronized(statusCache) {
+            val key = cacheKey(session, statusId)
+            recentStatusUpdates.remove(key)
+            completedReplyReads.remove(key)
+            statusCache.remove(key)
+        }
+        // A failed cache write must not turn a successful deletion into a failed request.
+        runCatching {
+            statusWrites.withLock { notificationLocalDataSource?.deleteStatusNotifications(session, statusId) }
+        }
     }
 
     private fun TimelinePage.withRecentActions(session: AccountSession): TimelinePage = synchronized(statusCache) {

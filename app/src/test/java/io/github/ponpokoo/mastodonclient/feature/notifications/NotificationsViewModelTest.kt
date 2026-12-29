@@ -115,7 +115,52 @@ class NotificationsViewModelTest : ScreenViewModelTestBase() {
 
         browsing.publish(browsing.snapshot.value, BrowsingSession.Change.StatusDeleted("post"))
         advanceUntilIdle()
-        assertTrue(saved.last().all { it.status == null })
+        assertTrue(saved.last().isEmpty())
+        assertEquals(0, viewModel.uiState.value.unreadNotifications)
+        assertTrue(viewModel.uiState.value.highlightedNotificationIds.isEmpty())
+    }
+
+    @Test fun deletionDuringRefreshKeepsRepliesAndFollowsAndRejectsLateNotifications() = runTest(dispatcher) {
+        val response = CompletableDeferred<Result<NotificationPage>>()
+        val favourite = testNotification("fav").copy(type = "favourite")
+        val reply = testNotification("reply").copy(status = testStatus("reply-post").copy(inReplyToId = "post"))
+        val follow = testNotification("follow").copy(type = "follow", status = null)
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getNotifications(session: AccountSession, maxId: String?, limit: Int) =
+                if (session == testAccount) response.await() else Result.success(NotificationPage(listOf(favourite), null, true))
+        }
+        val browsing = BrowsingSession().apply { activate(testAccount) }
+        val model = own(NotificationsViewModel(repository, browsing))
+        advanceUntilIdle()
+        val snapshot = browsing.snapshot.value
+        browsing.publish(snapshot, BrowsingSession.Change.Stream(TimelineStreamEvent.NotificationReceived(favourite)))
+        advanceUntilIdle()
+        assertEquals(setOf("fav"), model.uiState.value.pendingNewNotificationIds)
+        browsing.publish(snapshot, BrowsingSession.Change.StatusDeleted("post"))
+        advanceUntilIdle()
+        response.complete(Result.success(NotificationPage(listOf(favourite, favourite.copy(id = "boost", type = "reblog"),
+            reply, follow), null, true)))
+        browsing.publish(snapshot, BrowsingSession.Change.Stream(TimelineStreamEvent.NotificationReceived(favourite)))
+        advanceUntilIdle()
+        assertEquals(listOf(reply, follow), model.uiState.value.notifications.withoutDisplayScope())
+        assertEquals(0, model.uiState.value.unreadNotifications)
+        browsing.activate(secondAccount)
+        advanceUntilIdle()
+        assertEquals(listOf(favourite), model.uiState.value.notifications.withoutDisplayScope())
+    }
+
+    @Test fun restoredHistorySkipsOldBodylessReactionsButKeepsFollows() = runTest(dispatcher) {
+        val follow = testNotification("follow").copy(type = "follow", status = null)
+        val repository = object : ScreenRepositoryFake() {
+            override suspend fun getCachedNotifications(session: AccountSession) =
+                Result.success(CachedNotifications(listOf(testNotification("old").copy(type = "favourite", status = null), follow)))
+            override suspend fun getNotifications(session: AccountSession, maxId: String?, limit: Int) =
+                Result.failure<NotificationPage>(IllegalStateException("offline"))
+        }
+        val browsing = BrowsingSession().apply { activate(testAccount) }
+        val model = own(NotificationsViewModel(repository, browsing))
+        advanceUntilIdle()
+        assertEquals(listOf(follow), model.uiState.value.notifications)
     }
 
     @Test fun delayedDiskReadCannotRestorePreviousAccount() = runTest(dispatcher) {

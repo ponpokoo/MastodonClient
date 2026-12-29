@@ -15,6 +15,13 @@ internal val TimelineNotification.isFollowRequest: Boolean
 internal fun TimelineNotification.isFollowRequestFrom(accountId: String): Boolean =
     isFollowRequest && account.id == accountId
 
+// A reply is a separate post. Only its own ID (or a boost wrapper) identifies it here.
+internal fun TimelineNotification.referencesStatus(id: String): Boolean =
+    status?.let { it.statusId == id || it.timelineId == id } == true
+
+internal val TimelineNotification.missingRequiredStatus: Boolean
+    get() = status == null && (isEmojiReaction || type in listOf("favourite", "reblog", "mention", "reply"))
+
 enum class NotificationCategory {
     All, Mentions, Reactions;
 

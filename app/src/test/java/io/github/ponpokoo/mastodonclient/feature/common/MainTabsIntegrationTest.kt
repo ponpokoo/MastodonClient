@@ -287,7 +287,7 @@ class MainTabsIntegrationTest : ScreenViewModelTestBase() {
         advanceUntilIdle()
         assertTrue(timeline.uiState.value.statuses.isEmpty())
         assertTrue(search.uiState.value.searchResults!!.statuses.isEmpty())
-        assertNull(notifications.uiState.value.notifications.single().status)
+        assertTrue(notifications.uiState.value.notifications.isEmpty())
         assertTrue(profile.uiState.value.profile!!.statuses.isEmpty())
     }
 

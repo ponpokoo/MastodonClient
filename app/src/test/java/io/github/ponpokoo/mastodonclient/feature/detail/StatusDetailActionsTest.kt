@@ -22,6 +22,7 @@ import io.github.ponpokoo.mastodonclient.feature.common.ScreenViewModelTestBase
 import io.github.ponpokoo.mastodonclient.feature.common.secondAccount
 import io.github.ponpokoo.mastodonclient.feature.common.testAccount
 import io.github.ponpokoo.mastodonclient.feature.common.testStatus
+import io.github.ponpokoo.mastodonclient.feature.notifications.NotificationsViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -45,6 +46,27 @@ class StatusDetailActionsTest : ScreenViewModelTestBase() {
     private open class Repository : ScreenRepositoryFake() {
         override suspend fun getStatusDetail(session: AccountSession, statusId: String) =
             Result.success(StatusDetail(testStatus(statusId), emptyList(), emptyList()))
+    }
+
+    @Test fun onlySuccessfulDetailDeletionRemovesNotificationsWithoutStreaming() = runTest(dispatcher) {
+        val browsing = BrowsingSession().apply { activate(testAccount) }
+        var succeeds = false
+        val repository = object : Repository() {
+            override suspend fun deleteStatus(session: AccountSession, statusId: String) =
+                if (succeeds) Result.success(Unit) else Result.failure(IllegalStateException("offline"))
+        }
+        val notifications = own(NotificationsViewModel(repository, browsing))
+        val detail = own(StatusDetailViewModel("post", repository, auth, browsing = browsing))
+        advanceUntilIdle()
+        detail.deleteStatus(testStatus())
+        advanceUntilIdle()
+        assertFalse(detail.uiState.value.isDeleted)
+        assertEquals(1, notifications.uiState.value.notifications.size)
+        succeeds = true
+        detail.deleteStatus(testStatus())
+        advanceUntilIdle()
+        assertTrue(detail.uiState.value.isDeleted)
+        assertTrue(notifications.uiState.value.notifications.isEmpty())
     }
 
     @Test fun tappedBoostShowsItsOriginalReplyAndActionsWithoutWaitingForRoomOrNetwork() = runTest(dispatcher) {

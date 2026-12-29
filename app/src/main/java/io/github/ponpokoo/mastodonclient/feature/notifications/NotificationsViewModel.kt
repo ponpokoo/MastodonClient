@@ -137,6 +137,7 @@ class NotificationsViewModel(
     private var followRequestRevision = 0L
     private val resolvedFollowRequests = mutableMapOf<String, Long>()
     private val removedFollowRequestNotificationIds = mutableSetOf<String>()
+    private val deletedStatusIds = mutableSetOf<String>()
     private val pendingFollowRequestCacheRemovals = mutableMapOf<String, Long>()
     private val restoredCategories = mutableSetOf<NotificationCategory>()
     private val requestedCategories = mutableSetOf<NotificationCategory>()
@@ -169,6 +170,7 @@ class NotificationsViewModel(
         followRequestRevision = 0
         resolvedFollowRequests.clear()
         removedFollowRequestNotificationIds.clear()
+        deletedStatusIds.clear()
         pendingFollowRequestCacheRemovals.clear()
         cacheReady = CompletableDeferred()
         readJob = null; capabilityJob = null; readWriteJob = null; markerWriteJob = null
@@ -316,10 +318,19 @@ class NotificationsViewModel(
     private fun hideFollowRequestNotifications(ids: Set<String>) {
         if (ids.isEmpty()) return
         removedFollowRequestNotificationIds += ids
+        removeNotifications(ids)
+    }
+
+    private fun removeNotifications(ids: Set<String>) {
+        if (ids.isEmpty()) return
         _uiState.update { state ->
             val remainingNew = state.pendingNewNotificationIds - ids
-            state.copy(
-                notifications = state.notifications.filterNot { it.id in ids },
+            val filtered = NotificationCategory.entries.fold(state) { current, category ->
+                val tab = current.list(category)
+                val rows = tab.notifications.filterNot { it.id in ids }
+                if (rows.size == tab.notifications.size) current else current.withList(category, tab.copy(notifications = rows))
+            }
+            filtered.copy(
                 pendingNewNotificationIds = remainingNew,
                 highlightedNotificationIds = state.highlightedNotificationIds - ids,
                 refreshResult = state.refreshResult?.copy(hasNewNotifications = remainingNew.isNotEmpty()),
@@ -327,12 +338,17 @@ class NotificationsViewModel(
         }
     }
 
+    private fun isUnavailable(notification: TimelineNotification): Boolean =
+        notification.missingRequiredStatus || notification.status?.let {
+            it.statusId in deletedStatusIds || it.timelineId in deletedStatusIds
+        } == true
+
     private fun visibleAllNotifications(notifications: List<TimelineNotification>, revision: Long): List<TimelineNotification> =
         notifications.filterNot { notification ->
             if (notification.isFollowRequest && (resolvedFollowRequests[notification.account.id] ?: 0) > revision) {
                 removedFollowRequestNotificationIds += notification.id
             }
-            notification.isFollowedNotification || notification.id in removedFollowRequestNotificationIds
+            notification.isFollowedNotification || notification.id in removedFollowRequestNotificationIds || isUnavailable(notification)
         }
 
     private fun ensureReadState(snapshot: BrowsingSession.Snapshot) {
@@ -463,14 +479,14 @@ class NotificationsViewModel(
                 val cached = timelineRepository.getCachedNotificationCategory(account, category).forSession(snapshot).getOrNull()
                 restoredCategories += category
                 if (cached != null) {
-                    val restored = timelineRepository.withLatestReplyCounts(account, cached.notifications)
+                    val restored = timelineRepository.withLatestReplyCounts(account, cached.notifications).filterNot(::isUnavailable)
                     updateList(category) { it.copy(notifications = mergeNotifications(it.notifications, restored)) }
                 }
             }
             pageRequest.await().forSession(snapshot).onSuccess { page ->
                 val withLatestCounts = timelineRepository.withLatestReplyCounts(account, page.notifications)
                 val pageRows = if (category == NotificationCategory.All)
-                    visibleAllNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts
+                    visibleAllNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts.filterNot(::isUnavailable)
                 updateList(category) { tab ->
                     // Only join restored history after the fresh page's tail. Keeping the
                     // whole snapshot could hide a gap or resurrect rows omitted by REST.
@@ -513,7 +529,7 @@ class NotificationsViewModel(
         val index = page.indexOfFirst { it.id == boundary }
         if (index < 0) return emptySet()
         // A hidden follow confirmation may still be an existing read marker.
-        return page.subList(0, index).filterNot { it.isFollowedNotification }
+        return page.subList(0, index).filterNot { it.isFollowedNotification || isUnavailable(it) }
             .mapTo(mutableSetOf(), TimelineNotification::id)
     }
 
@@ -616,7 +632,7 @@ class NotificationsViewModel(
                 .forSession(snapshot).onSuccess { page ->
                     val withLatestCounts = timelineRepository.withLatestReplyCounts(account, page.notifications)
                     val pageRows = if (category == NotificationCategory.All)
-                        visibleAllNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts
+                        visibleAllNotifications(withLatestCounts, followRequestRevisionAtStart) else withLatestCounts.filterNot(::isUnavailable)
                     updateList(category) { current ->
                         val added = pageRows.filterNot { n -> current.notifications.any { it.id == n.id } }
                         current.copy(notifications = mergeNotifications(current.notifications, pageRows),
@@ -647,7 +663,7 @@ class NotificationsViewModel(
         }
         val notification = ((change as? BrowsingSession.Change.Stream)?.event as? TimelineStreamEvent.NotificationReceived)?.notification
         if (notification != null &&
-            (notification.isFollowedNotification || notification.id in removedFollowRequestNotificationIds)) return
+            (notification.isFollowedNotification || notification.id in removedFollowRequestNotificationIds || isUnavailable(notification))) return
         val deleted = when (change) {
             is BrowsingSession.Change.StatusDeleted -> change.statusId
             is BrowsingSession.Change.Stream -> (change.event as? TimelineStreamEvent.StatusDeleted)?.statusId
@@ -663,17 +679,20 @@ class NotificationsViewModel(
                 updateList(category) { it.copy(notifications = mergeNotifications(listOf(notification), it.notifications)) }
             }
             if (!known && notification.id !in readState.viewedIds) addUnread(setOf(notification.id))
+        } else if (deleted != null) {
+            deletedStatusIds += deleted
+            val ids = mutableSetOf<String>()
+            for (category in NotificationCategory.entries) {
+                before.list(category).notifications.filter { it.referencesStatus(deleted) }.mapTo(ids) { it.id }
+            }
+            removeNotifications(ids)
         } else {
             _uiState.update { state ->
                 NotificationCategory.entries.fold(state) { current, category ->
                     val tab = current.list(category)
                     val rows = tab.notifications.map { notification ->
                         val status = notification.status
-                        val updated = when {
-                            status == null -> null
-                            status.statusId == deleted -> null
-                            else -> change.applyStatusUpdateTo(status)
-                        }
+                        val updated = status?.let(change::applyStatusUpdateTo)
                         if (updated == status) notification else notification.copy(status = updated)
                     }
                     if (rows == tab.notifications) current else current.withList(category, tab.copy(notifications = rows))

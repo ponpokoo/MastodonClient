@@ -55,6 +55,35 @@ class NotificationCacheDeviceTest {
         }
     }
 
+    @Test fun deletedPostDisappearsFromEverySavedTabAfterReopen() = runBlocking {
+        val name = "notification-test-${UUID.randomUUID()}.db"
+        var database = Room.databaseBuilder(context, BrowsingDatabase::class.java, name).build()
+        try {
+            var source = RoomNotificationLocalDataSource(database) { true }
+            val other = account.copy(sessionId = "other")
+            val post = notification("a")
+            val reaction = post.copy(id = "reaction", type = "emoji_reaction")
+            val reply = notification("reply").let { it.copy(status = it.status!!.copy(inReplyToId = "post-a")) }
+            source.write(account, listOf(post, reaction, reply))
+            source.writeCategory(account, NotificationCategory.Mentions, listOf(post, reply))
+            source.writeCategory(account, NotificationCategory.Reactions, listOf(reaction))
+            source.write(other, listOf(post))
+            source.writeMarker(account, "a")
+            source.deleteStatusNotifications(account, "post-a")
+            database.close()
+            database = Room.databaseBuilder(context, BrowsingDatabase::class.java, name).build()
+            source = RoomNotificationLocalDataSource(database) { true }
+            assertEquals(listOf(reply), source.read(account).notifications)
+            assertEquals(listOf(reply), source.readCategory(account, NotificationCategory.Mentions).notifications)
+            assertTrue(source.readCategory(account, NotificationCategory.Reactions).notifications.isEmpty())
+            assertEquals(listOf(post), source.read(other).notifications)
+            assertEquals("a", source.read(account).lastReadId)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun replyCountUpdatesSavedTabsByOriginalPostWithoutChangingOtherFields() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(context, BrowsingDatabase::class.java).build()
         try {

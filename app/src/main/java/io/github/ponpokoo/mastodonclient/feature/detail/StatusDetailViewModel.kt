@@ -222,9 +222,14 @@ class StatusDetailViewModel(
 
     fun deleteStatus(status: TimelineStatus) {
         val current = session ?: return
+        val snapshot = browsing?.snapshot?.value
         viewModelScope.launch {
+            if (!isCurrentAction(current, snapshot)) return@launch
             timelineRepository.deleteStatus(current, status.statusId).fold(
-                onSuccess = { _uiState.update { it.copy(isDeleted = true) } },
+                onSuccess = {
+                    if (snapshot != null) browsing.publish(snapshot, BrowsingSession.Change.StatusDeleted(status.statusId))
+                    if (isCurrentAction(current, snapshot)) _uiState.update { it.copy(isDeleted = true) }
+                },
                 onFailure = { showActionError(it, messageResource(R.string.post_delete_failed)) },
             )
         }

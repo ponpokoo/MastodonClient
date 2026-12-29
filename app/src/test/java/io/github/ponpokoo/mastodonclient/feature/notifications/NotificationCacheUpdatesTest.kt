@@ -132,16 +132,17 @@ class NotificationCacheUpdatesTest : ScreenViewModelTestBase() {
         advanceUntilIdle()
 
         assertEquals(listOf(NotificationCategory.All, NotificationCategory.Mentions), repository.writes.map { it.first })
-        assertTrue(repository.writes.all { (_, notifications) -> notifications.first().status == null })
-        assertNull(viewModel.uiState.value.list(NotificationCategory.Mentions).notifications.single().status)
+        assertEquals(listOf(repository.reaction), repository.writes.first().second)
+        assertTrue(repository.writes.last().second.isEmpty())
+        assertTrue(viewModel.uiState.value.list(NotificationCategory.Mentions).notifications.isEmpty())
         repository.writes.clear()
 
         browsing.publish(browsing.snapshot.value, BrowsingSession.Change.Stream(TimelineStreamEvent.StatusDeleted("reaction-post")))
         advanceUntilIdle()
 
         assertEquals(listOf(NotificationCategory.All, NotificationCategory.Reactions), repository.writes.map { it.first })
-        assertTrue(repository.writes.all { (_, notifications) -> notifications.all { it.status == null } })
-        assertNull(viewModel.uiState.value.list(NotificationCategory.Reactions).notifications.single().status)
+        assertTrue(repository.writes.all { (_, notifications) -> notifications.isEmpty() })
+        assertTrue(viewModel.uiState.value.list(NotificationCategory.Reactions).notifications.isEmpty())
         repository.writes.clear()
 
         browsing.publish(browsing.snapshot.value, BrowsingSession.Change.StatusDeleted("unrelated"))

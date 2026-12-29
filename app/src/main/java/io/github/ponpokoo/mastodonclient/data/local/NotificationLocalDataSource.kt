@@ -7,6 +7,7 @@ import io.github.ponpokoo.mastodonclient.domain.model.TimelineNotification
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationCategory
 import io.github.ponpokoo.mastodonclient.domain.model.NotificationReadState
 import io.github.ponpokoo.mastodonclient.domain.model.isFollowRequestFrom
+import io.github.ponpokoo.mastodonclient.domain.model.referencesStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -27,6 +28,7 @@ interface NotificationLocalDataSource {
     }
     suspend fun writeReadState(session: AccountSession, state: NotificationReadState) = Unit
     suspend fun applyReplyCount(session: AccountSession, statusId: String, repliesCount: Long) = Unit
+    suspend fun deleteStatusNotifications(session: AccountSession, statusId: String) = Unit
     suspend fun deleteFollowRequestNotifications(session: AccountSession, accountId: String): Set<String> = emptySet()
 }
 
@@ -42,17 +44,39 @@ class RoomNotificationLocalDataSource(
         database.withTransaction {
             moderation = state
             if (!isAccountPresent(session)) return@withTransaction
-            val instance = session.instanceUrl.trimEnd('/')
-            val hidden = dao.read(session.sessionId, instance).filter { row ->
-                val notification = try { json.decodeFromString<TimelineNotification>(row.payload) }
-                    catch (_: SerializationException) { return@filter false }
-                state.hides(session, notification)
+            removeNotifications(session) { state.hides(session, it) }
+        }
+    }
+
+    override suspend fun deleteStatusNotifications(session: AccountSession, statusId: String) =
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                if (!isAccountPresent(session)) return@withTransaction
+                // Most stream deletions are unrelated to notifications. Decode only possible matches.
+                removeNotifications(session, json.encodeToString(statusId)) { it.referencesStatus(statusId) }
             }
-            dao.deleteRows(session.sessionId, instance, hidden.map { it.id })
-            for (category in listOf(NotificationCategory.Mentions, NotificationCategory.Reactions)) {
-                val payload = dao.readCategory(session.sessionId, instance, category.name) ?: continue
-                val rows = decodeNotifications(payload).filterNot { state.hides(session, it) }
-                dao.writeCategory(NotificationCategoryCacheEntity(session.sessionId, instance, category.name, json.encodeToString(rows)))
+        }
+
+    private suspend fun removeNotifications(
+        session: AccountSession,
+        encodedId: String? = null,
+        matches: (TimelineNotification) -> Boolean,
+    ) {
+        val instance = session.instanceUrl.trimEnd('/')
+        val ids = dao.read(session.sessionId, instance).mapNotNull { row ->
+            if (encodedId != null && encodedId !in row.payload) return@mapNotNull null
+            val notification = try { json.decodeFromString<TimelineNotification>(row.payload) }
+                catch (_: SerializationException) { return@mapNotNull null }
+            row.id.takeIf { matches(notification) }
+        }
+        if (ids.isNotEmpty()) dao.deleteRows(session.sessionId, instance, ids)
+        for (category in listOf(NotificationCategory.Mentions, NotificationCategory.Reactions)) {
+            val payload = dao.readCategory(session.sessionId, instance, category.name) ?: continue
+            if (encodedId != null && encodedId !in payload) continue
+            val rows = decodeNotifications(payload)
+            val remaining = rows.filterNot(matches)
+            if (remaining.size != rows.size) {
+                dao.writeCategory(NotificationCategoryCacheEntity(session.sessionId, instance, category.name, json.encodeToString(remaining)))
             }
         }
     }
