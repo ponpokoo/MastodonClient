@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.LocaleManagerCompat
@@ -78,6 +79,7 @@ internal fun StatusCard(
     reactionPickerMotion: EmojiPickerSheetMotion = EmojiPickerSheetMotion.HeaderOnly,
     showBoostAttribution: Boolean = true,
     enableBodySelection: Boolean = false,
+    topPadding: Dp = 12.dp,
 ) {
     val onReply = actions.onReply?.let { handler -> { handler(status) } }
     val onBoost = actions.onBoost?.let { handler -> { handler(status) } }
@@ -120,7 +122,7 @@ internal fun StatusCard(
     Column(
         modifier = Modifier.fillMaxWidth()
             .then(if (onStatusClick == null || !filterContentVisible) Modifier else Modifier.clickable { onStatusClick(status.statusId) })
-            .padding(start = 8.dp, top = 12.dp, end = 16.dp, bottom = 2.dp)
+            .padding(start = 8.dp, top = topPadding, end = 16.dp, bottom = 2.dp)
             .testTag("timeline_status"),
     ) {
         StatusCardHeader(
@@ -152,7 +154,7 @@ internal fun StatusCard(
                             if (onAuthorClick == null || status.inReplyToAccountId == null) Modifier
                             else Modifier.clickable { onAuthorClick(status.inReplyToAccountId) },
                         )
-                        .padding(top = 6.dp)
+                        .padding(top = 2.dp)
                         .testTag("status_reply_target"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,

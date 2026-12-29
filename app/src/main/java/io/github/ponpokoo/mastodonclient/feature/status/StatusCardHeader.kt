@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,8 +112,9 @@ internal fun StatusCardHeader(
             )
         }
         Spacer(Modifier.width(8.dp))
+        val metaVisualHeight = 40.dp
         Row(
-            modifier = Modifier.height(48.dp).offset(x = headerEdgeShift),
+            modifier = Modifier.height(metaVisualHeight).offset(x = headerEdgeShift),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val (visibilityIcon, visibilityLabel) = statusVisibility(status.visibility)
@@ -131,9 +133,19 @@ internal fun StatusCardHeader(
             )
         }
         if (onMore != null) {
+            // Keep the 48 dp touch target without pushing the header bottom past the name/avatar row.
             IconButton(
                 onClick = onMore,
-                modifier = Modifier.size(48.dp).offset(x = headerEdgeShift),
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val occupiedHeight = minOf(placeable.height, metaVisualHeight.roundToPx())
+                        layout(placeable.width, occupiedHeight) {
+                            placeable.placeRelative(0, (occupiedHeight - placeable.height) / 2)
+                        }
+                    }
+                    .size(48.dp)
+                    .offset(x = headerEdgeShift),
             ) {
                 Icon(
                     Icons.Outlined.MoreVert,

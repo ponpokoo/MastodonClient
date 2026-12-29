@@ -119,11 +119,12 @@ internal fun NotificationListPage(
                 ).then(if (row.grouped) Modifier.testTag("notification_grouped_row") else Modifier)) {
                     if (replyStatus != null) {
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp),
+                            Modifier.fillMaxWidth()
+                                .padding(start = NotificationTypeStart, end = NotificationMargin, top = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             NotificationTypeIcon(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.action_reply), notification.type)
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(NotificationTypeGap))
                             Text(stringResource(R.string.action_reply), style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -137,6 +138,7 @@ internal fun NotificationListPage(
                             onMoreClick = onMoreClick,
                             onUnavailableAction = {},
                             preferences = displayPreferences,
+                            topPadding = 6.dp,
                         )
                     } else {
                         if (row.grouped) GroupedNotificationHeader(row, onAccountClick, preferences.timelineDisplay.avatarIconShape)
