@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.ponpokoo.mastodonclient.domain.model.StatusPoll
 import io.github.ponpokoo.mastodonclient.feature.common.CustomEmojiText
 import io.github.ponpokoo.mastodonclient.feature.common.currentDisplayLocale
+import io.github.ponpokoo.mastodonclient.ui.theme.appCardBorder
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -69,7 +70,7 @@ internal fun PollCard(poll: StatusPoll, onVote: ((Set<Int>) -> Unit)?, voting: B
         modifier = Modifier.fillMaxWidth().testTag("status_poll"),
         shape = RoundedCornerShape(20.dp),
         color = colors.surfaceContainer,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        border = appCardBorder(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FlowRow(

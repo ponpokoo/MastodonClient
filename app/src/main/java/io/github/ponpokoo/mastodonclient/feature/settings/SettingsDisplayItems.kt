@@ -2,7 +2,6 @@ package io.github.ponpokoo.mastodonclient.feature.settings
 
 import android.text.TextUtils
 import android.util.Log
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,6 +32,7 @@ import io.github.ponpokoo.mastodonclient.core.preferences.BottomTabBarStyle
 import io.github.ponpokoo.mastodonclient.core.preferences.FontSizePreset
 import io.github.ponpokoo.mastodonclient.core.preferences.LineSpacingPreset
 import io.github.ponpokoo.mastodonclient.core.preferences.StatusAction
+import io.github.ponpokoo.mastodonclient.ui.theme.appCardBorder
 import io.github.ponpokoo.mastodonclient.core.preferences.ThemeMode
 import io.github.ponpokoo.mastodonclient.core.preferences.ThumbnailSize
 import io.github.ponpokoo.mastodonclient.core.preferences.TimelineDisplayPreferences
@@ -269,7 +269,7 @@ internal fun TimelineDisplayPreview(preferences: AppPreferences) {
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+            border = appCardBorder(alpha = 0.85f),
         ) {
             CompositionLocalProvider(
                 LocalFavouriteListOpener provides null,

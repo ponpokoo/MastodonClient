@@ -1,8 +1,10 @@
 package io.github.ponpokoo.mastodonclient.ui.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,6 +84,18 @@ private val AppShapes = Shapes(
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp),
+)
+
+internal val AppCardBorderWidth = 0.5.dp
+
+@Composable
+internal fun appCardBorder(alpha: Float = 1f): BorderStroke = BorderStroke(
+    width = AppCardBorderWidth,
+    color = if (alpha >= 1f) {
+        MaterialTheme.colorScheme.outlineVariant
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha)
+    },
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

@@ -1,6 +1,5 @@
 package io.github.ponpokoo.mastodonclient.feature.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +63,8 @@ import io.github.ponpokoo.mastodonclient.feature.common.AppDropdownMenuItem
 import io.github.ponpokoo.mastodonclient.feature.common.AppLoadingIndicator
 import io.github.ponpokoo.mastodonclient.feature.common.AppMenuDivider
 import io.github.ponpokoo.mastodonclient.feature.common.accountAvatarModel
+import io.github.ponpokoo.mastodonclient.ui.theme.AppCardBorderWidth
+import io.github.ponpokoo.mastodonclient.ui.theme.appCardBorder
 
 @Composable
 internal fun SettingsSectionHeader(
@@ -96,7 +97,8 @@ internal fun SettingsGroupCard(
 internal fun SettingsGroupDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
         modifier = modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+        thickness = AppCardBorderWidth,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
     )
 }
 
@@ -117,12 +119,13 @@ internal fun SettingsAccountScopeCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
+        border = appCardBorder(alpha = 0.85f),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             header()
             HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+                thickness = AppCardBorderWidth,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
             )
             content()
         }
@@ -153,7 +156,8 @@ internal fun SettingsAccountScopeCard(
 internal fun SettingsScopeSectionDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+        thickness = AppCardBorderWidth,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
     )
 }
 

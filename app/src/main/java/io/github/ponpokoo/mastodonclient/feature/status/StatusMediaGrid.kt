@@ -13,7 +13,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -68,6 +67,7 @@ import io.github.ponpokoo.mastodonclient.core.preferences.AutoplayPolicy
 import io.github.ponpokoo.mastodonclient.feature.common.LocalReadingSettings
 import io.github.ponpokoo.mastodonclient.feature.timeline.croppedThumbnailRowSizes
 import io.github.ponpokoo.mastodonclient.feature.timeline.fittedThumbnailRowSizes
+import io.github.ponpokoo.mastodonclient.ui.theme.appCardBorder
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -345,7 +345,7 @@ private fun SensitiveMediaPlaceholder(
             ),
         shape = cardShape,
         color = colors.surfaceContainer,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        border = appCardBorder(),
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),

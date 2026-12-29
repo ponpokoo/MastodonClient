@@ -2,7 +2,6 @@ package io.github.ponpokoo.mastodonclient.feature.status
 
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -33,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import io.github.ponpokoo.mastodonclient.ui.theme.AppCardBorderWidth
+import io.github.ponpokoo.mastodonclient.ui.theme.appCardBorder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +78,7 @@ internal fun StatusLinkPreview(
     val pillLabel = host.ifBlank { byline }
     val isVideo = card.type == "video"
     val colors = MaterialTheme.colorScheme
-    val dividerColor = colors.outlineVariant.copy(alpha = 0.5f)
+    val dividerColor = colors.outlineVariant.copy(alpha = 0.65f)
 
     Surface(
         modifier = Modifier.fillMaxWidth().testTag("preview_card")
@@ -89,7 +90,7 @@ internal fun StatusLinkPreview(
         shape = RoundedCornerShape(16.dp),
         color = if (menuVisible) colors.primary.copy(alpha = .18f)
             .compositeOver(colors.surfaceContainer) else colors.surfaceContainer,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        border = appCardBorder(),
     ) {
         when {
             imageUrl != null && hasMediaAttachments -> {
@@ -149,7 +150,7 @@ internal fun StatusLinkPreview(
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(dividerColor))
+                    Box(Modifier.fillMaxWidth().height(AppCardBorderWidth).background(dividerColor))
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -197,7 +198,7 @@ internal fun StatusLinkPreview(
                             .heightIn(min = minThumbHeight),
                         showPlayIcon = isVideo,
                     )
-                    Box(Modifier.fillMaxHeight().width(1.dp).background(dividerColor))
+                    Box(Modifier.fillMaxHeight().width(AppCardBorderWidth).background(dividerColor))
                     PreviewCardTextColumn(
                         card = card,
                         metaLabel = metaLabel,

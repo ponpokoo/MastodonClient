@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import io.github.ponpokoo.mastodonclient.ui.theme.AppCardBorderWidth
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableCollectionItemScope
@@ -203,7 +204,7 @@ internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
                 val borderColor = if (isHighlighted(item)) {
                     MaterialTheme.colorScheme.outlineVariant
                 } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth()
@@ -211,7 +212,7 @@ internal fun <T : Any, K : Any> LazyListScope.dragAndDropItems(
                         .heightIn(min = 56.dp)
                         .clip(shape)
                         .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow)
-                        .border(1.dp, borderColor, shape)
+                        .border(AppCardBorderWidth, borderColor, shape)
                         .then(rowModifier(item)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
